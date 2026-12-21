@@ -5,7 +5,7 @@ import { createBoxes, stateOf } from './boxes.js';
 const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)'), REST = { angle: 0, out: 0, lift: 0 }, TURNED = .34; // boxes in lists face straight ahead; only the big one on a game page is turned
 const done = new Map(); // finished pictures by game, so redrawing the page does not repaint them
 const remember = (k, v) => { done.delete(k); done.set(k, v); if (done.size > 140) done.delete(done.keys().next().value); };
-const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (box.dataset.as || '') + (setup.news || '') + (setup.badges || '');
+const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (box.dataset.as || '') + (setup.news || '') + (setup.badges || '') + setup.services.join();
 const near = new Set(), queue = []; let kit, busy = 0;
 // How far a box is from the screen, so the ones about to be seen are built first.
 const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };
@@ -22,7 +22,7 @@ function reuse(box) {
 const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'wait' || (s === 'out' && Date.now() - new Date(g.date + 'T00:00:00') < 60 * 864e5); };
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
 const make = (box, back, kind = 'still') => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as] } : found;
-  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
 async function work() {
   if (busy > 1 || !kit) return; busy++; // two at a time, because most of the wait is for pictures
   while (queue.length) {

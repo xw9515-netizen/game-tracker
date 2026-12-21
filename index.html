@@ -56,8 +56,10 @@ section.row{margin-top:60px}
 .top{padding:0 var(--pad);margin-bottom:4px}
 .top h2{font-size:clamp(20px,1.8vw,25px);line-height:44px;font-weight:600;letter-spacing:-.02em}
 
-.rail{display:flex;align-items:flex-end;gap:clamp(22px,2.8vw,40px);overflow-x:auto;padding:8px var(--pad) 16px;scrollbar-width:none}.rail .card{flex:none;width:calc(var(--card)*var(--wide,1))}
-.rail.open{display:grid;align-items:end;grid-template-columns:repeat(auto-fill,minmax(max(140px,13.4vw),1fr));gap:44px clamp(22px,2.8vw,40px)}.rail.open .card,.all .card{width:calc(100%*var(--wide,1))}
+/* Two lines shared by a whole row: covers stand on the first, titles start on the second. */
+.rail .card,.all .card{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:0;align-items:start}.card>:first-child{align-self:end}
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:auto auto;gap:0 clamp(22px,2.8vw,40px);overflow-x:auto;padding:8px var(--pad) 16px;scrollbar-width:none}.rail .card{width:calc(var(--card)*var(--wide,1))}
+.rail.open{grid-auto-flow:row;grid-auto-columns:auto;grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(max(140px,13.4vw),1fr));gap:44px clamp(22px,2.8vw,40px)}.rail.open .card,.all .card{width:calc(100%*var(--wide,1))}
 .box{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:#1D1F26}
 .box a{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#fff;font-weight:600;text-decoration:none}
 .box a:focus-visible{outline-offset:-4px}
@@ -131,7 +133,7 @@ body{transition:background-color .6s}
 .shelf .box:not(.real):not(.flat)>*{opacity:0} /* never show the bare cover first: the finished case fades in as one piece */
 .shelf .box .svc{top:calc(var(--chip,0%) + 9px);left:12px}.shelf .off{left:12px}
 .box canvas,.cover canvas{position:absolute;width:var(--cw);left:var(--cx);top:var(--cy);aspect-ratio:.8;pointer-events:none}
-.box.real img,.cover.real img{visibility:hidden}.box.real a{color:transparent}.box.real .off{opacity:0}.shelf .box .svc{right:42%}.box .svc,.box .off,.box .save{z-index:1}
+.box.real img,.cover.real img{visibility:hidden}.box.real a{color:transparent}.box.real .off,.box.real .svc{opacity:0}.shelf .box .svc{right:42%}.box .svc,.box .off,.box .save{z-index:1}
 .shelf .card .logos{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.shelf .card{position:relative}
 .shelf .intro .cover{position:relative;aspect-ratio:var(--boxr);overflow:visible;background:none;box-shadow:none}.shelf .card .wait{aspect-ratio:.68}
 #main{overflow-x:clip}.intro>div:last-child{position:relative;z-index:1}
@@ -142,7 +144,7 @@ body{transition:background-color .6s}
 /* section page */
 .page{padding:12px var(--pad) 0}.page h2.big{font-size:clamp(36px,5vw,64px);line-height:1.05;letter-spacing:-.035em;font-weight:700}.page h2.big:focus{outline:none}
 .page .sum{color:var(--soft);margin-top:6px}.page h3.month{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:36px 0 14px}
-.all{display:grid;align-items:end;grid-template-columns:repeat(auto-fill,minmax(max(140px,13.4vw),1fr));gap:44px clamp(22px,2.8vw,40px)}
+.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(140px,13.4vw),1fr));gap:44px clamp(22px,2.8vw,40px)}
 .sorts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 24px}.sorts button{min-height:44px;padding:0 18px;border-radius:22px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);font-weight:600}.sorts button[aria-pressed=true]{background:#fff;color:#0D0E12;box-shadow:none}
 .top a{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:inherit;text-decoration:none}.top a svg{transition:transform .2s}.top a:hover svg{transform:translateX(5px)}
 /* motion */
@@ -213,7 +215,9 @@ function tailor() {
   data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: !strict || setup.services.includes('Game Pass') ? list(raw.pass) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: list(Object.values(lib)) };
 }
 // Two separate areas: services sit on the cover, platforms sit under it.
-const chips = (g) => { const l = (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !setup.services.length || setup.services.includes(x)); return l.length ? el('div', { class: 'svc' }, ...l.map((x) => el('span', {}, x))) : null; };
+const servicesOf = (g) => (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !setup.services.length || setup.services.includes(x));
+// Shown only until the case is drawn, or when it cannot be. On the case itself they are stickers.
+const chips = (g) => { const l = (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : []; return l.length ? el('div', { class: 'svc' }, ...l.map((x) => el('span', {}, x))) : null; };
 const logos = (g, all) => el('div', { class: 'logos' }, ...g.platforms.filter((p) => LOGO[p] && (all || iHave(p))).map((p) => svgUse(...LOGO[p])));
 function picture(g, cls, src, fallback) { if (!src && !fallback) return null; const i = el('img', { class: cls, alt: '', loading: cls ? null : 'lazy', src: src || fallback }); i.onerror = () => { if (fallback && i.getAttribute('src') !== fallback) i.src = fallback; else i.remove(); }; return i; }
 // In a console's own section, every box is that console's case. Everywhere else, a game on several consoles uses the preferred one.
@@ -230,11 +234,11 @@ function card(g, kind) {
       el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title }, g.title, picture(g, null, g.poster, g.wide)),
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
       kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark())),
-    el('h3', {}, g.title),
+    el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
-    setup.badges === 'text' ? el('p', {}, g.platforms.join(', ')) : null,
+    setup.badges === 'text' ? el('p', {}, [...g.platforms, ...servicesOf(g)].join(', ')) : null,
     logos(g),
-    kind !== 'owned' && g.owned ? el('p', {}, 'You own this') : null);
+    kind !== 'owned' && g.owned ? el('p', {}, 'You own this') : null));
 }
 /* ---------- Featured carousel ---------- */
 const HOLD = 14000, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -352,7 +356,7 @@ function drawSetup() {
     el('button', { class: 'switch', id: 'dates', role: 'switch', 'aria-checked': setup.dates !== false, onclick: () => saveSetup({ ...setup, dates: setup.dates === false }, '#dates') }, el('span', {}, el('strong', {}, 'Show release dates'), el('small', {}, 'The date under each game. Stickers have their own settings below.')), el('i', { 'aria-hidden': 'true' })),
     el('h3', { class: 'q' }, 'Stickers'),
     pickOne('news', 'Countdown, out now and sales', 'How you see what is coming, out or cheaper.'),
-    pickOne('badges', 'Platforms', 'How you see that a game is on several platforms.'),
+    pickOne('badges', 'Platforms and subscriptions', 'How you see where a game plays and what it is included with.'),
     el('a', { class: 'btn', href: '#/' }, 'See my games')));
 }
 let order = 'popular';
