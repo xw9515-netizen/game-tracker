@@ -14,7 +14,7 @@ The Steam store and Game Pass feeds are not officially documented for outside us
 - **Logos** (`public/logos.svg`): Simple Icons, plus the Switch 2 logo from Wikimedia Commons. All white, sized to look equal. Services are text chips on the cover.
 - **My setup:** your consoles and subscriptions, saved in `data/setup.json`.
 - **My setup** also holds your preferred platform, titles, dates, and whether news and platforms show as stickers, text or not at all.
-- **Cases:** drawn in 3D in the browser (`public/boxes.js`, `shelf.js`; sticker paper in `skins.js`), with three.js from jsDelivr. Final designs: http://localhost:4321/cases
+- **Cases:** drawn in 3D in the browser (`public/boxes.js`, `shelf.js`; sticker paper in `skins.js`, Game Pass and PS Plus logos in `services.js`), with three.js from jsDelivr. Final designs: http://localhost:4321/cases
 - **Age ratings:** ESRB ratings from IGDB, for the games that have one.
 - **Game page colours:** read from the cover in the browser (`public/color.js`)
 
@@ -41,3 +41,6 @@ GitHub Pages cannot run a server, so `build-pages.js` makes a copy that works wi
 3. Push `dist/` to the `gh-pages` branch.
 
 The lists only change when you do this again. On the public copy, each visitor's saved games and setup stay in their own browser. Your keys, saved games and Steam library are never included.
+
+## Logos
+Platform and subscription names and logos belong to their owners. The PS Plus drawing is based on ["PlayStationPlus (No Trademark)"](https://commons.wikimedia.org/wiki/File:PlayStationPlus_(No_Trademark).svg) from Wikimedia Commons, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), made flat and white.

@@ -32,7 +32,7 @@ const SHIM = `<script>
   let ok = 0; const missed = [];
   for (const id of ids) { try { write(`api/game/${id}.json`, JSON.stringify(await get('/api/game/' + id))); ok++; } catch { missed.push(id); } }
   const local = (s) => s.replace(/(["'])\/(boxes|shelf|skins|color)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
-  for (const f of ['boxes.js', 'shelf.js', 'skins.js', 'color.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')));
+  for (const f of ['boxes.js', 'shelf.js', 'skins.js', 'services.js', 'color.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')));
   write('logos.svg', fs.readFileSync(path.join(DIR, 'public', 'logos.svg')));
   write('index.html', local(fs.readFileSync(path.join(DIR, 'public', 'index.html'), 'utf8')).replace('</title>\n', '</title>\n' + SHIM));
   write('.nojekyll', '');

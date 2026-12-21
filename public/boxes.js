@@ -1,5 +1,6 @@
 // Draws games as physical copies. One shared 3D renderer paints every card, so a page of covers stays light.
 import * as T from 'three';
+import { SERVICE } from './services.js';
 import { dress } from './skins.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -191,7 +192,7 @@ const PAPER = {
 };
 // ---- The release and sale sticker: cut-out words ----
 // Two levels of dark text: black for the news, grey for the date and the old price. Colour only on the disc and the discount.
-const WORD = { ink: '#17181f', soft: '#717682', disc: '#2459ff', sale: '#e0262b' };
+const WORD = { ink: '#17181f', soft: '#717682', disc: '#2459ff', sale: '#e8520c' };
 // Lettering to choose from. `k` squeezes the width a little; every font is scaled so its capitals are equally tall.
 export const FACES = { lilita: ['400', 'Lilita One', .92], rubik: ['800', 'Rubik', .96], archivo: ['400', 'Archivo Black', .92], anton: ['400', 'Anton', 1.06], site: ['700', 'Instrument Sans', .98], chakra: ['700', 'Chakra Petch', 1] };
 const faceFont = (f, z) => `${FACES[f][0]} ${z}px "${FACES[f][1]}", "Instrument Sans", sans-serif`;
@@ -331,13 +332,18 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         glow.position.set(0, L.th * .5, zf + .001); marks2.position.set(0, L.th * .5, zf + .003); marks2.renderOrder = 3; p.add(glow, marks2); inner.scale.setScalar(.955); inner.position.y = (bh * .955 - H) / 2;
       }
       if (g.esrb && kind !== 'open') { const w = .165, h = .238, p = flat(ratingArt(g.esrb), w, h); p.position.set(-bw / 2 + k.edge.l + .043 + w / 2, -bh / 2 + k.edge.t + .043 + h / 2, bd / 2 + .0032); p.renderOrder = 3; holder.add(p); }
-      if (first.paper || first.marks) {
+      if (first.paper || first.marks || first.services?.length) {
         await Promise.all([...[500, 600].map((b) => MONO(40, b)), COND(40), COND(40, 600), faceFont(first.face || 'anton', 40)].map((f) => document.fonts.load(f)));
         const s = stateOf(g), sheetOf = (map, w, h, curl = 0) => { const geo = new T.PlaneGeometry(w, h, 12, 16), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const v = (p.getY(i) / h + .5), u = Math.abs(p.getX(i) / w) * 2; p.setZ(i, curl > 0 ? curl * (1 - v) ** 2 : -curl * u * u); } geo.computeVertexNormals(); geos.push(geo); return mesh(geo, mat(new T.MeshStandardMaterial({ map, alphaTest: .5, roughness: .95, side: T.DoubleSide, color: '#8d8d8d', emissive: '#fff', emissiveMap: map, emissiveIntensity: .55, envMapIntensity: .6, toneMapped: false }))); }, z = bd / 2 + .008, box = new T.Group(); holder.add(box);
         // Stickers lie flat on the case, so the shadow is thin and tight, with only a faint one around it.
         const vinyl = (map, w, h) => flat(map, w, h, { transparent: true, depthWrite: false });
         const drop = (map, p, w, h, seed = g.id) => { if (first.skin) { const src = map.image, s2 = dress(src, src.width / w, first.skin, seed), tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }; p.material.map = tex(s2.map); map.dispose(); const q = flat(tex(s2.shadow), w + s2.m * 2, h + s2.m * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); return; } const src = map.image, m2 = .06, u = 700, cw = Math.ceil((w + m2 * 2) * u), ch = Math.ceil((h + m2 * 2) * u), t = sheet(cw, ch, (x) => { const far = cw * 3; x.shadowOffsetX = far; for (const [blur, dark, down] of [[.045, .3, .012], [.012, .55, .005]]) { x.shadowColor = `rgba(0,0,0,${dark})`; x.shadowBlur = blur * u; x.shadowOffsetY = down * u; x.drawImage(src, m2 * u - far, m2 * u, w * u, h * u); } }), q = flat(t, w + m2 * 2, h + m2 * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); };
         const kindOf = first.paper, left = -bw / 2, low = -bh / 2;
+        // Subscriptions: top left, under the console's strip if the case has one, one below the other.
+        let down2 = top - k.edge.t - .035 - (k.band ? k.band * bh : solo ? .135 : 0); (first.services || []).filter((q) => SERVICE[q]).forEach((q, i) => {
+          const v = SERVICE[q], w = .385, h = w * v.h / v.w, Q = 2200, p = vinyl(sheet(Math.round(w * Q), Math.round(h * Q), (x, W2) => { x.scale(W2 / v.w, W2 / v.w); v.draw(x); }), w, h);
+          p.position.set(left + k.edge.l + .035 + w / 2, down2 - h / 2, z - .001); p.renderOrder = 26 - i; p.rotation.z = [-.06, .05][i % 2]; box.add(p); drop(p.material.map, p, w, h, g.id + q); down2 -= h + .03;
+        });
         if (first.marks && (!solo || first.badges)) { // Platforms as stickers. The consoles you have stand out, the others stay readable but quiet.
           const own2 = (p) => !mine.length || mine.includes(p), order = [...(first.badges || list)].sort((a, b) => own2(b) - own2(a)), n = order.length, U = 1000, how = first.marks, one = (x, p, cx, cy, z, ink, a = 1) => { const k = m[LOOK[p][2]], zz = Math.min(z, z * 1.45 * 24 / k.w); x.globalAlpha = a; stamp(x, k, cx - k.w * zz / 48, cy - zz / 2, zz, ink); x.globalAlpha = 1; };
           const across = n > 4 ? Math.ceil(n / 2) : n, down = Math.ceil(n / across);
