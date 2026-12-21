@@ -1,0 +1,257 @@
+// Game tracker: no dependencies, Node 20+. Run with: node server.js
+const http = require('http'), fs = require('fs'), path = require('path');
+const DIR = __dirname, PORT = process.env.PORT || 4321, LIB = path.join(DIR, 'data', 'library.json');
+try { process.loadEnvFile(path.join(DIR, '.env')); } catch { /* no .env yet: Steam import stays off */ }
+
+const HOUR = 3600e3, cache = new Map();
+async function cached(key, ttl, load) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ttl) return hit.value;
+  try { const value = await load(); cache.set(key, { at: Date.now(), value }); return value; }
+  catch (e) { if (hit) return hit.value; throw e; } // old data beats none
+}
+async function getJSON(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
+  return r.json();
+}
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
+const text = (s) => s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m, k) => ENT[k]).trim();
+// Also treats III and 3 as the same number, since stores disagree.
+const ROMAN = { ii: 2, iii: 3, iv: 4, vi: 6, vii: 7, viii: 8, ix: 9 };
+const key = (t) => t.replace(/[™®©℠]/g, '').replace(/\b(ii|iii|iv|vi|vii|viii|ix)\b/gi, (n) => ROMAN[n.toLowerCase()]).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/* ---------- Steam store ---------- */
+async function steamSearch(params, count) {
+  const j = await getJSON(`https://store.steampowered.com/search/results/?query&start=0&count=${count}&category1=998&infinite=1&cc=us&l=english&${params}`);
+  return j.results_html.split('<a href=').slice(1).map((row) => {
+    const g = (re) => (row.match(re) || [])[1];
+    const appid = Number(g(/data-ds-appid="(\d+)"/));
+    if (!appid) return null;
+    return { appid, title: text(g(/class="title">(.*?)</) || ''), dateText: text(g(/search_released[^>]*>\s*([\s\S]*?)\s*</) || ''),
+      off: Number(g(/data-discount="(\d+)"/) || 0), was: g(/discount_original_price">([^<]+)</) || null, now: g(/discount_final_price[^"]*">([^<]+)</) || null };
+  }).filter(Boolean);
+}
+async function steamDetails(ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    const q = { ids: ids.slice(i, i + 50).map((appid) => ({ appid })), context: { language: 'english', country_code: 'US' }, data_request: { include_assets: true, include_release: true, include_platforms: true } };
+    const j = await getJSON('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify(q)));
+    for (const it of j.response.store_items || []) out[it.appid] = it;
+  }
+  return out;
+}
+const FULL_DATE = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/;
+function steamGame(row, d) {
+  const a = d?.assets, art = (f) => (a && f ? 'https://shared.akamai.steamstatic.com/store_item_assets/' + a.asset_url_format.replace('${FILENAME}', f) : null);
+  return { id: 's' + row.appid, appid: row.appid, title: row.title,
+    date: FULL_DATE.test(row.dateText) ? new Date(row.dateText + ' UTC').toISOString().slice(0, 10) : null, dateText: row.dateText || 'To be announced',
+    poster: art(a?.library_capsule_2x || a?.library_capsule), hero: art(a?.library_hero || a?.main_capsule_2x || a?.main_capsule), wide: art(a?.header),
+    platforms: [d?.platforms?.windows !== false && 'PC', d?.platforms?.mac && 'Mac', d?.platforms?.steamos_linux && 'Linux'].filter(Boolean), price: row.off ? null : row.now, off: row.off, was: row.was, now: row.now, url: `https://store.steampowered.com/app/${row.appid}/` };
+}
+
+/* ---------- Game Pass ---------- */
+const SIGL = { all: 'fdd9e2a7-0fee-49f6-ad69-4354098401ff', soon: '095bda36-f5cd-43f2-9ee1-0a72f371fb96' };
+async function gamePass(list) {
+  const ids = (await getJSON(`https://catalog.gamepass.com/sigls/v2?id=${SIGL[list]}&language=en-us&market=US`)).map((x) => x.id).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const j = await getJSON(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids.slice(i, i + 100).join(',')}&market=US&languages=en-us`);
+    for (const p of j.Products || []) {
+      const l = p.LocalizedProperties[0], when = p.MarketProperties[0]?.OriginalReleaseDate || '';
+      const img = (...kinds) => { for (const k of kinds) { const f = l.Images.find((x) => x.ImagePurpose === k); if (f) return 'https:' + f.Uri.replace(/^https?:/, ''); } return null; };
+      const day = when.slice(0, 10), today = new Date().toISOString().slice(0, 10);
+      const real = list === 'soon' ? day >= today && day < '2100' : day < '2100'; // Microsoft uses year 9998 or a past day for "no date yet"
+      out.push({ id: 'x' + p.ProductId, title: text(l.ProductTitle).replace(/[™®]/g, ''), date: real ? day : null, dateText: real ? '' : 'Date to be announced',
+        poster: img('Poster') && img('Poster') + '?w=600', hero: img('SuperHeroArt', 'TitledHeroArt') && img('SuperHeroArt', 'TitledHeroArt') + '?w=1920', wide: null,
+        platforms: ['Xbox'], esrb: esrbOf((p.MarketProperties[0]?.ContentRatings || []).filter((c) => c.RatingSystem === 'ESRB').map((c) => c.RatingId)), gamePass: true, url: `https://www.xbox.com/en-US/games/store/game/${p.ProductId}` });
+    }
+  }
+  return out;
+}
+
+/* ---------- IGDB: PlayStation, Switch and everything else (needs TWITCH_* in .env) ---------- */
+const PLAT = { 6: 'PC', 14: 'Mac', 3: 'Linux', 48: 'PlayStation', 167: 'PlayStation', 49: 'Xbox', 169: 'Xbox', 130: 'Switch', 508: 'Switch 2' };
+const ORDER = ['PC', 'Mac', 'Linux', 'Xbox', 'PlayStation', 'Switch', 'Switch 2'];
+const plats = (...lists) => { const all = new Set(lists.flat()); return ORDER.filter((p) => all.has(p)); };
+const igdbReady = () => !!(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET);
+let token = null, line = Promise.resolve();
+async function igdbToken() {
+  if (token && token.until > Date.now()) return token.value;
+  const r = await fetch('https://id.twitch.tv/oauth2/token', { method: 'POST', signal: AbortSignal.timeout(20000), body: new URLSearchParams({ client_id: process.env.TWITCH_CLIENT_ID.trim(), client_secret: process.env.TWITCH_CLIENT_SECRET.trim(), grant_type: 'client_credentials' }) });
+  if (!r.ok) throw new Error(`Twitch refused the key (${r.status}). Check TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in .env`);
+  const j = await r.json(); token = { value: j.access_token, until: Date.now() + (j.expires_in - 3600) * 1000 }; return token.value;
+}
+// One request at a time, 300 ms apart: IGDB allows 4 a second.
+function igdb(endpoint, body) {
+  const run = async () => {
+    for (let go = 0; ; go++) {
+      const r = await fetch('https://api.igdb.com/v4/' + endpoint, { method: 'POST', body, signal: AbortSignal.timeout(20000), headers: { 'Client-ID': process.env.TWITCH_CLIENT_ID.trim(), Authorization: 'Bearer ' + await igdbToken() } });
+      await new Promise((ok) => setTimeout(ok, 300));
+      if (r.status === 401 && !go) { token = null; continue; }
+      if (!r.ok) throw new Error(`IGDB answered ${r.status}`);
+      return r.json();
+    }
+  };
+  const p = line.then(run); line = p.catch(() => {}); return p;
+}
+// ESRB letters only, and only when a source lists one. RP means "Rating Pending".
+const ESRB = { E: 'E', E10: 'E10+', 'E10+': 'E10+', T: 'T', M: 'M', AO: 'AO', EC: 'EC', RP: 'RP' };
+const esrbOf = (letters) => { const l = letters.map((x) => ESRB[String(x || '').toUpperCase().replace(/^ESRB:/, '')]).filter(Boolean); return l.find((x) => x !== 'RP') || l[0] || null; };
+const igdbRating = (g) => esrbOf((g?.age_ratings || []).filter((a) => a.organization === 1).map((a) => a.rating_category?.rating));
+const RATED = 'age_ratings.organization,age_ratings.rating_category.rating';
+const igdbArt = (x, size) => (x?.image_id ? `https://images.igdb.com/igdb/image/upload/t_${size}/${x.image_id}.jpg` : null);
+function igdbGame(g) {
+  const today = new Date().toISOString().slice(0, 10), console_ = (d) => ['PlayStation', 'Switch', 'Switch 2'].includes(PLAT[d.platform]);
+  const near = (g.release_dates || []).filter(console_), us = near.filter((d) => ['north_america', 'worldwide'].includes(d.release_region?.region)), pool = us.length ? us : near;
+  const exact = pool.filter((d) => /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(d.human || '') && d.date).map((d) => new Date(d.date * 1000).toISOString().slice(0, 10)).sort();
+  const date = exact.find((d) => d >= today) || null, loose = pool.find((d) => d.human && !/^[A-Z][a-z]{2} \d{1,2},/.test(d.human));
+  return { id: 'i' + g.id, title: g.name, date, dateText: date ? '' : !loose || loose.human === 'TBD' ? 'To be announced' : loose.human,
+    poster: igdbArt(g.cover, 'cover_big_2x'), hero: igdbArt(g.artworks?.[0] || g.screenshots?.[0], '1080p'), wide: igdbArt(g.screenshots?.[0], 'screenshot_big'),
+    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), esrb: igdbRating(g), url: g.url };
+}
+async function igdbSoon() {
+  if (!igdbReady()) return [];
+  const now = Math.floor(Date.now() / 1000), fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,screenshots.image_id,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
+  const dated = await igdb('games', `${fields} where platforms = (48,167,130,508) & release_dates.date > ${now} & first_release_date > ${now} & cover != null & hypes > 0; sort hypes desc; limit 150;`);
+  const open = await igdb('games', `${fields} where platforms = (48,167,130,508) & first_release_date = null & cover != null & hypes > 5; sort hypes desc; limit 40;`);
+  return [...dated, ...open].map(igdbGame);
+}
+// Trending: most viewed on IGDB, kept to new or upcoming games that people follow. Popular: most marked as being played. Released: the last 60 days.
+async function igdbCharts() {
+  if (!igdbReady()) return { trending: [], popular: [], released: [] };
+  const now = Math.floor(Date.now() / 1000), day = 86400, fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,screenshots.image_id,first_release_date,hypes,total_rating_count,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
+  const only = 'cover != null & version_parent = null & (themes = null | themes != (42)) & platforms = (6,14,3,48,167,49,169,130,508)';
+  const ranked = async (type, extra) => { const top = await igdb('popularity_primitives', `fields game_id,value; where popularity_type = ${type}; sort value desc; limit 400;`), ids = [...new Set(top.map((x) => x.game_id))]; if (!ids.length) return []; const l = await igdb('games', `${fields} where id = (${ids.join(',')}) & ${only}${extra}; limit 400;`); return l.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).slice(0, 40); };
+  const tidy = (g) => { const x = igdbGame(g), first = g.first_release_date; return first && first <= now ? { ...x, date: new Date(first * 1000).toISOString().slice(0, 10), dateText: '' } : x; };
+  const trending = await ranked(1, ` & (first_release_date > ${now - 180 * day} | (first_release_date = null & hypes > 40)) & hypes > 8`), popular = await ranked(3, ` & first_release_date <= ${now}`);
+  const released = await igdb('games', `${fields} where ${only} & first_release_date > ${now - 60 * day} & first_release_date <= ${now} & hypes > 5; sort hypes desc; limit 60;`);
+  return { trending: trending.map(tidy), popular: popular.map(tidy), released: released.map(tidy).sort((a, b) => b.date.localeCompare(a.date)) };
+}
+async function igdbPlatforms(appids) {
+  if (!igdbReady() || !appids.length) return {};
+  const rows = await igdb('external_games', `fields uid,game.platforms,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
+  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
+  return out;
+}
+async function igdbDetail(id) {
+  if (!igdbReady()) return {};
+  const [g] = await igdb('games', `fields summary,genres.name,game_modes.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,screenshots.image_id,videos.video_id,videos.name; where id = ${Number(id)};`);
+  if (!g) return {};
+  const who = (k) => (g.involved_companies || []).filter((c) => c[k]).map((c) => c.company?.name).filter(Boolean).slice(0, 2).join(', '), v = (g.videos || []).find((x) => /^[\w-]{11}$/.test(x.video_id)), about = g.summary || '';
+  return { about: about.length > 420 ? about.slice(0, 420).replace(/\s+\S*$/, '') + '…' : about, developer: who('developer'), publisher: who('publisher'), genres: (g.genres || []).map((x) => x.name), players: (g.game_modes || []).map((x) => x.name), price: null, score: null,
+    shots: (g.screenshots || []).slice(0, 12).map((x) => ({ small: igdbArt(x, 'screenshot_med'), full: igdbArt(x, '1080p') })), trailer: null, youtube: v?.video_id || null };
+}
+
+/* ---------- PS Plus ---------- */
+async function psPlus() {
+  const r = await fetch('https://www.playstation.com/en-us/ps-plus/games/', { signal: AbortSignal.timeout(20000), headers: { 'accept-language': 'en-US' } });
+  if (!r.ok) throw new Error(`playstation.com answered ${r.status}`);
+  const names = [...(await r.text()).matchAll(/module-name="PS Plus Games List"[^>]*data-dtm-label="([^"]+)"/g)].map((m) => text(m[1]).replace(/\s*\(?PS4\)?(\s*(&|and)\s*\(?PS5\)?)?\s*$|\s*\(?PS5\)?\s*$/i, ''));
+  if (names.length < 50) throw new Error('the PS Plus page changed');
+  return names;
+}
+
+/* ---------- Your Steam library (optional, needs .env) ---------- */
+async function ownedGames() {
+  const { STEAM_API_KEY: k, STEAM_ID: id } = process.env;
+  if (!k || !id) return { connected: false, games: [] };
+  const j = await getJSON(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(k)}&steamid=${encodeURIComponent(id)}&include_appinfo=1&include_played_free_games=1`);
+  const all = j.response.games || [], top = all.slice().sort((a, b) => (b.rtime_last_played || 0) - (a.rtime_last_played || 0)).slice(0, 60);
+  const d = await steamDetails(top.map((g) => g.appid));
+  return { connected: true, total: all.length, ids: all.map((g) => g.appid), games: top.map((g) => ({ ...steamGame({ appid: g.appid, title: g.name, dateText: '' }, d[g.appid]), hours: Math.round(g.playtime_forever / 6) / 10, last: g.rtime_last_played || 0 })) };
+}
+
+/* ---------- One game's detail page ---------- */
+const web = (u) => (/^https:\/\//.test(u || '') ? u : null);
+async function gameDetail(id) {
+  if (id[0] === 'i') return igdbDetail(id.slice(1));
+  if (id[0] === 's') {
+    const d = (await getJSON(`https://store.steampowered.com/api/appdetails?appids=${id.slice(1)}&cc=us&l=english`))?.[id.slice(1)]?.data;
+    if (!d) return {};
+    return { about: text(d.short_description || ''), developer: (d.developers || []).join(', '), publisher: (d.publishers || []).join(', '), genres: (d.genres || []).map((g) => g.description),
+      players: (d.categories || []).map((c) => c.description).filter((c) => /^(Single-player|Multi-player|Co-op|Online Co-op|PvP|MMO)$/.test(c)),
+      price: d.is_free ? 'Free' : d.price_overview?.final_formatted || null, score: d.metacritic?.score || null, esrb: esrbOf([d.ratings?.esrb?.rating]),
+      shots: (d.screenshots || []).slice(0, 12).map((x) => ({ small: web(x.path_thumbnail), full: web(x.path_full) })).filter((x) => x.small && x.full),
+      trailer: d.movies?.[0] && web(d.movies[0].hls_h264) ? { src: web(d.movies[0].hls_h264), still: web(d.movies[0].thumbnail), name: d.movies[0].name } : null };
+  }
+  const p = (await getJSON(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${id.slice(1)}&market=US&languages=en-us`)).Products?.[0], l = p?.LocalizedProperties?.[0];
+  if (!l) return {};
+  const v = l.CMSVideos?.find((x) => web(x.HLS)), url = (i) => 'https:' + i.Uri.replace(/^https?:/, '');
+  const about = l.ShortDescription || l.ProductDescription || '';
+  return { about: text(about.length > 420 ? about.slice(0, 420).replace(/\s+\S*$/, '') + '…' : about), developer: l.DeveloperName || '', publisher: l.PublisherName || '', genres: (p.Properties?.Categories || []).filter((c) => c !== 'Other'), players: [], price: null, score: null,
+    shots: l.Images.filter((i) => i.ImagePurpose === 'Screenshot').slice(0, 12).map((i) => ({ small: url(i) + '?w=600', full: url(i) + '?w=1920' })),
+    trailer: v ? { src: v.HLS, still: v.PreviewImage?.Uri ? url(v.PreviewImage) + '?w=1280' : null, name: v.Caption || 'Trailer' } : null };
+}
+
+/* ---------- Put it together ---------- */
+async function allData() {
+  const problems = [];
+  const safe = (name, p, empty) => p.catch((e) => { console.error(name, e.message); problems.push(name); return empty; });
+  const [soon, sale, gpSoon, gpAll, owned, igdbList, plusList, charts] = await Promise.all([
+    safe('Steam upcoming games', cached('soon', 6 * HOUR, async () => { const r = await steamSearch('filter=popularwishlist', 100), d = await steamDetails(r.map((x) => x.appid)); return r.map((x, i) => ({ ...steamGame(x, d[x.appid]), rank: i })); }), []),
+    safe('Steam sales', cached('sale', HOUR, async () => { const r = (await steamSearch('specials=1&filter=topsellers', 50)).filter((x) => x.off), d = await steamDetails(r.map((x) => x.appid)); return r.map((x) => steamGame(x, d[x.appid])); }), []),
+    safe('Upcoming Game Pass games', cached('gpSoon', 6 * HOUR, () => gamePass('soon')), []),
+    safe('Game Pass catalog', cached('gpAll', 24 * HOUR, () => gamePass('all')), []),
+    safe('Your Steam library', cached('owned', HOUR, ownedGames), { connected: false, games: [], failed: true }),
+    safe('PlayStation and Switch games from IGDB', cached('igdb', 6 * HOUR, igdbSoon), []),
+    safe('PS Plus games', cached('psplus', 24 * HOUR, psPlus), []),
+    safe('Trending and popular games from IGDB', cached('charts', 6 * HOUR, igdbCharts), { trending: [], popular: [], released: [] }),
+  ]);
+  const appids = [...new Set([...soon, ...sale].map((g) => g.appid))].sort((a, b) => a - b);
+  const extra = problems.some((p) => p.includes('IGDB')) ? {} : await safe('Extra platforms from IGDB', cached('plat:' + appids.join(), 24 * HOUR, () => igdbPlatforms(appids)), {});
+  const pass = new Set(gpAll.map((g) => key(g.title))), coming = new Map(gpSoon.map((g) => [key(g.title), g])), mine = new Set(owned.ids || []);
+  const onIgdb = new Map(igdbList.map((g) => [key(g.title), g]));
+  const plus = new Set(plusList.map(key));
+  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
+  const steamSoon = soon.map(mark), have = new Map(steamSoon.map((g) => [key(g.title), g]));
+  const gpOnly = gpSoon.filter((g) => !have.has(key(g.title))).map(mark), known = new Set([...have.keys(), ...gpOnly.map((g) => key(g.title))]);
+  const upcoming = [...steamSoon, ...gpOnly, ...igdbList.filter((g) => !known.has(key(g.title)) && known.add(key(g.title))).map(mark)].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  // Use the version we already have when there is one, so a game keeps its price and one bookmark.
+  const listed = new Map([...sale.map(mark), ...upcoming].map((g) => [key(g.title), g])), chart = (l) => l.map((g) => { const x = listed.get(key(g.title)); return x ? { ...x, date: x.date || g.date } : mark(g); });
+  return { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), sale: sale.map(mark), igdb: igdbReady(), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
+}
+
+const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
+const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
+const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'gamePass', 'services', 'price', 'esrb', 'url'];
+const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];
+const readSetup = () => { try { return JSON.parse(fs.readFileSync(SETUP, 'utf8')); } catch { return { consoles: [], services: [], chosen: false }; } };
+const readBody = async (req) => { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 20000) throw new Error('Too large'); } return JSON.parse(raw); };
+
+http.createServer(async (req, res) => {
+  try {
+    if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return send(res, 403, { error: 'Local use only' });
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (pathname === '/api/games') return send(res, 200, await allData());
+    if (pathname === '/api/setup' && req.method === 'GET') return send(res, 200, readSetup());
+    if (pathname === '/api/setup' && req.method === 'POST') {
+      if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
+      const b = await readBody(req), pick = (all, l) => all.filter((x) => Array.isArray(l) && l.includes(x));
+      const next = { consoles: pick(ORDER, b.consoles), services: pick(SERVICES, b.services), titles: b.titles !== false, dates: b.dates !== false }; const how = (v) => ['sticker', 'text', 'off'].includes(v) ? v : 'sticker';
+      next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0;
+      fs.mkdirSync(path.dirname(SETUP), { recursive: true }); fs.writeFileSync(SETUP, JSON.stringify(next, null, 1));
+      return send(res, 200, next);
+    }
+    if (pathname === '/api/library' && req.method === 'GET') return send(res, 200, readLib());
+    if (pathname === '/api/library' && req.method === 'POST') {
+      if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
+      let raw = ''; for await (const c of req) { raw += c; if (raw.length > 20000) return send(res, 413, { error: 'Too large' }); }
+      const { game, saved } = JSON.parse(raw), lib = readLib();
+      if (!/^[sxi][A-Za-z0-9]{1,20}$/.test(game?.id || '')) return send(res, 400, { error: 'Bad game' });
+      if (saved) lib[game.id] = Object.fromEntries(FIELDS.filter((f) => game[f] != null).map((f) => [f, game[f]])); else delete lib[game.id];
+      fs.mkdirSync(path.dirname(LIB), { recursive: true }); fs.writeFileSync(LIB + '.tmp', JSON.stringify(lib, null, 1)); fs.renameSync(LIB + '.tmp', LIB);
+      return send(res, 200, lib);
+    }
+    const one = pathname.match(/^\/api\/game\/(s\d{1,10}|x[A-Z0-9]{12}|i\d{1,9})$/);
+    if (one) return send(res, 200, await cached('game:' + one[1], 6 * HOUR, () => gameDetail(one[1])));
+    if (pathname === '/logos.svg') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'logos.svg')), 'image/svg+xml');
+    if (['/boxes.js', '/skins.js', '/color.js', '/shelf.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
+    if (pathname === '/inside' || pathname === '/labels' || pathname === '/cases' || pathname === '/stickers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'inside.html')), 'text/html; charset=utf-8');
+    if (pathname === '/platforms' || pathname === '/tabs' || pathname === '/blend' || pathname === '/glow') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'platforms.html')), 'text/html; charset=utf-8');
+    if (pathname === '/covers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'covers.html')), 'text/html; charset=utf-8');
+    if (pathname === '/looks') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'looks.html')), 'text/html; charset=utf-8');
+    if (pathname === '/') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'index.html')), 'text/html; charset=utf-8');
+    send(res, 404, { error: 'Not found' });
+  } catch (e) { console.error(e.message); send(res, 500, { error: 'Something went wrong on the server' }); }
+}).listen(PORT, '127.0.0.1', () => console.log(`Game tracker: http://localhost:${PORT}`));

@@ -1,0 +1,40 @@
+// Makes a copy of the site that needs no server, for GitHub Pages, in dist/.
+// Run `node server.js` first, then `node build-pages.js`. It takes a snapshot of the public game lists.
+// Your keys, saved games, setup and Steam library are never included: on the public page those are kept in each visitor's own browser.
+const fs = require('fs'), path = require('path'), DIR = __dirname, OUT = path.join(DIR, 'dist'), FROM = 'http://localhost:' + (process.env.PORT || 4321);
+const LISTS = ['upcoming', 'trending', 'released', 'popular', 'sale', 'pass'];
+const get = async (u) => { const r = await fetch(FROM + u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
+const write = (f, s) => { fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); fs.writeFileSync(path.join(OUT, f), s); };
+const SHIM = `<script>
+/* No server here: lists come from files, and your games and setup stay in this browser. */
+(() => {
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'gamePass', 'services', 'price', 'esrb', 'url'];
+  const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
+  const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
+  const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };
+  window.fetch = async (u, o = {}) => {
+    if (typeof u !== 'string' || !u.startsWith('/api/')) return real(u, o);
+    const b = o.method === 'POST' ? JSON.parse(o.body) : null;
+    if (u === '/api/games') return real('./api/games.json');
+    if (u.startsWith('/api/game/')) return real('./api/game/' + u.slice(10) + '.json');
+    if (u === '/api/library') { const lib = read('game-tracker-library', {}); if (!b) return answer(lib); if (b.saved) lib[b.game.id] = Object.fromEntries(FIELDS.filter((f) => b.game[f] != null).map((f) => [f, b.game[f]])); else delete lib[b.game.id]; return keep('game-tracker-library', lib); }
+    if (u === '/api/setup') { const old = read('game-tracker-setup', { consoles: [], services: [], chosen: false }); if (!b) return answer(old); return keep('game-tracker-setup', { ...b, prefer: !b.consoles.length || b.consoles.includes(b.prefer) ? b.prefer || '' : '', chosen: old.chosen || b.consoles.length + b.services.length > 0 }); }
+    return real(u, o);
+  };
+})();
+</script>
+`;
+(async () => {
+  const d = await get('/api/games'), ids = new Set();
+  const clean = Object.fromEntries(LISTS.map((k) => [k, (d[k] || []).map(({ owned, ...g }) => { ids.add(g.id); return g; })]));
+  fs.rmSync(OUT, { recursive: true, force: true });
+  write('api/games.json', JSON.stringify({ ...clean, igdb: d.igdb, updated: d.updated, problems: [], owned: { connected: false, failed: false, total: 0, games: [] } }));
+  let ok = 0; const missed = [];
+  for (const id of ids) { try { write(`api/game/${id}.json`, JSON.stringify(await get('/api/game/' + id))); ok++; } catch { missed.push(id); } }
+  const local = (s) => s.replace(/(["'])\/(boxes|shelf|skins|color)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
+  for (const f of ['boxes.js', 'shelf.js', 'skins.js', 'color.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')));
+  write('logos.svg', fs.readFileSync(path.join(DIR, 'public', 'logos.svg')));
+  write('index.html', local(fs.readFileSync(path.join(DIR, 'public', 'index.html'), 'utf8')).replace('</title>\n', '</title>\n' + SHIM));
+  write('.nojekyll', '');
+  console.log(`${ids.size} games, ${ok} game pages, ${missed.length} missing`, missed.slice(0, 10).join(' '));
+})();

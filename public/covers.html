@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cover styles</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--pad:clamp(20px,4vw,56px)}*{box-sizing:border-box}
+body{margin:0;background:#0D0E12;color:#F3F4F6;font:17px/1.5 'Instrument Sans',system-ui,sans-serif;padding:24px 0 72px}
+.in{padding:0 var(--pad)}a{color:#fff}h1{font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.03em;margin:18px 0 8px;text-wrap:balance}
+p{margin:0;color:#B9BDC7;max-width:44em}
+.pick{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:none;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);cursor:pointer}button[aria-pressed=true]{background:#fff;color:#0D0E12;box-shadow:none}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:8px}
+section{margin-top:52px}h2{font-size:27px;line-height:1.2;letter-spacing:-.02em;margin:0 0 4px}
+.rail{display:flex;gap:6px;overflow-x:auto;padding:12px calc(var(--pad) - 14px) 8px;scrollbar-width:none}
+.card{flex:none;width:clamp(178px,15.4vw,236px);color:inherit;text-decoration:none}.card canvas{display:block;width:100%;aspect-ratio:.8}
+.card span{display:block;font-size:16px;line-height:1.25;font-weight:600;padding:0 16px;margin-top:4px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="in"><a href="/">Back to the site</a><h1>Covers that look like real copies</h1><p id="say" role="status">Loading games…</p><div class="pick" id="pick" role="group" aria-label="Console to show"></div></div>
+<div id="out"></div>
+<script type="module">
+import { createBoxes } from '/boxes.js';
+const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KINDS = [
+  ['box', 'A. Boxed copy', 'The game as it sits on a store shelf: a plastic case with a spine. The case colour tells you the console, so you can spot it without reading anything.'],
+  ['sealed', 'B. Sealed in plastic', 'A brand new copy, still in its wrap. The sticker does a job: it counts down to release, or shows the sale price.'],
+  ['steel', 'C. Steelbook', 'A metal collector’s case with art right to the edge and no console band. It feels special, but the box no longer tells you the console.'],
+  ['disc', 'D. Disc or game card', 'The game itself peeks out of the box, and slides out when you point at it. A disc for PlayStation, Xbox and PC, a card for Switch.'],
+];
+try {
+  const [data, setup, kit] = await Promise.all([fetch('/api/games').then((r) => r.json()), fetch('/api/setup').then((r) => r.json()), createBoxes()]);
+  const all = [...data.upcoming, ...data.sale], find = (n) => all.find((g) => g.title.toLowerCase() === n && g.poster), games = ['metroid ravenous', 'fable', 'stranger than heaven', 'persona 4 revival', 'elden ring', 'cyberpunk 2077'].map(find).filter(Boolean);
+  for (const g of all) { if (games.length >= 6) break; if (g.poster && g.hero && !games.includes(g)) games.push(g); }
+  let want = ['PlayStation', 'Switch 2', 'Xbox', 'PC'].find((p) => setup.consoles.includes(p)) || 'PlayStation';
+  const on = (g) => g.platforms.includes(want) ? want : want === 'Switch 2' && g.platforms.includes('Switch') ? 'Switch' : ['PlayStation', 'Switch 2', 'Switch', 'Xbox', 'PC'].find((p) => g.platforms.includes(p)) || 'PC';
+  const cards = [], rest = { angle: .42, out: 0, lift: 0 };
+  for (const [kind, name, why] of KINDS) {
+    const s = document.createElement('section'); s.innerHTML = '<div class="in"><h2></h2><p></p></div><div class="rail"></div>'; s.querySelector('h2').textContent = name; s.querySelector('p').textContent = why;
+    for (const g of games) { const a = document.createElement('a'); a.className = 'card'; a.href = '/#/game/' + g.id; const c = document.createElement('canvas'), t = document.createElement('span'); t.textContent = g.title; a.append(c, t); s.querySelector('.rail').append(a);
+      const card = { c, g, kind, now: { ...rest }, to: { ...rest }, item: null }; cards.push(card);
+      const over = (e) => { const b = c.getBoundingClientRect(); card.to = { angle: rest.angle - .15 - ((e.clientX - b.left) / b.width - .5) * .1, out: 1, lift: .012 }; wake(); };
+      a.onpointermove = (e) => { if (e.pointerType === 'mouse') over(e); }; a.onpointerleave = () => { card.to = { ...rest }; wake(); };
+      a.onfocus = () => { if (a.matches(':focus-visible')) { card.to = { angle: rest.angle - .15, out: 1, lift: .012 }; wake(); } }; a.onblur = () => { card.to = { ...rest }; wake(); }; }
+    $('out').append(s);
+  }
+  let awake = false, before = 0;
+  const wake = () => { if (!awake) { awake = true; before = performance.now(); requestAnimationFrame(step); } };
+  // A soft spring: it speeds up and slows down gradually, so changing direction never causes a jerk.
+  function step(t) { const dt = Math.min((t - before) / 1000, .033), pull = 6.5; before = t; let busy = false;
+    for (const x of cards) { if (!x.item) continue; x.speed ||= { angle: 0, out: 0, lift: 0 }; let far = 0;
+      for (const p in x.now) { const d = x.to[p] - x.now[p]; if (calm) { x.now[p] = x.to[p]; far = Math.max(far, Math.abs(d)); continue; } x.speed[p] += (d * pull * pull - 2 * pull * x.speed[p]) * dt; x.now[p] += x.speed[p] * dt; far = Math.max(far, Math.abs(d), Math.abs(x.speed[p]) * .2); }
+      if (far > .0008) { busy = true; kit.paint(x.c, x.item, x.now); } }
+    awake = busy; if (busy) requestAnimationFrame(step); }
+  let run = 0;
+  async function show() { const mine = ++run; $('pick').replaceChildren(...['PlayStation', 'Switch 2', 'Xbox', 'PC'].map((p) => { const b = document.createElement('button'); b.textContent = p; b.setAttribute('aria-pressed', p === want); b.onclick = () => { want = p; show().then(() => {}); [...$('pick').children].find((x) => x.textContent === p)?.focus(); }; return b; }));
+    for (const x of cards) { const item = await kit.build(x.g, x.kind, on(x.g)); if (mine !== run) { kit.free(item); return; } if (x.item) kit.free(x.item); x.item = item; kit.paint(x.c, item, x.now); }
+    document.body.dataset.ready = '1'; }
+  $('say').textContent = 'Point at a cover to turn it. Pick a console to see how the box changes. Games not on that console keep their own.';
+  addEventListener('resize', () => cards.forEach((x) => x.item && kit.paint(x.c, x.item, x.now)));
+  await show();
+} catch (e) { console.error(e); $('say').textContent = 'The covers did not load. Check that the server is running, then reload.'; }
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the box</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=Lilita+One&family=Rubik:wght@800&family=Archivo+Black&family=Anton&family=Chakra+Petch:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--pad:clamp(20px,4vw,56px);--w:clamp(164px,15.2vw,236px)}*{box-sizing:border-box}
+body{margin:0;background:#0D0E12;color:#F3F4F6;font:17px/1.5 'Instrument Sans',system-ui,sans-serif;padding:24px 0 80px;overflow-x:clip}
+.in{padding:0 var(--pad)}a{color:#fff}h1{font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.03em;margin:18px 0 8px;text-wrap:balance}
+p{margin:0;color:#B9BDC7;max-width:44em}
+.pick{font:inherit;font-weight:600;min-height:44px;padding:0 18px;margin-top:20px;border-radius:22px;border:0;background:none;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);cursor:pointer}.pick[aria-pressed=true]{background:#fff;color:#0D0E12;box-shadow:none}
+section{margin-top:56px}h2{font-size:27px;line-height:1.2;letter-spacing:-.02em;margin:0 0 4px}
+.rail{display:flex;gap:28px;overflow-x:auto;padding:120px var(--pad) 12px;margin-top:-76px;scrollbar-width:none;pointer-events:none}
+.card{position:relative;flex:none;width:var(--w);padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;pointer-events:auto}
+.card:focus-visible,.pick:focus-visible{outline:3px solid #fff;outline-offset:6px;border-radius:8px}.card.up{z-index:3}
+.card i{display:block;aspect-ratio:.655}.card canvas{position:absolute;width:208%;left:-54%;top:0;transform:translateY(-23.8%);aspect-ratio:1;pointer-events:none}
+.card span{display:block;font-size:16px;line-height:1.25;font-weight:600;margin-top:14px;transition:opacity .25s}.bare .card span{opacity:0}
+section[data-kind=rise] .rail,section[data-kind=none] .rail{margin-top:-10px}section[data-kind^=open] .rail,section[data-kind=f-open] .rail{padding-left:calc(var(--pad) + var(--w)*.45)}
+section[data-kind=f-open] .rail{gap:calc(var(--w)*.75)}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="in"><a href="/">Back to the site</a><h1>What’s inside the box</h1><p id="say" role="status">Loading games…</p><button class="pick" id="names" aria-pressed="true">Titles underneath</button></div>
+<div id="out"></div>
+<script src="/color.js"></script>
+<script type="module">
+import { createBoxes, soloOf, stateOf } from '/boxes.js';
+const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LABELS = location.pathname === '/labels', FONTS = location.pathname === '/stickers', FINAL = FONTS || location.pathname === '/cases';
+if (FINAL) { document.title = 'Final game cases'; document.querySelector('h1').textContent = 'The final game cases'; }
+if (LABELS) { document.title = 'Paper labels'; document.querySelector('h1').textContent = 'Paper stickers'; }
+if (FONTS) { document.title = 'Sticker materials'; document.querySelector('h1').textContent = 'Four real sticker materials'; }
+const KINDS = FONTS ? [
+  ['t-paper', 'A. Paper label', 'Matte paper with a visible grain. The ink sinks in a little. The one on the site now.'],
+  ['t-vinyl', 'B. Glossy vinyl', 'Smooth plastic that reflects a window, with a few tiny air bubbles.'],
+  ['t-peel', 'C. Lifting corner', 'Stuck down everywhere except one corner, which curls up and casts a bigger shadow.'],
+  ['t-worn', 'D. Well used', 'Like a game from a second-hand shop: creased, rubbed and a little yellow.'],
+] : FINAL ? [
+  ['f-one', 'One console', 'Each console’s real case, in its real color. Every case for a console is the same size.'],
+  ['f-many', 'Several consoles', 'The case follows the shape of the art. Each console is a small cut-out logo along the bottom.'],
+  ['f-news', 'Coming, out now and on sale', 'Black for the news, grey for the date and the old price. Color only on the disc and the discount.'],
+  ['f-open', 'What is inside', 'Discs for PlayStation, Xbox and PC, game cards for Switch and Switch 2.'],
+] : LABELS ? [
+  ['m-solid', 'Round stickers, coloured', 'Each platform has its own colour with a white logo.'],
+  ['m-white', 'Round stickers, white', 'White stickers with coloured logos.'],
+  ['thermal', 'A. Printed label', 'The kind a shop scale or a parcel printer makes. Big number first, then the date, price and barcode.'],
+  ['seal', 'B. Seal', 'It holds the box shut until release day. When the game is out, the seal is torn. A sale is a red strip.'],
+  ['stamp', 'C. Postage stamp', 'A small picture of the game with the days or the price as its value, and a postmark with the date.'],
+  ['note', 'D. Small sticker', 'The days and the date, or the discount with both prices. Nothing is hidden. The site used this one before the cut-out words.'],
+  ['burst', 'E. Star sticker', 'The loud one from a shop window. Yellow means coming, black means out, red means sale.'],
+  ['fold', 'F. Folded over the edge', 'One arrow-shaped sticker across the front and spine, so you can still read it when boxes stand side by side.'],
+] : [
+  ['still', 'Only on one platform', 'The real case for that console, with its own colour, banner and logo. The height follows the art. Point at one to see the printed back.'],
+  ['shape', 'The art sets the size', 'The box is cut to fit the picture. Steam covers are 2:3, IGDB covers are 3:4, and DLC art is often square. The last two are examples cut from wide art, because no game in your lists has a square cover today.'],
+  ['openone', 'What one platform holds', 'The same real case, opened. A disc for PlayStation, Xbox and PC, and the grey or red game card for Switch and Switch 2.'],
+  ['rise', 'Several platforms, A. Rises out of the top', 'The disc comes up behind the box with the title around its edge. If the game is on Switch or Switch 2, the matching game card comes up beside it.'],
+  ['side', 'Several platforms, B. Slides out of the side', 'The box steps aside and the disc or game card slides out next to it, big enough to read the title.'],
+  ['open', 'Several platforms, C. The case opens', 'The front swings open like a real case. The disc sits inside, with the title, date and every platform printed below it. While open, it covers the game to its left.'],
+  ['flip', 'Several platforms, D. Turns around', 'The box turns to its back, which shows the disc, title, date and platforms. It never covers the game next to it.'],
+];
+$('names').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); document.body.classList.toggle('bare', !on); };
+try {
+  const [data, setup, kit] = await Promise.all([fetch('/api/games').then((r) => r.json()), fetch('/api/setup').then((r) => r.json()), createBoxes(1, { z: 7.1, y: .55, look: .27 })]);
+  const all = [...data.popular, ...data.trending, ...data.released, ...data.upcoming, ...data.sale].filter((g) => g.poster && g.platforms.length), find = (n) => all.find((g) => g.title.toLowerCase().startsWith(n));
+  const games = ['minecraft', 'fable', 'hollow knight: silksong', 'elden ring', 'persona 4', 'professor layton'].map(find).filter((g, i, l) => g && !soloOf(g) && l.indexOf(g) === i), pickOf = (l, ok, skip = 0) => l.filter((g) => g.poster && ok(stateOf(g))).slice(skip, skip + 1), signs = LABELS || FINAL ? [...pickOf(data.upcoming, (q) => q.kind === 'wait' && q.big > 20), ...pickOf(data.upcoming, (q) => q.kind === 'wait' && q.big > 99), ...pickOf(data.released, (q) => q.kind === 'out'), ...pickOf(data.sale, (q) => q.kind === 'sale'), ...pickOf(data.sale, (q) => q.kind === 'sale', 1)] : [], shapes = [...['elden ring', 'witchbrook', 'fable'].map(find).filter(Boolean), ...all.filter((g) => g.hero && !soloOf(g)).slice(4, 5).map((g) => ({ ...g, poster: g.hero, shape: 1 })), ...all.filter((g) => g.hero && soloOf(g) === 'Switch 2').slice(1, 2).map((g) => ({ ...g, poster: g.hero, shape: 1 }))], singles = ['PlayStation', 'Xbox', 'Switch', 'Switch 2', 'PC'].map((p) => all.find((g) => soloOf(g) === p)).filter(Boolean);
+  const REST = { angle: FINAL ? 0 : .34, out: 0, lift: 0 }, OPEN = { angle: FINAL ? .12 : .16, out: 1, lift: FINAL ? .1 : 0 }, cards = [];
+  for (const [kind, name, why] of KINDS) {
+    const s = document.createElement('section'); s.dataset.kind = kind; s.innerHTML = '<div class="in"><h2></h2><p></p></div><div class="rail"></div>'; s.querySelector('h2').textContent = name; s.querySelector('p').textContent = why;
+    for (const g of FINAL ? { 'f-one': singles, 'f-open': singles, 'f-many': games, 'f-news': signs }[kind] || signs : LABELS ? (kind.startsWith('m-') ? games.slice(0, 5) : signs) : kind === 'shape' ? shapes : kind === 'still' || kind === 'openone' ? singles : games) {
+      const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'), hold = document.createElement('i'); b.className = 'card'; b.setAttribute('aria-label', g.title + ', on ' + g.platforms.join(', ')); b.setAttribute('aria-expanded', 'false'); t.textContent = g.title; c.setAttribute('aria-hidden', 'true'); b.append(hold, c, t); s.querySelector('.rail').append(b);
+      const card = { b, c, g, kind, now: { ...(kind === 'f-open' ? OPEN : REST) }, to: { ...(kind === 'f-open' ? OPEN : REST) }, speed: { angle: 0, out: 0, lift: 0 }, item: null, pinned: false }; cards.push(card);
+      const show = (on) => { if (FINAL) { if (kind !== 'f-open') { card.to = { ...REST, angle: on || card.pinned ? .5 : 0 }; wake(); } return; } card.to = { ...(on || card.pinned ? OPEN : REST) }; if (on) b.classList.add('up'); b.setAttribute('aria-expanded', !!(on || card.pinned)); wake(); };
+      b.onpointerenter = (e) => { if (e.pointerType === 'mouse') show(true); }; b.onpointerleave = (e) => { if (e.pointerType === 'mouse') show(false); };
+      b.onfocus = () => { if (b.matches(':focus-visible')) show(true); }; b.onblur = () => show(false);
+      b.onclick = () => { card.pinned = !card.pinned; show(card.pinned); };
+    }
+    $('out').append(s);
+  }
+  let awake = false, last = 0;
+  const wake = () => { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(step); } };
+  function step(t) { const dt = Math.min((t - last) / 1000, .033), pull = 6; last = t; let moving = false;
+    for (const x of cards) { if (!x.item) continue; let far = 0;
+      for (const p in x.now) { const d = x.to[p] - x.now[p]; if (calm) { x.now[p] = x.to[p]; far = Math.max(far, Math.abs(d)); continue; } x.speed[p] += (d * pull * pull - 2 * pull * x.speed[p]) * dt; x.now[p] += x.speed[p] * dt; far = Math.max(far, Math.abs(d), Math.abs(x.speed[p]) * .2); }
+      if (far > .0008) { moving = true; kit.paint(x.c, x.item, x.now); } else if (!x.to.out) x.b.classList.remove('up'); }
+    awake = moving; if (moving) requestAnimationFrame(step); }
+  $('say').textContent = FONTS ? 'The same stickers in your movie poster font, made of four different materials.' : FINAL ? 'Every design you picked, in one place. Point at a case, or tap it, to turn it and see the spine.' : LABELS ? 'First, the round platform stickers in two colour styles. Below them, six stickers for coming, out now and on sale. Point at a box to see it move.' : 'Point at a box, or tap it, to see what is inside. Minecraft comes first because it is on seven platforms. Consoles you don’t have are dimmed.';
+  for (const x of cards) { x.item = await kit.build(x.g, FINAL ? (x.kind === 'f-open' ? 'open' : 'still') : LABELS ? 'still' : x.kind === 'openone' ? 'open' : x.kind === 'shape' ? 'still' : x.kind, null, FINAL ? Object.assign([], { all: x.g.platforms, mine: setup.consoles, marks: x.kind === 'f-open' ? null : 'cut', tone: 'solid', skin: x.kind.startsWith('t-') ? x.kind.slice(2) : 'paper', paper: x.kind === 'f-news' || x.kind.startsWith('t-') ? 'words' : null }) : LABELS ? (x.kind.startsWith('m-') ? { marks: 'dots', tone: x.kind.slice(2), paper: 'note', mine: setup.consoles } : { paper: x.kind }) : { turn: true, mine: setup.consoles, all: x.g.platforms, shape: x.g.shape }); kit.paint(x.c, x.item, x.now); if (x.to.out) wake(); if (x.item.back) fetch('/api/game/' + x.g.id).then((r) => r.ok ? r.json() : {}).then(x.item.back).then(() => kit.paint(x.c, x.item, x.now)).catch(() => {}); await new Promise((ok) => setTimeout(ok)); }
+  addEventListener('resize', () => cards.forEach((x) => x.item && kit.paint(x.c, x.item, x.now)));
+  document.body.dataset.ready = '1';
+} catch (e) { console.error(e); const no3d = /WebGL/.test(String(e)); $('say').textContent = no3d ? 'The browser paused 3D for a moment. This page tries again by itself.' : 'The covers did not load. Check that the server is running, then reload.'; if (no3d) setTimeout(() => location.reload(), 15000); }
+</script>
+</body>
+</html>

@@ -1,0 +1,526 @@
+// Draws games as physical copies. One shared 3D renderer paints every card, so a page of covers stays light.
+import * as T from 'three';
+import { dress } from './skins.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const W = 1.3, H = 1.95, D = .17;
+const LOOK = { PlayStation: ['#0c3f9f', '#0a4fc4', 'playstation'], Xbox: ['#0d5f0d', '#107C10', 'xbox'], Switch: ['#a3000d', '#E60012', 'nintendoswitch'], 'Switch 2': ['#a3000d', '#E60012', 'switch2'], PC: ['#15171c', '#23262e', 'windows'], Mac: ['#15171c', '#23262e', 'apple'], Linux: ['#15171c', '#23262e', 'steamdeck'] };
+const pics = {}, pic = (u) => u ? pics[u] ||= new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }) : Promise.resolve(null);
+const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+const cover = (x, img, l, t, w, h, fy = .5) => { if (!img) { x.fillStyle = '#23262e'; x.fillRect(l, t, w, h); return; } const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k; x.drawImage(img, (img.width - sw) / 2, (img.height - sh) * fy, sw, sh, l, t, w, h); };
+let marks = null;
+const loadMarks = () => marks ||= fetch('/logos.svg').then((r) => r.text()).then((t) => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), o = {}; d.querySelectorAll('symbol').forEach((s) => { const p = s.querySelector('path'), m = p.getAttribute('transform').match(/-?[\d.]+/g).map(Number); o[s.id] = { path: new Path2D(p.getAttribute('d')), x: m[0], y: m[1], k: m[2], w: Number(s.getAttribute('viewBox').split(' ')[2]) }; }); return o; });
+const stamp = (x, m, l, t, size, ink = '#fff') => { x.save(); x.translate(l, t); x.scale(size / 24, size / 24); x.translate(m.x, m.y); x.scale(m.k, m.k); x.fillStyle = ink; x.fill(m.path); x.restore(); return m.w * size / 24; };
+const print = (img, look, name, m) => sheet(1000, 1524, (x, w, h) => { cover(x, img, 0, 128, w, h - 128, .4); x.fillStyle = look[1]; x.fillRect(0, 0, w, 128); const a = stamp(x, m[look[2]], 44, 28, 72); x.fillStyle = '#fff'; x.font = '600 50px "Instrument Sans"'; x.textBaseline = 'middle'; x.fillText(name, 44 + a + 26, 66); });
+const spineArt = (title, look, m, tint) => sheet(136, 1524, (x, w, h) => { x.fillStyle = tint || look[1]; x.fillRect(0, 0, w, h); if (m) { const k = m[look[2]], s = Math.min(76, 96 * 24 / k.w); stamp(x, k, (w - k.w * s / 24) / 2, 40, s); } x.translate(w / 2, m ? 170 : 90); x.rotate(Math.PI / 2); x.fillStyle = '#fff'; x.textBaseline = 'middle'; let z = 66; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(title).width > h - 260 && z > 24); x.fillText(title, 0, 4); });
+// Several platforms on one box. Related consoles share a colour, so Switch and Switch 2 sit together, and so do PC, Mac and Linux.
+const FAMILY = [['PlayStation', '#0a4fc4', ['PlayStation']], ['Xbox', '#107C10', ['Xbox']], ['Nintendo', '#E60012', ['Switch', 'Switch 2']], ['Computer', '#4a5160', ['PC', 'Mac', 'Linux']]];
+export const families = (platforms, first = []) => FAMILY.map(([name, color, all]) => ({ name, color, on: all.filter((p) => platforms.includes(p)) })).filter((f) => f.on.length).sort((a, b) => b.on.some((p) => first.includes(p)) - a.on.some((p) => first.includes(p)));
+const row = (x, m, on, l, t, w, h, gap = 34, align = 'center') => { const wide = (z) => on.reduce((n, p) => n + m[LOOK[p][2]].w * z / 24, 0) + gap * (on.length - 1); let z = h; while (wide(z) > w && z > 20) z -= 2; let a = align === 'left' ? l : align === 'right' ? l + w - wide(z) : l + (w - wide(z)) / 2; for (const p of on) a += stamp(x, m[LOOK[p][2]], a, t + (h - z) / 2, z) + gap; };
+const BAND = 196;
+// blocks: [{ color, on }], drawn left to right. Each block is as wide as the logos it holds.
+const bandPrint = (img, blocks, m, align) => sheet(1000, 1524, (x, w, h) => { cover(x, img, 0, BAND, w, h - BAND, .3); const n = blocks.reduce((k, b) => k + b.on.length + .35, 0); let l = 0; for (const b of blocks) { const bw = (b.on.length + .35) / n * w; x.fillStyle = b.color; x.fillRect(l, 0, bw + 1, BAND); const pad = align === 'right' ? 30 : align ? 44 : 26; row(x, m, b.on, l + pad, 38, bw - pad * 2, 120, align === 'left' ? 46 : 26, align); l += bw; } });
+const blockSpine = (title, blocks, m, base = '#20242c', ink = '#fff') => sheet(136, 1524, (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); let t = 0; for (const b of blocks) for (const p of b.on) { x.fillStyle = b.color; x.fillRect(0, t, w, 121); row(x, m, [p], 16, t + 22, w - 32, 76); t += 120; } x.translate(w / 2, t + 40); x.rotate(Math.PI / 2); x.fillStyle = ink; x.textBaseline = 'middle'; let z = 44; do { x.font = `600 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(title).width > h - t - 90 && z > 24); x.fillText(title, 0, 4); });
+// Any CSS colour as hex, since three.js cannot read oklch().
+const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+const hex = (css) => { dot.fillStyle = css; dot.fillRect(0, 0, 1, 1); return '#' + [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join(''); };
+// ---- Blended console colours ----
+// Mixing green into red directly gives brown. So the consoles are ordered by hue (green, sky, blue, red) and the blend walks around the
+// colour wheel at an even brightness: green to teal to blue to violet to red. No step passes through grey or brown.
+const FLOW = [['Xbox', .57, .19, 145, ['Xbox']], ['Computer', .66, .14, 228, ['PC', 'Mac', 'Linux']], ['PlayStation', .52, .2, 262, ['PlayStation']], ['Nintendo', .59, .23, 385, ['Switch', 'Switch 2']]];
+const rgbOf = (L, C, H) => { const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180), l = (L + .3963 * a + .2158 * b) ** 3, m = (L - .1056 * a - .0639 * b) ** 3, s = (L - .0895 * a - 1.2915 * b) ** 3; return [4.0767 * l - 3.3077 * m + .231 * s, -1.2685 * l + 2.6098 * m - .3413 * s, -.0042 * l - .7034 * m + 1.7076 * s]; };
+const paintOf = (L, C, H) => { let c = C; while (c > 0 && rgbOf(L, c, H).some((v) => v < -.002 || v > 1.002)) c -= .004; return '#' + rgbOf(L, c, H).map((v) => { v = Math.min(1, Math.max(0, v)); v = v <= .0031 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055; return Math.round(v * 255).toString(16).padStart(2, '0'); }).join(''); };
+export const flow = (platforms) => FLOW.flatMap(([name, L, C, H, all]) => all.filter((p) => platforms.includes(p)).map((p) => ({ p, L, C, H })));
+// Colour at u (0 to 1). Each logo sits on a patch of its own true colour, and the blending happens between logos.
+const flowAt = (list, u) => { const n = list.length, x = Math.min(n - 1, Math.max(0, u * n - .5)), i = Math.min(n - 2, Math.floor(x)); if (n === 1) return paintOf(list[0].L, list[0].C, list[0].H); const a = list[i], b = list[i + 1]; let t = Math.min(1, Math.max(0, (x - i - .22) / .56)); t = t * t * (3 - 2 * t); let to = b.H, lift = 0; if (b.H - a.H > 180) { to -= 360; lift = .2 * Math.sin(Math.PI * t); } return paintOf(a.L + (b.L - a.L) * t + lift, a.C + (b.C - a.C) * t, a.H + (to - a.H) * t); };
+const flowFill = (x, list, x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); for (let i = 0; i <= 64; i++) g.addColorStop(i / 64, flowAt(list, i / 64)); return g; };
+const flowMarks = (x, m, list, l, t, w, h) => list.forEach((q, i) => row(x, m, [q.p], l + w / list.length * i + 8, t, w / list.length - 16, h));
+// ---- One soft glow per logo ----
+// Each colour fades out to the dark sign, never into its neighbour, so there is no mixed colour in between.
+const tint = (c, a) => c + Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, '0');
+const soft = (x, c, cx, cy, rx, ry, a = 1, hold = 0) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); for (let i = 0; i <= 24; i++) { const t = i / 24, q = Math.max(0, (t - hold) / (1 - hold)); g.addColorStop(t, tint(c, a * (Math.exp(-q * q * 4) - .0183) / .9817)); } x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); };
+const spots = (list, w, cap = w * .3) => { const cell = Math.min(w / list.length, cap), l = (w - cell * list.length) / 2; return { cell, at: list.map((q, i) => ({ ...q, x: l + cell * (i + .5), c: paintOf(q.L, q.C, q.H) })) }; };
+const GLOW = {
+  hush: (x, w, h, { cell, at }) => at.forEach((q) => soft(x, q.c, q.x, h * 1.12, cell * .7, h * 1.02, .62, .1)),
+  line: (x, w, h, { cell, at }) => at.forEach((q) => { soft(x, q.c, q.x, h * 1.05, cell * .62, h * .7, .4); soft(x, q.c, q.x, h - 6, cell * .42, 9, 1, .35); }),
+  wake: (x, w, h, { cell, at }) => at.forEach((q) => soft(x, q.c, q.x, h * 1.12, cell * .74, h * 1.16, .9, .12)),
+  lamp: (x, w, h, { cell, at }) => at.forEach((q) => soft(x, q.c, q.x, h / 2, cell * .74, h * .95, 1, .16)),
+  ink: (x, w, h, { cell, at }) => at.forEach((q, k) => { let n = 11 + k * 97 + q.p.length * 13; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    soft(x, q.c, q.x, h / 2, cell * .56, h * .74, 1, .26);
+    for (let i = 0; i < 46; i++) { const a = rnd() * Math.PI * 2, d = .2 + rnd() * .3, z = .16 + rnd() * .2; soft(x, q.c, q.x + Math.cos(a) * d * cell * .82, h / 2 + Math.sin(a) * d * h * 1.15, cell * z, cell * z * .95, .1 + rnd() * .24); } }),
+  rise: (x, w, h, { cell, at }) => at.forEach((q) => { soft(x, q.c, q.x, h * 1.06, cell * .72, h * 1.25, 1, .22); soft(x, '#ffffff', q.x, h * 1.02, cell * .26, h * .14, .5); }),
+  spill: (x, w, h, { cell, at }) => at.forEach((q) => soft(x, q.c, q.x, h * .62, cell * .74, h * 1.05, 1, .16)),
+};
+// The thin line of light on smaller lids: th is the lid height, logo is how much of it the logos fill, deep is how thick it is.
+for (const k of ['slim', 'slimmer', 'flush', 'wide', 'snug', 'inset', 'match', 'pop', 'night', 'snow', 'jet']) GLOW[k] = GLOW.line;
+// near is the space each logo gets, so they stay together however wide the lid is. hug makes the lid only as wide as its logos.
+const LOW = { th: .125, logo: .74, deep: .38, near: .172, rim: .014, narrow: .1 };
+const LID = { match: LOW, pop: LOW, night: LOW, snow: LOW, jet: LOW, wide: { th: .16, logo: .7, deep: .42, near: .2 }, snug: { th: .16, logo: .7, deep: .42, near: .2, hug: true }, inset: { th: .15, logo: .7, deep: .8, near: .2, flush: true }, slim: { th: .185, logo: .66, deep: .5 }, slimmer: { th: .145, logo: .76, deep: .36 }, flush: { th: .165, logo: .66, deep: .8 } };
+// A tab that grows out of the case: rounded on top, with a small curve where it meets the box.
+const tabGeo = (w, h, depth, { r = .045, flare = .03, slant = 0 } = {}) => { const s = new T.Shape(), a = w / 2; s.moveTo(-a - flare - slant, -.03); s.lineTo(-a - flare - slant, 0); s.quadraticCurveTo(-a - slant, 0, -a - slant * .8, flare); s.lineTo(-a, h - r); s.quadraticCurveTo(-a, h, -a + r, h); s.lineTo(a - r, h); s.quadraticCurveTo(a, h, a, h - r); s.lineTo(a + slant * .8, flare); s.quadraticCurveTo(a + slant, 0, a + flare + slant, 0); s.lineTo(a + flare + slant, -.03); s.closePath(); const b = .007, g = new T.ExtrudeGeometry(s, { depth: depth - b * 2, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 3, curveSegments: 10 }); g.translate(0, 0, -(depth - b * 2) / 2); return g; };
+const gloss = (map, o) => new T.MeshPhysicalMaterial({ map, roughness: .4, clearcoat: 1, clearcoatRoughness: .05, ...o });
+const mesh = (g, m, x = 0, y = 0, z = 0, cast = true) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; return o; };
+// Soft creases for the shrink-wrap: long pulls from the corners and seams, plus a few small ones.
+const creases = () => sheet(700, 1050, (x, w, h) => {
+  x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const pull = (a, b, c, d, s) => { for (const [o, col] of [[0, '#fff'], [s * .8, '#000']]) { x.strokeStyle = col; x.globalAlpha = .25 + rnd() * .35; x.lineWidth = s; x.filter = `blur(${s * .55}px)`; x.beginPath(); x.moveTo(a + o, b + o); x.quadraticCurveTo((a + c) / 2 + rnd() * 50 - 25, (b + d) / 2 + rnd() * 50 - 25, c + o, d + o); x.stroke(); } };
+  for (const [cx, cy, sx, sy] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]) for (let i = 0; i < 9; i++) { const t = rnd() * 1.5, l = 90 + rnd() * 260; pull(cx + sx * rnd() * 30, cy + sy * rnd() * 30, cx + sx * Math.cos(t) * l, cy + sy * Math.sin(t) * l, 3 + rnd() * 6); }
+  for (let i = 0; i < 26; i++) { const edge = rnd() < .5, a = edge ? (rnd() < .5 ? 0 : w) : rnd() * w, b = edge ? rnd() * h : (rnd() < .5 ? 0 : h), l = 40 + rnd() * 120; pull(a, b, a + (edge ? (a ? -l : l) : rnd() * 40 - 20), b + (edge ? rnd() * 40 - 20 : (b ? -l : l)), 2 + rnd() * 4); }
+  x.filter = 'none'; x.globalAlpha = 1;
+});
+
+// ---- What is inside the box: a disc, a Switch game card, or both ----
+const NIGHT = '#1f2a78', RIM = '#3a3d44', LINING = '#1b1d22', CARDS = ['Switch', 'Switch 2'];
+// Each platform's own colour, for logos printed on white.
+const BRAND = { Xbox: '#107c10', PC: '#0078d4', Mac: '#1d1d1f', Linux: '#6246ea', PlayStation: '#0a4fc4', Switch: '#e60012', 'Switch 2': '#e60012' };
+const wrap = (x, text, max, limit) => { const out = ['']; for (const word of text.split(' ')) { const next = (out.at(-1) + ' ' + word).trim(); if (x.measureText(next).width > max && out.at(-1)) out.push(word); else out[out.length - 1] = next; } return out.length <= limit ? out : null; };
+const fitText = (x, text, max, limit, big, small) => { for (let z = big; z > small; z -= 3) { x.font = `700 ${z}px "Instrument Sans"`; const l = wrap(x, text, max, limit); if (l && l.every((q) => x.measureText(q).width <= max)) return { l, z }; } x.font = `700 ${small}px "Instrument Sans"`; const l = wrap(x, text, max, 9).slice(0, limit); l[l.length - 1] += '…'; return { l, z: small }; };
+// Consoles you own are bright; the others are still listed, but dim.
+const marksRow = (x, m, on, mine, cx, y, h, gap, max, ink = '#fff') => { let z = h; const wide = () => on.reduce((n, p) => n + m[LOOK[p][2]].w * z / 24, 0) + gap * (on.length - 1); while (wide() > max && z > 18) z -= 2; let l = cx - wide() / 2; for (const p of on) { x.globalAlpha = !mine.length || mine.includes(p) ? 1 : .42; l += stamp(x, m[LOOK[p][2]], l, y + (h - z) / 2, z, ink) + gap; } x.globalAlpha = 1; };
+const arcText = (x, text, cx, cy, rad, max) => { let z = 84; const spread = () => { x.font = `700 ${z}px "Instrument Sans"`; return x.measureText(text).width / rad; }; while (spread() > max && z > 34) z -= 2; let t = text; while (spread() > max && t.length > 4) { t = t.slice(0, -2); text = t + '…'; } let a = -spread() / 2; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const ch of text) { const w = x.measureText(ch).width / rad; x.save(); x.translate(cx, cy); x.rotate(a + w / 2); x.fillText(ch, 0, -rad); x.restore(); a += w; } };
+const legal = (x, g, w) => { const t = ('© ' + (g.date || '').slice(0, 4) + '  ' + g.title + '.  All rights reserved.  Unauthorised copying prohibited.  ').toUpperCase(); x.save(); x.translate(w / 2, w / 2); x.font = '500 15px "Instrument Sans"'; x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'center'; x.textBaseline = 'middle'; const rad = w / 2 - 20, step = [...t].map((c) => (x.measureText(c).width + 1.4) / rad), all = step.reduce((a, b) => a + b, 0); let a = Math.min(all, 2.6) / 2; [...t].forEach((c, k) => { if (a < -1.3) return; x.save(); x.rotate(a - step[k] / 2); x.fillText(c, 0, rad); x.restore(); a -= step[k]; }); x.restore(); };
+// The printed side: full-colour art to the edge, with shade only behind the words.
+const discArt = (art, g, on, mine, m, how) => sheet(900, 900, (x, w) => { cover(x, art, 0, 0, w, w, .4); x.fillStyle = '#fff';
+  const shade = (y0, y1, a) => { const f = x.createLinearGradient(0, y0, 0, y1); for (let i = 0; i <= 8; i++) { const t = i / 8; f.addColorStop(t, `rgba(6,8,16,${(a * (1 - t * t * (3 - 2 * t))).toFixed(3)})`); } x.fillStyle = f; x.fillRect(0, Math.min(y0, y1), w, Math.abs(y1 - y0)); };
+  shade(w, w - 170, .5); legal(x, g, w); if (how === 'plain') { shade(0, 250, .5); marksRow(x, m, on, [], w / 2, 62, 60, 26, 330); return; }
+  shade(0, 400, .72); x.fillStyle = '#fff'; if (how === 'arc' || how === 'both') { arcText(x, g.title, w / 2, w / 2, 368, 2.1); if (how === 'both') marksRow(x, m, on, mine, 428, 176, 70, 20, 385); else marksRow(x, m, on, mine, w / 2, 170, 78, 34, 460); return; }
+  shade(w, 480, .72); x.fillStyle = '#fff'; const cx = w / 2 + 50; marksRow(x, m, on, mine, cx, 150, 84, 34, 480); const { l, z } = fitText(x, g.title, 540, 2, 92, 48); x.textAlign = 'center'; x.textBaseline = 'middle'; l.forEach((q, i) => x.fillText(q, cx, 690 + (i - (l.length - 1) / 2) * z * 1.08)); });
+// Light on a disc falls in wedges that stay still while the disc turns.
+const wedges = (stops) => sheet(700, 700, (x, w) => { const c = x.createConicGradient(0, w / 2, w / 2); stops.forEach(([t, q]) => c.addColorStop(t, q)); x.fillStyle = c; x.fillRect(0, 0, w, w); });
+const GLOSS = [[0, '#000'], [.07, '#000'], [.12, '#4a4d55'], [.15, '#6d7078'], [.18, '#3c4048'], [.24, '#000'], [.57, '#000'], [.62, '#4a4d55'], [.65, '#6d7078'], [.68, '#3c4048'], [.74, '#000'], [1, '#000']];
+const MIRROR = [[0, '#8d939d'], [.06, '#c9ced6'], [.1, '#e7b9c4'], [.125, '#f1e2b0'], [.15, '#bfe8c8'], [.175, '#b5d4f3'], [.2, '#d3c1ee'], [.25, '#7d838d'], [.4, '#aeb4bd'], [.5, '#8d939d'], [.56, '#c9ced6'], [.6, '#e7b9c4'], [.625, '#f1e2b0'], [.65, '#bfe8c8'], [.675, '#b5d4f3'], [.7, '#d3c1ee'], [.75, '#7d838d'], [.9, '#aeb4bd'], [1, '#8d939d']];
+// Game cards, measured from Nintendo's own drawing: dark grey for Switch, red for Switch 2.
+const CARD = { Switch: { body: '#3b3e41', dark: '#1c1e20', code: 'LA-H-' }, 'Switch 2': { body: '#ea1420', dark: '#a50710', code: 'LB-' } };
+const cardFace = (art, g, p, m) => sheet(590, 850, (x) => { const k = CARD[p], rr = (l, t, w, h, r, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(l, t, w, h, r); x.fill(); };
+  rr(200, 38, 190, 40, 8, k.dark); rr(37, 45, 516, 728, 26, k.dark); x.save(); x.beginPath(); x.roundRect(45, 52, 500, 714, 20); x.clip(); x.fillStyle = '#e60012'; x.fillRect(45, 52, 500, 140); cover(x, art, 45, 192, 500, 574, art ? keep(art, 500 / 574) : .3); // a slim banner, so a 3:4 cover shows almost whole
+  x.fillStyle = '#fff'; x.textBaseline = 'middle'; const mark = m[LOOK[p][2]];
+  const z = 96; stamp(x, mark, 295 - mark.w * z / 48, 126 - z / 2, z); x.restore(); // only the logo, no words
+  x.fillStyle = k.dark; x.beginPath(); x.moveTo(236, 780); x.lineTo(354, 780); x.lineTo(295, 822); x.closePath(); x.fill(); });
+
+const insertArt = (g, on, mine, m, h = 1524, bg = '#121845') => sheet(1000, Math.round(h), (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = bg === '#c9cdd4' ? '#17181c' : '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; const one = on.length < 2 ? 90 : 0, { l, z } = fitText(x, g.title, w - 130, 2, 94, 56); l.forEach((q, i) => x.fillText(q, w / 2, h - 490 + one + (i - (l.length - 1) / 2) * z * 1.08));
+  x.font = '500 52px "Instrument Sans"'; x.fillStyle = bg === '#c9cdd4' ? '#3d4048' : 'rgba(255,255,255,.8)'; x.fillText(dateOf(g), w / 2, h - 325 + one);
+  if (one) return; const rows = on.length > 4 ? [on.slice(0, Math.ceil(on.length / 2)), on.slice(Math.ceil(on.length / 2))] : [on]; rows.forEach((q, i) => marksRow(x, m, q, mine, w / 2, h - (rows.length > 1 ? 269 : 234) + i * 122, 92, 62, w - 160)); });
+// ---- The printed back ----
+// Laid out like real ones: pictures on top, a white panel of facts below. Only facts we have are printed, so there is no age rating.
+const para = (x, text, l, t, w, lines, step) => { const all = wrap(x, text, w, 999); if (all.length > lines && lines > 0) all[lines - 1] = all[lines - 1].replace(/\W*\s\S*$/, '') + '…'; all.slice(0, Math.max(0, lines)).forEach((q, i) => x.fillText(q, l, t + i * step)); return Math.min(all.length, lines); };
+const box = (x, l, t, w, h, head) => { x.strokeStyle = '#111'; x.lineWidth = 3; x.strokeRect(l + 1.5, t + 1.5, w - 3, h - 3); if (head) { x.fillStyle = '#111'; x.fillRect(l, t, w, 42); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 22px "Instrument Sans"'; x.letterSpacing = '1.5px'; x.fillText(head, l + w / 2, t + 22); x.letterSpacing = '0px'; } x.textAlign = 'left'; x.textBaseline = 'alphabetic'; };
+const headline = (g, info) => { const one = ((info?.about || '').match(/^.{12,}?[.!?](?=\s|$)/) || [''])[0].replace(/\.$/, ''); return one && one.length < 96 ? one : g.title; };
+const factBoxes = (x, g, on, mine, m, t, h) => { // release date, platforms, barcode
+  const s = stateOf(g), d = g.date ? new Date(g.date + 'T00:00:00Z') : null, say = (o) => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...o }).toUpperCase();
+  box(x, 30, t, 300, h); x.fillStyle = '#111'; x.fillRect(30, t, 152, h); x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#fff'; if (d) { x.font = '700 34px "Instrument Sans"'; x.fillText(say({ month: 'short' }), 106, t + h * .24); x.font = '700 92px "Instrument Sans"'; x.fillText(say({ day: 'numeric' }), 106, t + h * .62); } else { x.font = '700 40px "Instrument Sans"'; x.fillText('SOON', 106, t + h / 2); }
+  x.fillStyle = '#111'; x.textAlign = 'left'; x.font = '700 36px "Instrument Sans"'; x.fillText(d ? say({ year: 'numeric' }) : 'No date', 198, t + h * .26); x.font = '500 24px "Instrument Sans"'; const wait = s.kind === 'wait' ? [s.big, s.word === 'DAY TO GO' ? 'day to go' : 'days to go'] : d && s.kind === 'out' ? [s.big === 'TODAY' ? 'Out' : 'Out', s.big === 'TODAY' ? 'today' : 'now'] : d ? ['On', 'sale'] : ['yet', '']; wait.forEach((q, i) => x.fillText(q, 198, t + h * .55 + i * 30));
+  box(x, 345, t, 325, h, 'PLAYS ON'); const rows = on.length > 3 ? [on.slice(0, Math.ceil(on.length / 2)), on.slice(Math.ceil(on.length / 2))] : [on], z = rows.length > 1 ? 50 : 66, mid = t + 42 + (h - 42) / 2; rows.forEach((q, i) => marksRow(x, m, q, mine, 507, mid - z / 2 + (i - (rows.length - 1) / 2) * (z + 16), z, 26, 280, '#111'));
+  box(x, 685, t, 285, h, { s: 'STEAM', x: 'XBOX STORE', i: 'IGDB' }[String(g.id)[0]] || 'GAME'); x.save(); x.beginPath(); x.rect(705, t + 56, 245, h - 98); x.clip(); bars(x, 705, t + 56, 256, h - 98, String(g.id)); x.restore(); x.fillStyle = '#111'; x.textAlign = 'center'; x.font = MONO(24, 500); x.fillText(String(g.id).toUpperCase().slice(0, 14), 827, t + h - 20); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; };
+const makers = (info) => [...new Set([info?.developer, info?.publisher].filter(Boolean))].join('  /  ');
+const backArt = (g, info, art, shots, on, mine, m, h0, bg, cards) => sheet(1500, Math.round(h0 * 1.5), (x) => { x.scale(1.5, 1.5); const w = 1000, h = h0, white = '#f5f5f3', line = headline(g, info); x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  const big = (text, cx, y, max, z0, rows, color = '#fff') => { const { l, z } = fitText(x, text, max, rows, z0, 26); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = color; l.forEach((q, i) => x.fillText(q, cx, y + (i - (l.length - 1) / 2) * z * 1.12)); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; };
+  const pictures = [...shots]; const boxH = cards ? 215 : 188, t = h - 30 - boxH;
+  if (cards && shots.length > 2 && h > 1350) { // Switch: a mosaic of pictures between two bands
+    const top = Math.round(h * .565), b1 = 118, b2 = 116, r1 = Math.round((top - b1 - b2) / 2), r2 = top - b1 - b2 - r1, gap = 5, at = (n) => pictures[n % pictures.length]; big(g.title, w / 2, b1 / 2, w - 80, 56, 1);
+    cover(x, at(0), 0, b1, 610, r1 - gap); cover(x, at(1), 610 + gap, b1, 390 - gap, (r1 - gap * 2) / 2); cover(x, at(2), 610 + gap, b1 + r1 / 2, 390 - gap, r1 / 2 - gap);
+    if (line !== g.title) big(line, w / 2, b1 + r1 + b2 / 2 - 2, w - 90, 38, 2); else big(makers(info) || dateOf(g), w / 2, b1 + r1 + b2 / 2 - 2, w - 90, 38, 1);
+    const y = b1 + r1 + b2; cover(x, at(3), 0, y, 370, r2 / 2 - gap / 2); cover(x, at(4), 0, y + r2 / 2 + gap / 2, 370, r2 / 2 - gap / 2); cover(x, at(5) === at(0) ? art : at(5), 370 + gap, y, 630 - gap, r2);
+    x.fillStyle = white; x.fillRect(0, top, w, h - top); const cols = [['PLAYERS', (info?.players || []).slice(0, 3).join(', ')], ['GENRE', (info?.genres || []).slice(0, 3).join(', ')], ['MADE BY', info?.developer || info?.publisher]].filter((q) => q[1]), cw = 940 / Math.max(1, cols.length); cols.forEach(([k, v], i) => { box(x, 30 + i * cw, top + 28, cw + (i < cols.length - 1 ? 3 : 0), 128, k); big(v, 30 + (i + .5) * cw, top + 114, cw - 30, 27, 2, '#111'); });
+    const p = top + (cols.length ? 180 : 28), ph = t - 20 - p; box(x, 30, p, 940, ph, 'ABOUT THE GAME'); x.fillStyle = '#111'; x.font = '500 25px "Instrument Sans"'; para(x, info?.about || '', 50, p + 80, 900, Math.floor((ph - 62) / 33), 33);
+    return factBoxes(x, g, on, mine, m, t, boxH);
+  }
+  // Disc cases: one big picture, a headline, a strip of three pictures, then the panel.
+  const top = Math.round(h * .575), sh = shots.length ? 172 : 0; cover(x, art, 0, 0, w, top, .3); const f = x.createLinearGradient(0, top * .38, 0, top); for (let i = 0; i <= 10; i++) { const q = i / 10; f.addColorStop(q, `rgba(5,6,10,${(.94 * q * q * (3 - 2 * q)).toFixed(3)})`); } x.fillStyle = f; x.fillRect(0, top * .38, w, top * .62 + 1);
+  big(line === g.title ? line : line.toUpperCase(), w / 2, top - sh - 78, w - 90, line === g.title ? 64 : 42, 2); const n = Math.min(3, shots.length), cw = (940 - 14 * (n - 1)) / Math.max(1, n); shots.slice(0, 3).forEach((q, i) => { const l = 30 + i * (cw + 14); cover(x, q, l, top - sh - 20, cw, sh); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 3; x.strokeRect(l, top - sh - 20, cw, sh); });
+  x.fillStyle = white; x.fillRect(0, top, w, h - top); let l = 30, y = top + 22; x.font = '600 23px "Instrument Sans"'; x.textBaseline = 'middle'; for (const q of [...(info?.players || []).slice(0, 3), ...(info?.genres || []).slice(0, 3)]) { const a = x.measureText(q).width + 34; if (l + a > 970) break; x.fillStyle = '#111'; x.beginPath(); x.roundRect(l, y, a, 46, 9); x.fill(); x.fillStyle = '#fff'; x.fillText(q, l + 17, y + 24); l += a + 10; } x.textBaseline = 'alphabetic'; if (l > 30) y += 66;
+  const who = makers(info); if (who) { x.fillStyle = '#111'; const z = fitText(x, who, 940, 1, 34, 22); x.fillText(z.l[0], 30, y + 32); y += 52; }
+  x.fillStyle = '#2a2a2d'; x.font = '500 23px "Instrument Sans"'; para(x, info?.about || '', 30, y + 24, 940, Math.floor((t - 14 - y) / 30), 30); factBoxes(x, g, on, mine, m, t, boxH); });
+const dateOf = (g) => g.date ? new Date(g.date + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }) : g.dateText || 'No date yet';
+
+// ---- Paper labels: days to go, out now, or on sale ----
+const MONO = (z, b = 600) => `${b} ${z}px "IBM Plex Mono"`;
+const shortDay = (g, year) => g.date ? new Date(g.date + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) }).toUpperCase() : 'NO DATE YET';
+export const stateOf = (g) => { if (g.off) return { kind: 'sale', big: '-' + g.off + '%', word: 'OFF', now: g.now, was: g.was }; if (!g.date) return { kind: 'tba', big: 'SOON', word: 'NO DATE YET' }; const n = Math.round((new Date(g.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5); return n > 1 ? { kind: 'wait', big: String(n), word: 'DAYS TO GO' } : n === 1 ? { kind: 'wait', big: '1', word: 'DAY TO GO' } : n === 0 ? { kind: 'out', big: 'TODAY', word: 'IT IS OUT' } : { kind: 'out', big: 'OUT', word: 'NOW' }; };
+const INK = '#26262b', RED = '#c3261d';
+const grain = (x, w, h, base) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 260; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1); } };
+const cut = (x, path) => { x.globalCompositeOperation = 'destination-in'; x.globalAlpha = 1; x.fillStyle = '#000'; x.beginPath(); path(); x.fill(); x.globalCompositeOperation = 'source-over'; };
+const mono = (x, t, l, y, z, { a = 'left', max = 1e9, ink = INK, b = 600 } = {}) => { do { x.font = MONO(z, b); z -= 2; } while (x.measureText(t).width > max && z > 14); x.textAlign = a; x.textBaseline = 'middle'; x.fillStyle = ink; x.fillText(t, l, y); return x.measureText(t).width; };
+const strike = (x, l, y, w, ink = INK) => { x.fillStyle = ink; x.fillRect(l - 4, y - 3, w + 8, 6); };
+const dashes = (x, y, w, m = 40) => { x.strokeStyle = INK; x.lineWidth = 4; x.setLineDash([14, 11]); x.beginPath(); x.moveTo(m, y); x.lineTo(w - m, y); x.stroke(); x.setLineDash([]); };
+const bars = (x, l, t, w, h, seed) => { let k = [...seed].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7), a = l; x.fillStyle = INK; while (a < l + w - 12) { k = (k * 1103515245 + 12345) >>> 0; const b = 3 + (k >> 8) % 9; x.fillRect(a, t, b, h); a += b + 4 + (k >> 16) % 8; } };
+// How each case tints the picture printed inside it.
+const TINT = { PlayStation: '#7ba4ff', Xbox: '#86dc86', Switch: '#dde5ee', 'Switch 2': '#ff8580', PC: '#9a9da6' };
+// The age rating, drawn after the official chart: the word on white, a heavy tilted letter, and ESRB in wide white letters.
+const ratingArt = (t) => sheet(330, 477, (x, w, h) => {
+  const fit = (s, cx, cy, wide, high, font, ink) => { x.save(); x.font = font; const m = x.measureText(s), a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent, l = m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight; x.translate(cx, cy); x.scale(wide / (l + r), high / (a + d)); x.fillStyle = ink; x.fillText(s, (l - r) / 2, (a - d) / 2); x.restore(); };
+  const HEAVY = '900 200px "Arial Black", "Helvetica Neue", Arial, sans-serif', BOLD = '700 200px "Arial Narrow", "Barlow Condensed", Arial, sans-serif', ink = '#0a0a0a';
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = ink; x.fillRect(5, 5, w - 10, h - 10); x.fillStyle = '#fff'; x.fillRect(19, 19, w - 38, 66); x.fillRect(19, 99, w - 38, 306); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  const word = { E: 'EVERYONE', 'E10+': 'EVERYONE 10+', T: 'TEEN', M: 'MATURE 17+', AO: 'ADULTS ONLY 18+', RP: 'RATING PENDING', EC: 'EARLY CHILDHOOD' }[t] || ''; fit(word, w / 2, 52, t === 'T' ? 200 : w - 58, 42, BOLD, ink); fit('ESRB', w / 2, 438, w - 62, 40, HEAVY, '#fff');
+  x.save(); x.beginPath(); x.rect(19, 99, w - 38, 306); x.clip(); x.translate(w / 2, 250); x.rotate(-.2);
+  if (t === 'RP') fit('RP', 0, 0, 232, 210, HEAVY, ink); else if (t === 'AO') { fit('A', -22, 8, 186, 230, HEAVY, ink); x.lineWidth = 34; x.strokeStyle = '#fff'; x.beginPath(); x.ellipse(74, -62, 26, 38, .2, 0, 7); x.stroke(); x.lineWidth = 17; x.strokeStyle = ink; x.stroke(); } else if (t === 'EC') { fit('C', 24, 0, 190, 230, HEAVY, ink); fit('e', -72, 26, 92, 96, HEAVY, '#fff'); fit('e', -72, 26, 74, 78, HEAVY, ink); } else fit(t[0], 0, 0, t === 'M' ? 208 : 176, 226, HEAVY, ink);
+  x.restore(); if (t === 'E10+') { x.font = '900 104px "Arial Black", "Helvetica Neue", Arial, sans-serif'; x.lineJoin = 'round'; x.lineWidth = 20; x.strokeStyle = '#fff'; x.save(); x.translate(28, 382); x.scale(.8, 1); x.strokeText('10+', 0, 0); x.fillStyle = ink; x.fillText('10+', 0, 0); x.restore(); }
+});
+const COND = (z, b = 700) => `${b} ${z}px "Barlow Condensed"`;
+const tall = (x, t, l, y, z, { a = 'left', max = 1e9, ink = INK, b = 700 } = {}) => { do { x.font = COND(z, b); z -= 3; } while (x.measureText(t).width > max && z > 16); x.textAlign = a; x.textBaseline = 'alphabetic'; x.fillStyle = ink; x.fillText(t, l, y); return x.measureText(t).width; };
+const monthOf = (g) => shortDay(g).split(' ')[0], dayOf = (g) => shortDay(g).split(' ')[1] || '';
+const LOUD = { sale: '#d7261c', wait: '#ffd21f', out: '#16171b', tba: '#f6f4ee' }, ON = { sale: '#fff', wait: '#16171b', out: '#fff', tba: '#16171b' };
+const waitWord = (s) => s.word.startsWith('DAY ') ? 'DAY' : 'DAYS';
+const PAPER = {
+  // Printed on a thermal label, like the one on a parcel or at a deli counter.
+  thermal: (g, s) => sheet(840, 560, (x, w, h) => { grain(x, w, h, '#fbfaf7'); x.fillStyle = INK; x.fillRect(0, 0, w, 88); mono(x, s.kind === 'sale' ? 'REDUCED' : s.kind === 'out' ? 'RELEASED' : 'RELEASE DATE', 34, 46, 44, { ink: '#fff' }); mono(x, s.kind === 'sale' ? 'STEAM' : shortDay(g, true), w - 34, 46, 40, { a: 'right', ink: '#fff', b: 500, max: 400 });
+    if (s.kind === 'sale') { tall(x, s.now, 28, 372, 330, { max: 560 }); x.fillStyle = INK; x.fillRect(w - 232, 126, 198, 118); tall(x, s.big, w - 133, 218, 96, { a: 'center', max: 178, ink: '#fff' }); const a = mono(x, s.was || '', w - 34, 304, 46, { a: 'right', b: 500 }); strike(x, w - 34 - a, 304, a); }
+    else if (s.kind === 'wait') { const a = tall(x, s.big, 28, 372, 340, { max: 540 }); tall(x, waitWord(s), 28 + a + 26, 250, 120); tall(x, 'TO GO', 28 + a + 26, 372, 120, { max: w - a - 80 }); } else tall(x, s.kind === 'out' ? (s.big === 'TODAY' ? 'OUT TODAY' : 'OUT NOW') : 'SOON', 28, 366, 300, { max: w - 60 });
+    x.fillStyle = INK; x.fillRect(28, 402, w - 56, 5); bars(x, 34, 428, 400, 100, g.id); mono(x, String(g.platforms.length === 1 ? g.platforms[0] : g.platforms.length + ' SYSTEMS').toUpperCase(), w - 34, 454, 36, { a: 'right', max: 330 }); mono(x, s.kind === 'sale' ? 'WHILE IT LASTS' : String(g.price || 'NO PRICE YET').toUpperCase(), w - 34, 506, 36, { a: 'right', max: 330, b: 500 }); cut(x, () => x.roundRect(0, 0, w, h, 26)); }),
+  // A strip that seals the lid shut. Once the game is out, the seal is torn.
+  seal: (g, s) => sheet(380, 780, (x, w, h) => { const sale = s.kind === 'sale', ink = sale ? '#fff' : INK, c = w / 2; grain(x, w, h, sale ? LOUD.sale : '#fbfaf7'); x.fillStyle = sale ? '#fff' : LOUD.sale; x.fillRect(16, 0, 10, h); x.fillRect(w - 26, 0, 10, h); const o = { a: 'center', max: w - 80, ink };
+    if (sale) { tall(x, 'SALE', c, 190, 150, o); tall(x, s.big, c, 390, 210, o); x.fillStyle = '#fff'; x.fillRect(50, 430, w - 100, 6); tall(x, s.now, c, 570, 150, o); const a = tall(x, s.was || '', c, 670, 80, { ...o, b: 600 }); strike(x, c - a / 2, 644, a, '#fff'); }
+    else if (s.kind === 'out') { tall(x, s.big === 'TODAY' ? 'OUT' : 'OUT', c, 420, 230, o); tall(x, s.big === 'TODAY' ? 'TODAY' : 'NOW', c, 590, 200, o); mono(x, shortDay(g), c, 680, 48, { a: 'center', b: 500, max: w - 90 }); }
+    else { mono(x, 'SEALED', c, 110, 54, { a: 'center' }); mono(x, 'UNTIL', c, 170, 54, { a: 'center' }); tall(x, g.date ? monthOf(g) : 'DATE', c, 322, 150, o); tall(x, g.date ? dayOf(g) : 'TBA', c, 540, 260, o); x.fillStyle = INK; x.fillRect(50, 580, w - 100, 6); tall(x, s.kind === 'wait' ? s.big + ' ' + waitWord(s) : 'SOON', c, 690, 104, o); }
+    if (s.kind === 'out') cut(x, () => { let k = 9; const next = () => (k = (k * 73 + 41) % 97) / 97; x.moveTo(0, 20); x.lineTo(w, 20); x.lineTo(w, 96); for (let i = 12; i >= 0; i--) x.lineTo(w * i / 12, 78 + next() * 40 + (12 - i) * 4); x.closePath(); x.moveTo(0, 262); for (let i = 0; i <= 14; i++) x.lineTo(w * i / 14, 214 + next() * 46 - i * 3); x.lineTo(w, h); x.lineTo(0, h); x.closePath(); }); }),
+  stamp: (g, s, art) => sheet(620, 760, (x, w, h) => { grain(x, w, h, '#fbfaf7'); cover(x, art, 46, 46, w - 92, 440, .35); x.strokeStyle = INK; x.lineWidth = 3; x.strokeRect(46, 46, w - 92, 440); const red = s.kind === 'sale' ? LOUD.sale : INK; if (s.kind === 'sale') { tall(x, s.now, 46, 652, 190, { max: 350, ink: red }); tall(x, s.big, w - 46, 584, 92, { a: 'right', ink: red }); const a = tall(x, s.was || '', w - 46, 652, 62, { a: 'right', b: 600 }); strike(x, w - 46 - a, 632, a); } else { const a = tall(x, s.kind === 'wait' ? s.big : s.kind === 'out' ? 'OUT' : 'SOON', 46, 652, 200, { max: 400 }); tall(x, s.kind === 'wait' ? waitWord(s) : s.kind === 'out' ? (s.big === 'TODAY' ? 'TODAY' : 'NOW') : '', 46 + a + 18, 584, 84, { max: w - a - 110 }); tall(x, s.kind === 'wait' ? 'TO GO' : '', 46 + a + 18, 652, 70, { max: w - a - 110, b: 600 }); } mono(x, shortDay(g, true), 46, 700, 32, { b: 500 });
+    cut(x, () => { x.rect(0, 0, w, h); const hole = (a, b) => { x.moveTo(a + 13, b); x.arc(a, b, 13, 0, 7, true); }; for (let i = 0; i <= 15; i++) { hole(i * w / 15, 0); hole(i * w / 15, h); } for (let i = 1; i < 18; i++) { hole(0, i * h / 18); hole(w, i * h / 18); } }); }),
+  mark: (g, s) => sheet(760, 420, (x, w, h) => { x.strokeStyle = 'rgba(20,20,26,.86)'; x.lineWidth = 8; x.beginPath(); x.arc(208, 210, 180, 0, 7); x.stroke(); x.lineWidth = 5; x.beginPath(); x.arc(208, 210, 122, 0, 7); x.stroke(); for (let k = 0; k < 5; k++) { x.lineWidth = 9; x.beginPath(); for (let i = 0; i <= 40; i++) x[i ? 'lineTo' : 'moveTo'](396 + i * 9, 90 + k * 60 + Math.sin(i / 3.2) * 13); x.stroke(); } const c = { a: 'center', ink: 'rgba(20,20,26,.9)' }; tall(x, g.date ? shortDay(g) : 'SOON', 208, 226, 84, { ...c, max: 200 }); tall(x, g.date ? g.date.slice(0, 4) : '', 208, 284, 62, { ...c, b: 600 }); x.save(); x.fillStyle = 'rgba(20,20,26,.9)'; arcWords(x, s.kind === 'sale' ? 'STEAM  SALE' : s.kind === 'out' ? 'RELEASED' : 'COMING SOON', 208, 210, 151); x.restore(); }),
+  // Everything on one small sticker, readable without pointing at it.
+  note: (g, s) => sheet(640, 470, (x, w, h) => { const ink = ON[s.kind], sale = s.kind === 'sale'; grain(x, w, h, LOUD[s.kind]);
+    if (s.kind === 'wait') { x.font = COND(300); const a = x.measureText(s.big).width; x.font = COND(170); const b = Math.min(w - 90 - a, x.measureText(waitWord(s)).width), l = (w - a - b - 20) / 2; tall(x, s.big, l, 262, 300, { ink }); tall(x, waitWord(s), l + a + 20, 262, 170, { max: b + 1, ink }); }
+    else tall(x, sale ? s.big : s.kind === 'tba' ? 'SOON' : s.big === 'TODAY' ? 'OUT TODAY' : 'OUT NOW', w / 2, 250, 290, { a: 'center', max: w - 60, ink });
+    x.fillStyle = ink; x.globalAlpha = .35; x.fillRect(34, 296, w - 68, 5); x.globalAlpha = 1;
+    if (sale) { const a = tall(x, s.now, 34, 424, 158, { ink, max: 330 }), b = tall(x, s.was || '', w - 34, 424, 118, { a: 'right', ink, b: 600, max: w - a - 100 }); strike(x, w - 34 - b, 386, b, ink); }
+    else tall(x, g.date ? shortDay(g) : 'NO DATE YET', w / 2, 424, 158, { a: 'center', ink, max: w - 60 });
+    x.strokeStyle = '#fbfaf7'; x.lineWidth = 28; x.beginPath(); x.roundRect(0, 0, w, h, 40); x.stroke(); cut(x, () => x.roundRect(0, 0, w, h, 40)); }),
+  burst: (g, s) => sheet(720, 720, (x, w, h) => { const ink = ON[s.kind], c = w / 2, o = { a: 'center', ink }; grain(x, w, h, LOUD[s.kind]); x.strokeStyle = ink; x.lineWidth = 6; x.beginPath(); x.arc(c, c, 276, 0, 7); x.stroke(); if (s.kind === 'sale') { tall(x, 'SALE', c, 208, 104, { ...o, max: 300 }); tall(x, s.big, c, 436, 250, { ...o, max: 500 }); tall(x, s.now, c, 560, 118, { ...o, max: 330 }); } else if (s.kind === 'wait') { tall(x, 'OUT IN', c, 206, 96, { ...o, max: 300 }); tall(x, s.big, c, 450, 290, { ...o, max: 490 }); tall(x, waitWord(s), c, 566, 116, o); } else { tall(x, s.kind === 'out' ? 'OUT' : 'COMING', c, 360, 230, { ...o, max: 490 }); tall(x, s.kind === 'out' ? (s.big === 'TODAY' ? 'TODAY' : 'NOW') : 'SOON', c, 540, 200, { ...o, max: 430 }); }
+    cut(x, () => { const n = 26; for (let i = 0; i <= n * 2; i++) { const a = i / n * Math.PI, q = i % 2 ? 318 : 358; x.lineTo(c + Math.cos(a) * q, c + Math.sin(a) * q); } }); }),
+  // Folded around the edge: the big number on the front, the date on the spine.
+  fold: (g, s) => sheet(900, 380, (x, w, h) => { const ink = ON[s.kind]; grain(x, w, h, LOUD[s.kind]); if (s.kind === 'sale') { tall(x, s.big, 44, 304, 330, { max: 500, ink }); tall(x, s.now, w - 40, 186, 140, { a: 'right', ink, max: 330 }); const a = tall(x, s.was || '', w - 40, 300, 92, { a: 'right', ink, b: 600 }); strike(x, w - 40 - a, 268, a, ink); } else if (s.kind === 'wait') { const a = tall(x, s.big, 44, 304, 340, { max: 500, ink }); tall(x, waitWord(s), 44 + a + 28, 180, 140, { ink }); tall(x, shortDay(g), 44 + a + 28, 304, 120, { ink, max: w - a - 110 }); } else tall(x, s.kind === 'out' ? (s.big === 'TODAY' ? 'OUT TODAY' : 'OUT NOW') : 'COMING SOON', 44, 290, 290, { ink, max: w - 90 }); cut(x, () => { x.moveTo(0, 0); x.lineTo(w - 90, 0); x.lineTo(w, h / 2); x.lineTo(w - 90, h); x.lineTo(0, h); }); }),
+  edge: (g, s) => sheet(170, 380, (x, w, h) => { grain(x, w, h, LOUD[s.kind]); x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, 0, w, h); x.translate(w / 2, h / 2); x.rotate(Math.PI / 2); tall(x, s.kind === 'sale' ? 'SALE' : g.date ? shortDay(g) : 'SOON', 0, 34, 100, { a: 'center', ink: ON[s.kind], max: h - 40 }); }),
+};
+// ---- The release and sale sticker: cut-out words ----
+// Two levels of dark text: black for the news, grey for the date and the old price. Colour only on the disc and the discount.
+const WORD = { ink: '#17181f', soft: '#717682', disc: '#2459ff', sale: '#e0262b' };
+// Lettering to choose from. `k` squeezes the width a little; every font is scaled so its capitals are equally tall.
+export const FACES = { lilita: ['400', 'Lilita One', .92], rubik: ['800', 'Rubik', .96], archivo: ['400', 'Archivo Black', .92], anton: ['400', 'Anton', 1.06], site: ['700', 'Instrument Sans', .98], chakra: ['700', 'Chakra Petch', 1] };
+const faceFont = (f, z) => `${FACES[f][0]} ${z}px "${FACES[f][1]}", "Instrument Sans", sans-serif`;
+const ruler = document.createElement('canvas').getContext('2d'), capsOf = (f) => { ruler.font = faceFont(f, 100); return 72 / (ruler.measureText('H').actualBoundingBoxAscent || 72); };
+// A cut line follows words smoothly, it does not wobble around every letter: soften the shape, then make its edge crisp again.
+const smooth = (c, r) => { const w = c.width, h = c.height, o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d', { willReadFrequently: true }); x.shadowColor = '#000'; x.shadowBlur = r * 2; x.shadowOffsetX = w * 2; x.drawImage(c, -w * 2, 0); const d = x.getImageData(0, 0, w, h), a = d.data; for (let i = 3; i < a.length; i += 4) { const v = Math.max(0, Math.min(1, (a[i] / 255 - .44) / .12)); a[i - 3] = a[i - 2] = a[i - 1] = 255; a[i] = v * 255; } x.putImageData(d, 0, 0); return o; };
+const cutout = (g, s, f = 'anton', plain = false) => {
+  const caps = capsOf(f), K = FACES[f][2], wide = (t, z, k = K) => { ruler.font = faceFont(f, z * caps); return ruler.measureText(t).width * k; };
+  const words = [], under = [], over = [], P = 22; let W = 0, H = 0;
+  const say = (t, l, y, z, c = WORD.ink, k = K) => { const w = wide(t, z, k); words.push({ t, l, y, z, c, k }); W = Math.max(W, l + w); H = Math.max(H, y); return l + w; };
+  const dot = (x, a, b, q, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, q, 0, 7); x.fill(); };
+  const disc = (a, b, q) => { under.push((x) => dot(x, a, b, q + 12, '#fff')); over.push((x) => { dot(x, a, b, q, WORD.disc); x.fillStyle = 'rgba(255,255,255,.45)'; for (const t of [-1.05, 2.09]) { x.beginPath(); x.moveTo(a, b); x.arc(a, b, q, t, t + .85); x.fill(); } dot(x, a, b, q * .38, '#fff'); dot(x, a, b, q * .2, WORD.ink); }); return a + q; };
+  const pad = (a, b, q) => { under.push((x) => dot(x, a, b, q + 12, '#fff')); over.push((x) => { dot(x, a, b, q, WORD.ink); const n = q * .26, f = q * .71; x.fillStyle = '#fff'; x.fillRect(a - n, b - f, n * 2, f * 2); x.fillRect(a - f, b - n, f * 2, n * 2); }); return a + q; };
+  if (s.kind === 'sale') {
+    const e = say(s.big.replace('%', ''), 0, 62, 86, WORD.sale) + 20, bar = (x) => { x.beginPath(); x.moveTo(e - 2, 60); x.lineTo(e + 38, 2); x.stroke(); }, rings = [[e, 14], [e + 38, 48]];
+    under.push((x) => { x.strokeStyle = '#fff'; x.lineWidth = 36; bar(x); rings.forEach(([a, b]) => dot(x, a, b, 29, '#fff')); });
+    over.push((x) => { x.strokeStyle = WORD.sale; x.lineWidth = 11; bar(x); rings.forEach(([a, b]) => { dot(x, a, b, 16, WORD.sale); x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.arc(a, b, 9, 0, 7); x.stroke(); }); });
+    W = Math.max(e + 54, wide(s.now || '', 48), wide('was ' + s.was, 30)); const mid = W / 2;
+    if (s.now) say(s.now, mid - wide(s.now, 48) / 2, 113, 48); if (s.was) say('was ' + s.was, mid - wide('was ' + s.was, 30) / 2, 146, 30, WORD.soft);
+  } else if (s.kind === 'wait') {
+    under.push((x) => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(-14, -14, 74, 96, 14); x.fill(); });
+    over.push((x) => { x.save(); x.translate(-16, -24); x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = WORD.ink; x.lineWidth = 6; x.stroke(new Path2D('M16 24 h46 v10 q0 14 -14 24 q14 10 14 24 v10 h-46 v-10 q0 -14 14 -24 q-14 -10 -14 -24z')); x.fill(new Path2D('M27 42 h24 q-3 8 -12 13 q-9 -5 -12 -13z M37.5 55 h3 v17 h-3z M22 88 q4 -14 17 -16 q13 2 17 16z')); x.restore(); });
+    const e = say(s.big, 55, 66, 92) + 10, d = shortDay(g); say(waitWord(s), e, 33, 44); say(d, e, 67, 36, WORD.soft);
+  } else if (s.kind === 'out') {
+    const today = s.big === 'TODAY', d = shortDay(g); let e, a, b;
+    if (today) { a = disc(33, 33, 33); say('UT', a + 5, 62, 82); e = say('T', 0, 120, 62); e = pad(e + 24, 98, 23); b = say('DAY', e + 2, 120, 62); }
+    else { a = disc(33, 33, 33); say('UT', a + 6, 62, 82); e = say('N', 0, 132, 82); e = pad(e + 32, 103, 31); say('W', e + 2, 132, 82); }
+    const y = today ? 156 : 170; say(d, Math.max(0, (W - wide(d, 42)) / 2), y + 5, 42, WORD.soft);
+  } else { say('SOON', 0, 62, 82); const t = 'NO DATE YET'; say(t, Math.max(0, (W - wide(t, 30)) / 2), 96, 30, WORD.soft); }
+  const Q = 3, map = sheet(Math.ceil((W + P * 2) * Q), Math.ceil((H + P * 2) * Q), (x) => { x.scale(Q, Q); x.translate(P, P); x.lineJoin = x.lineCap = 'round'; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+    const put = (how) => words.forEach((q) => { x.save(); x.translate(q.l, q.y); x.scale(q.k, 1); x.font = faceFont(f, q.z * caps); how(q); x.restore(); });
+    const base = document.createElement('canvas'); base.width = x.canvas.width; base.height = x.canvas.height; { const y = base.getContext('2d'); y.scale(Q, Q); y.translate(P, P); y.lineJoin = y.lineCap = 'round'; y.textBaseline = 'alphabetic'; under.forEach((q) => q(y)); y.strokeStyle = y.fillStyle = '#fff'; for (const l of [28, 18, 10]) { y.lineWidth = l; words.forEach((q) => { y.save(); y.translate(q.l, q.y); y.scale(q.k, 1); y.font = faceFont(f, q.z * caps); y.strokeText(q.t, 0, 0); y.fillText(q.t, 0, 0); y.restore(); }); } }
+    // White vinyl: one flat sheet, a hair darker toward the bottom, with the thin edge of the material showing below it.
+    const cutLine = smooth(base, 9 * Q), dye = (paint) => { const c = document.createElement('canvas'); c.width = base.width; c.height = base.height; const y = c.getContext('2d'); y.drawImage(cutLine, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = paint(y); y.fillRect(0, 0, c.width, c.height); return c; };
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); if (plain) x.drawImage(cutLine, 0, 0); else { x.drawImage(dye(() => '#b9b8b3'), 0, 2.5); x.drawImage(dye((y) => { const l = y.createLinearGradient(0, 0, base.width * .3, base.height); l.addColorStop(0, '#fbfaf7'); l.addColorStop(1, '#ecebe6'); return l; }), 0, 0); } x.restore();
+    put((q) => { x.fillStyle = q.c; x.fillText(q.t, 0, 0); }); over.forEach((f) => f(x)); });
+  return { map, w: W + P * 2, h: H + P * 2 };
+};
+const arcWords = (x, t, cx, cy, rad) => { x.font = COND(50); x.textAlign = 'center'; x.textBaseline = 'middle'; const all = [...t].reduce((n, c) => n + (x.measureText(c).width + 5) / rad, 0); let a = -all / 2; for (const c of t) { const w = (x.measureText(c).width + 5) / rad; x.save(); x.translate(cx, cy); x.rotate(a + w / 2); x.fillText(c, 0, -rad); x.restore(); a += w; } };
+
+// ---- Games on one platform use that platform's real case ----
+// Proportions are the real ones: PlayStation and Xbox 135 x 170 mm, Switch and Switch 2 about 104 x 170, PC the taller 135 x 190 DVD case.
+const REAL = {
+  PlayStation: { w: 1.3, h: 1.637, d: .135, shell: { color: '#0b46d0', opacity: .9 }, inside: '#0b1f5c', band: .105, paper: '#f6f7f9', ink: '#0b0b0d', label: 'PS5', spine: '#0b46d0' },
+  Xbox: { w: 1.3, h: 1.637, d: .135, shell: { color: '#12a012', opacity: .9 }, inside: '#0c3a10', label: 'XBOX', spine: '#107c10' },
+  Switch: { w: 1.162, h: 1.9, d: .123, shell: { color: '#d9dce1', opacity: 1 }, inside: '#c9cdd4', tab: '#e60012', spine: '#e60012' },
+  'Switch 2': { w: 1.162, h: 1.9, d: .123, shell: { color: '#e4000f', opacity: .92 }, inside: '#7a0a12', band: .105, paper: '#e60012', ink: '#fff', spine: '#e60012' },
+  PC: { w: 1.3, h: 1.83, d: .135, shell: { color: '#0b0c0f', opacity: 1 }, inside: '#17181c', band: .07, paper: '#0b0c0f', ink: '#fff', label: 'PC', spine: '#0b0c0f' },
+};
+const DESK = ['PC', 'Mac', 'Linux'];
+export const soloOf = (g) => { const p = g.platforms || []; return !p.length ? (String(g.id)[0] === 's' ? 'PC' : null) : p.every((q) => DESK.includes(q)) ? 'PC' : p.length === 1 && REAL[p[0]] ? p[0] : null; };
+// The art decides the size. The box is cut so the whole cover fits, using the closest of these shapes when it is within 4%:
+// tall Switch, Steam 2:3, IGDB 3:4, PlayStation and Xbox, and square for DLC. Anything else keeps its own shape, within reason.
+const SHAPES = [.61, 2 / 3, .75, .794, 1];
+const shapeOf = (img) => { if (!img) return 2 / 3; const a = img.width / img.height, near = SHAPES.reduce((p, q) => Math.abs(q - a) < Math.abs(p - a) ? q : p); return Math.abs(near / a - 1) < .04 ? near : Math.min(1.05, Math.max(.58, a)); };
+// A game on one console always gets the same size case. Games on several keep the shape of their art.
+// Switch and Switch 2 cases are narrower. Every case has the same thin edge all around.
+const ONE = { w: 1.3, h: 1.3 / .7 }, SLIM = { w: 1.3 / .7 * .612, h: 1.3 / .7 }, EVEN = { l: .0275, r: .0275, t: .0275 };
+export const NARROW = SLIM.w / ONE.w;
+const sized = (k, ratio) => { let w = 1.3 - .055, h = w / ratio / (1 - (k.band || 0)); const f = Math.min(1, (1.95 - .055) / h); w *= f; h *= f; return { ...k, w: w + .055, h: h + .055 }; };
+// Real cases are wider than most cover art, so part of the art is trimmed. Keep the part with the most detail, which is usually the logo.
+const keep = (img, ratio) => { const have = img.width / img.height; if (have >= ratio) return .5; const c = document.createElement('canvas'); c.width = 48; c.height = 72; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 48, 72); const d = x.getImageData(0, 0, 48, 72).data, rows = []; for (let j = 0; j < 72; j++) { let e = 0; for (let i = 6; i < 42; i++) { const o = (j * 48 + i) * 4; e += Math.abs(d[o] - d[o + 4]) + Math.abs(d[o + 1] - d[o + 5]) + Math.abs(d[o + 2] - d[o + 6]); } rows.push(e); } const n = Math.min(71, Math.round(72 * have / ratio)); let best = 0, most = -1; for (let o = 0; o <= 72 - n; o++) { let e = 0; for (let j = o; j < o + n; j++) e += rows[j]; if (e > most) { most = e; best = o; } } return best / (72 - n); };
+const plain = (x, title, l, t, w, h) => { x.fillStyle = '#1d1f26'; x.fillRect(l, t, w, h); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; const f = fitText(x, title, w * .84, 5, w * .1, w * .05); f.l.forEach((q, i) => x.fillText(q, l + w / 2, t + h / 2 + (i - (f.l.length - 1) / 2) * f.z * 1.15)); x.textAlign = 'left'; };
+const realFront = (art, g, k, look, m, q) => { const h = Math.round(1000 * (k.h - k.edge.t * 2) / (k.w - k.edge.l - k.edge.r)); return sheet(Math.round(1000 * q), Math.round(h * q), (x) => { x.scale(q, q); const w = 1000, b = k.band ? Math.round(h * k.band) : 0; if (art) cover(x, art, 0, b, w, h - b, keep(art, w / (h - b))); else plain(x, g.title, 0, b, w, h - b);
+  x.textBaseline = 'middle'; x.textAlign = 'left'; const mark = m[look];
+  if (b) { x.fillStyle = k.paper; x.fillRect(0, 0, w, b); const z = b * (k.mid ? .5 : .6), a = stamp(x, mark, k.mid ? (w - mark.w * z / 24) / 2 : 40, (b - z) / 2, z, k.ink); if (k.label) { x.fillStyle = k.ink; x.font = `700 ${Math.round(b * .5)}px "Instrument Sans"`; x.fillText(k.label, 40 + a + b * .16, b * .53); } }
+  else if (k.tab) { x.fillStyle = k.tab; x.fillRect(0, 0, 226, 220); const z = 140; stamp(x, mark, (226 - mark.w * z / 24) / 2, 40, z); }
+  else { const f = x.createLinearGradient(0, 0, 0, 230); f.addColorStop(0, 'rgba(0,0,0,.62)'); f.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = f; x.fillRect(0, 0, w, 230); const a = stamp(x, mark, 40, 36, 84); x.fillStyle = '#fff'; x.font = '700 58px "Instrument Sans"'; x.fillText(k.label, 40 + a + 20, 80); } }); };
+const realSpine = (title, k, look, m) => { const h = Math.round(136 * (k.h - .055) / (k.d - .03)); return sheet(136, h, (x, w, h) => { x.fillStyle = k.spine; x.fillRect(0, 0, w, h); const mark = m[look], s = Math.min(84, 104 * 24 / mark.w), b = 36 + s + 24; stamp(x, mark, (w - mark.w * s / 24) / 2, 36, s, '#fff'); x.translate(w / 2, b); x.rotate(Math.PI / 2); x.fillStyle = '#fff'; x.textBaseline = 'middle'; let z = 50; do { x.font = `600 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(title).width > h - b - 50 && z > 24); x.fillText(title, 0, 4); }); };
+
+export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.03 }) {
+  const m = await loadMarks(); await Promise.all(['600 50px "Instrument Sans"', '700 66px "Instrument Sans"', '500 34px "IBM Plex Mono"'].map((f) => document.fonts.load(f)));
+  const r = new T.WebGLRenderer({ antialias: true, alpha: true }); addEventListener('pagehide', (e) => { if (!e.persisted) { r.dispose(); r.forceContextLoss(); } }); r.setClearColor(0, 0); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.2; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(22, ratio, .1, 40); cam.position.set(0, view.y, view.z); cam.lookAt(0, view.look, 0);
+  scene.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .02).texture; scene.environmentIntensity = .6;
+  const key = new T.SpotLight('#fff4e4', 90, 0, .5, .9); key.position.set(-1.1, 6.2, 4.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 8; key.shadow.bias = -.0006; key.shadow.normalBias = .02; const rim = new T.SpotLight('#9dbcff', 45, 0, .6, 1); rim.position.set(3.6, 2.6, -2.4); scene.add(key, rim);
+  const floor = mesh(new T.PlaneGeometry(12, 12), new T.ShadowMaterial({ opacity: .45 }), 0, -H / 2, 0, false); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const half = new RoundedBoxGeometry(W, H, D / 2, 4, .024), face = new T.PlaneGeometry(W - .055, H - .055), side = new T.PlaneGeometry(D - .03, H - .055), wrapGeo = new RoundedBoxGeometry(W + .014, H + .014, D + .014, 3, .02), steelGeo = new RoundedBoxGeometry(W, H, .13, 5, .03), discGeo = new T.RingGeometry(.085, .59, 96);
+  const front = (mat, map) => [mesh(face, mat(new T.MeshBasicMaterial({ map, toneMapped: false })), 0, 0, D / 2 + .0012, false), mesh(face, sheen, 0, 0, D / 2 + .0022, false)];
+  const sheen = new T.MeshPhysicalMaterial({ color: '#000', roughness: .5, specularIntensity: .25, clearcoat: .55, clearcoatRoughness: .1, blending: T.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .5 });
+  const wrinkle = creases(); wrinkle.colorSpace = T.NoColorSpace;
+  const film = new T.MeshPhysicalMaterial({ color: '#000', roughness: .16, clearcoat: 1, clearcoatRoughness: .08, bumpMap: wrinkle, bumpScale: 11, clearcoatNormalScale: new T.Vector2(1, 1), blending: T.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: 2.4 });
+  const steelBump = sheet(650, 975, (x, w, h) => { x.fillStyle = '#777'; x.fillRect(0, 0, w, h); x.strokeStyle = '#eee'; x.lineWidth = 5; x.filter = 'blur(2px)'; x.strokeRect(26, 26, w - 52, h - 52); x.filter = 'none'; for (let i = 0; i < 1500; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? 0 : 255},${Math.random() < .5 ? 0 : 255},128,.05)`; x.fillRect(0, Math.random() * h, w, 1); } }); steelBump.colorSpace = T.NoColorSpace;
+
+  const halves = {}; // case shapes, shared by every box of the same size
+  async function build(g, kind, platform, first = [], q = 1) {
+    const [img, wide] = await Promise.all([pic(g.poster), pic(g.hero || g.wide)]), look = LOOK[platform] || LOOK.PC, group = new T.Group(), own = [];
+    const mat = (x) => { own.push(x); return x; }, geos = [];
+    const lookBack = (box, w, h, d, bg, cards) => { // adds the printed back; call the result again once the details have loaded
+      const on = flow(first.all || g.platforms).map((q) => q.p), tall = 1000 * (h - .055) / (w - .055), geo = new T.PlaneGeometry(w - .055, h - .055), skin = mat(new T.MeshBasicMaterial({ map: backArt(g, null, wide || img, [], on, first.mine || [], m, tall, bg, cards), toneMapped: false })), p = mesh(geo, skin, 0, 0, -d / 2 - .002, false); geos.push(geo); p.rotation.y = Math.PI; box.add(p);
+      return async (info) => { const shots = (await Promise.all((info.shots || []).slice(0, 6).map((q) => pic(q.small)))).filter(Boolean); const old = skin.map; skin.map = backArt(g, info, wide || img, shots, on, first.mine || [], m, tall, bg, cards); old.dispose(); };
+    };
+    if (['still', 'rise', 'side', 'open', 'flip', 'spread'].includes(kind)) {
+      const solo = soloOf({ ...g, platforms: first.all || g.platforms }), art = img || wide, k = { edge: EVEN, ...(solo ? { ...REAL[solo], ...(CARDS.includes(solo) ? SLIM : ONE) } : { ...sized({ d: D }, first.shape || shapeOf(img)), shell: { color: RIM, opacity: 1 }, inside: LINING }) }, { w: bw, h: bh, d: bd } = k, mine = first.mine || [], on = flow(first.all || g.platforms).map((q) => q.p), list = on.length ? on : ['PC'], discs = list.filter((p) => !CARDS.includes(p)), chips = list.filter((p) => CARDS.includes(p)), both = discs.length && chips.length;
+      const shell = mat(new T.MeshPhysicalMaterial({ color: k.shell.color, roughness: .24, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8, transparent: k.shell.opacity < 1, opacity: k.shell.opacity })), inner = new T.Group(); inner.position.y = (bh - H) / 2; group.add(inner);
+      const half2 = halves[[bw, bh, bd].map((v) => v.toFixed(3)).join('/')] ||= new RoundedBoxGeometry(bw, bh, bd / 2, 4, .024), look2 = solo && LOOK[solo][2];
+      const print = solo ? realFront(art, g, k, look2, m, q) : sheet(Math.round(1000 * q), Math.round(1000 * q * (bh - .055) / (bw - .055)), (x, w, h) => { if (art) cover(x, art, 0, 0, w, h); else plain(x, g.title, 0, 0, w, h); });
+      const flat = (map, w, h, o) => { const geo = new T.PlaneGeometry(w, h); geos.push(geo); return mesh(geo, mat(new T.MeshBasicMaterial({ map, toneMapped: false, ...o })), 0, 0, 0, false); };
+      const faces = () => { const e = k.edge, a = flat(print, bw - e.l - e.r, bh - e.t * 2), b = mesh(a.geometry, sheen, (e.l - e.r) / 2, 0, bd / 2 + .0022, false); a.position.set((e.l - e.r) / 2, 0, bd / 2 + .0012); a.renderOrder = 1; b.renderOrder = 2; return [a, b]; };
+      const spGeo = new T.PlaneGeometry(bd - .03, bh - .055); geos.push(spGeo); const sp = mesh(spGeo, mat(gloss(solo ? realSpine(g.title, k, look2, m) : blockSpine(g.title, [], m, '#17181c'))), -bw / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1;
+      const makeDisc = (how) => { const q = new T.Group(), still = new T.Group(), R = .59, ring = (a, b, material, z, seg = 128) => { const geo = new T.RingGeometry(a, b, seg); geos.push(geo); return mesh(geo, material, 0, 0, z, false); };
+        const body = new T.CylinderGeometry(R, R, .012, 128, 1, true); geos.push(body); const clear = mat(new T.MeshPhysicalMaterial({ color: '#dfe6f2', roughness: .08, clearcoat: 1, transparent: true, opacity: .34, side: T.DoubleSide, envMapIntensity: 1.4, depthWrite: false })), edge = mesh(body, clear, 0, 0, -.006, false); edge.rotation.x = Math.PI / 2;
+        const print = ring(.226, .574, mat(new T.MeshBasicMaterial({ map: discArt(wide || art, g, discs, mine, m, how), toneMapped: false, side: T.DoubleSide })), 0); print.castShadow = true;
+        const groove = mat(new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .5, depthWrite: false }));
+        still.add(ring(.168, .226, mat(new T.MeshBasicMaterial({ map: wedges(MIRROR), toneMapped: false })), .0004), ring(.226, .574, mat(new T.MeshBasicMaterial({ map: wedges(GLOSS), blending: T.AdditiveBlending, transparent: true, opacity: .75, depthWrite: false, toneMapped: false })), .0012));
+        q.add(edge, print, ring(.074, .168, clear, .0002), ring(.574, R, clear, .0002), ring(.128, .132, groove, .0008), ring(.074, .078, groove, .0008), ring(R - .003, R, groove, .0008), still); q.userData.turn = (a) => { q.rotation.z = a; still.rotation.z = -a; }; return q; };
+      // One card per Switch console the game is on. The second one sits behind the first.
+      const makeCard = (these = chips) => { const all = new T.Group(); [...these].reverse().forEach((p, n) => { const c = new T.Group(), f = new T.Shape(), a = .295, b = .425, e = .062; f.moveTo(-a + e, -b); f.lineTo(a - e, -b); f.quadraticCurveTo(a, -b, a, -b + e); f.lineTo(a, b - e); f.quadraticCurveTo(a, b, a - e, b); f.lineTo(-a + e, b); f.quadraticCurveTo(-a, b, -a, b - e); f.lineTo(-a, -b + e); f.quadraticCurveTo(-a, -b, -a + e, -b);
+          const geo = new T.ExtrudeGeometry(f, { depth: .036, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelOffset: -.008, bevelSegments: 3, curveSegments: 10 }); geo.translate(0, 0, -.018); geos.push(geo);
+          const face = flat(cardFace(art, g, p, m), .59, .85, { transparent: true }); face.position.z = .0268; c.add(mesh(geo, mat(new T.MeshPhysicalMaterial({ color: CARD[p].body, roughness: .48, clearcoat: .25, clearcoatRoughness: .4 }))), face); if (n) { c.position.set(kind === 'rise' ? -.05 : .1, .13, -.06); c.rotation.z = kind === 'rise' ? .05 : -.06; } all.add(c); }); return all; };
+      // Clear cases show the pale tray inside through the plastic.
+      const tray = () => { if (solo !== 'Switch') return []; const geo = new T.BoxGeometry(bw - .05, bh - .05, bd - .03); geos.push(geo); return [mesh(geo, mat(new T.MeshStandardMaterial({ color: '#b9c0ca', roughness: .7 })), 0, 0, 0, false)]; };
+      const whole = () => inner.add(...tray(), mesh(half2, shell, 0, 0, bd / 4), mesh(half2, shell, 0, 0, -bd / 4), ...faces(), sp);
+      let pose = () => {}, back = null, top = bh / 2, holder = inner, extra = {};
+      if (kind === 'spread') { // The case opens flat like a book. One picture is printed across the inside, seen through tinted plastic.
+        let only = 'all'; const tint = TINT[solo] || '#8f9bf0', src = wide || art, full = 2 * bw + bd - .055, ph = bh - .055, U = 760, mineFirst = list.filter((p) => mine.includes(p)), some = mineFirst.length ? mineFirst : list, hasDisc = some.some((p) => !CARDS.includes(p)), cards = some.filter((p) => CARDS.includes(p));
+        const f = Math.min(1, bh / 1.75), seats = []; if (hasDisc) seats.push(cards.length ? { x: -.06, y: top - .105 - .59 * .8 * f, k: .8 * f } : { x: 0, y: 0, k: Math.min(.98, (bh - .1) / 1.18) }); cards.forEach((p, i) => seats.push(hasDisc ? { x: cards.length > 1 ? (i ? .33 : -.3) : .3, y: -bh / 2 + .105 + .43 * .68 * f, k: .68 * f, card: p } : { x: cards.length > 1 ? (i ? .3 : -.3) : 0, y: 0, k: cards.length > 1 ? .95 : 1.15 * f, card: p }));
+        const part = (from, w, more) => sheet(Math.round(w * U), Math.round(ph * U), (x, a, b) => { cover(x, src, -from * U, 0, full * U, b, .25); x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, a, b); x.globalCompositeOperation = 'source-over'; const l = x.createLinearGradient(0, 0, a, b); l.addColorStop(0, 'rgba(255,255,255,.16)'); l.addColorStop(.35, 'rgba(255,255,255,0)'); l.addColorStop(1, 'rgba(0,0,0,.2)'); x.fillStyle = l; x.fillRect(0, 0, a, b); more?.(x, a, b); });
+        const pw = bw - .055, right = part(full - pw, pw, (x, a, b) => seats.forEach((q) => { const cx = a / 2 + q.x * U, cy = b / 2 - q.y * U; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 34; x.shadowOffsetY = 12; x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); if (q.card) x.roundRect(cx - .3 * q.k * U, cy - .43 * q.k * U, .6 * q.k * U, .86 * q.k * U, 40 * q.k); else x.arc(cx, cy, .6 * q.k * U, 0, 7); x.fill(); x.restore(); }));
+        const h1 = new T.Group(), h2 = new T.Group(), lid = new T.Group(), a = flat(part(0, pw), pw, ph), b = flat(part(pw + .0275, bd), bd, ph), c = flat(right, pw, ph), wallGeo = new T.BoxGeometry(.012, bh - .04, bd); geos.push(wallGeo);
+        h1.position.set(-bw / 2, 0, -bd / 2); h2.position.set(0, 0, bd); lid.position.set(bw / 2, 0, -bd / 2); h1.add(h2); h2.add(lid); const wall = mesh(wallGeo, shell, .006, 0, bd / 2); sp.position.set(-.0012, 0, bd / 2); b.position.set(.0135, 0, bd / 2); b.rotation.y = Math.PI / 2; h1.add(sp, wall, b);
+        a.rotation.y = Math.PI; a.position.z = -.0015; lid.add(mesh(half2, shell, 0, 0, bd / 4), ...faces(), a); c.position.z = .0015; const rear = mesh(half2, shell, 0, 0, -bd / 4); inner.add(rear, h1, c); holder = lid;
+        const seated = seats.map((q) => { const node = q.card ? makeCard([q.card]) : makeDisc('plain'); node.position.set(q.x, q.y, .03); node.scale.setScalar(q.k); inner.add(node); return node; });
+        pose = (out, open = 0) => { h1.rotation.y = h2.rotation.y = -open * Math.PI / 2; inner.position.x = open * (bw + bd) / 2; a.visible = b.visible = open > .004; c.visible = open > .004 && only !== 'game'; rear.visible = h1.visible = only !== 'game'; seated.forEach((n) => { n.visible = open > .004 && only !== 'case'; }); };
+        extra = { tint, src: src?.src, seats: seated, show: (what) => { only = what; }, // 'all', the 'case' without the game, or the 'game' without the case
+          sheet: { w: full, h: ph, y: (bh - H) / 2 } };
+      }
+      if (first.loose) { // the disc and cards on their own, for the game page
+        const own3 = list.filter((p) => mine.includes(p)), some = own3.length ? own3 : list; extra.loose = [];
+        const wrap = (node, w, h, name) => { const t = new T.Group(); t.add(node); extra.loose.push({ t, node, w, h, name }); };
+        if (some.some((p) => !CARDS.includes(p))) wrap(makeDisc('plain'), 1.18, 1.18, 'disc'); some.filter((p) => CARDS.includes(p)).forEach((p) => wrap(makeCard([p]), .606, .866, p + ' game card'));
+      }
+      if (kind === 'still') { whole(); back = lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); if (first.turn) pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
+      if (!solo && first.lid) {
+        const L = LID.night, tw = bw - L.narrow, pw = tw - L.rim, ph = L.th - L.rim, zf = bd * L.deep / 2, cw = Math.round(1240 * pw), ch = Math.round(cw * ph / pw), cap = L.near * 1240, some = flow(g.platforms), geo = tabGeo(tw, L.th, bd * L.deep, { r: .035, flare: .012 }), p = new T.Group(); geos.push(geo); p.position.y = top; p.add(mesh(geo, shell)); inner.add(p);
+        const glow = flat(sheet(cw, ch, (x, w, h) => { x.beginPath(); x.roundRect(0, 0, w, h, 32); x.clip(); x.fillStyle = '#0f1116'; x.fillRect(0, 0, w, h); GLOW.night(x, w, h, spots(some, w, cap)); }), pw, ph, { transparent: true, depthWrite: false }), marks2 = flat(sheet(cw, ch, (x, w, h) => { const q = spots(some, w, cap), z = h * L.logo; q.at.forEach((o) => row(x, m, [o.p], o.x - q.cell / 2 + 14, (h - z) / 2, q.cell - 28, z)); }), pw, ph, { transparent: true, depthWrite: false });
+        glow.position.set(0, L.th * .5, zf + .001); marks2.position.set(0, L.th * .5, zf + .003); marks2.renderOrder = 3; p.add(glow, marks2); inner.scale.setScalar(.955); inner.position.y = (bh * .955 - H) / 2;
+      }
+      if (g.esrb && kind !== 'open') { const w = .165, h = .238, p = flat(ratingArt(g.esrb), w, h); p.position.set(-bw / 2 + k.edge.l + .043 + w / 2, -bh / 2 + k.edge.t + .043 + h / 2, bd / 2 + .0032); p.renderOrder = 3; holder.add(p); }
+      if (first.paper || first.marks) {
+        await Promise.all([...[500, 600].map((b) => MONO(40, b)), COND(40), COND(40, 600), faceFont(first.face || 'anton', 40)].map((f) => document.fonts.load(f)));
+        const s = stateOf(g), sheetOf = (map, w, h, curl = 0) => { const geo = new T.PlaneGeometry(w, h, 12, 16), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const v = (p.getY(i) / h + .5), u = Math.abs(p.getX(i) / w) * 2; p.setZ(i, curl > 0 ? curl * (1 - v) ** 2 : -curl * u * u); } geo.computeVertexNormals(); geos.push(geo); return mesh(geo, mat(new T.MeshStandardMaterial({ map, alphaTest: .5, roughness: .95, side: T.DoubleSide, color: '#8d8d8d', emissive: '#fff', emissiveMap: map, emissiveIntensity: .55, envMapIntensity: .6, toneMapped: false }))); }, z = bd / 2 + .008, box = new T.Group(); holder.add(box);
+        // Stickers lie flat on the case, so the shadow is thin and tight, with only a faint one around it.
+        const vinyl = (map, w, h) => flat(map, w, h, { transparent: true, depthWrite: false });
+        const drop = (map, p, w, h, seed = g.id) => { if (first.skin) { const src = map.image, s2 = dress(src, src.width / w, first.skin, seed), tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }; p.material.map = tex(s2.map); map.dispose(); const q = flat(tex(s2.shadow), w + s2.m * 2, h + s2.m * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); return; } const src = map.image, m2 = .06, u = 700, cw = Math.ceil((w + m2 * 2) * u), ch = Math.ceil((h + m2 * 2) * u), t = sheet(cw, ch, (x) => { const far = cw * 3; x.shadowOffsetX = far; for (const [blur, dark, down] of [[.045, .3, .012], [.012, .55, .005]]) { x.shadowColor = `rgba(0,0,0,${dark})`; x.shadowBlur = blur * u; x.shadowOffsetY = down * u; x.drawImage(src, m2 * u - far, m2 * u, w * u, h * u); } }), q = flat(t, w + m2 * 2, h + m2 * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); };
+        const kindOf = first.paper, left = -bw / 2, low = -bh / 2;
+        if (first.marks && (!solo || first.badges)) { // Platforms as stickers. The consoles you have stand out, the others stay readable but quiet.
+          const own2 = (p) => !mine.length || mine.includes(p), order = [...(first.badges || list)].sort((a, b) => own2(b) - own2(a)), n = order.length, U = 1000, how = first.marks, one = (x, p, cx, cy, z, ink, a = 1) => { const k = m[LOOK[p][2]], zz = Math.min(z, z * 1.45 * 24 / k.w); x.globalAlpha = a; stamp(x, k, cx - k.w * zz / 48, cy - zz / 2, zz, ink); x.globalAlpha = 1; };
+          const across = n > 4 ? Math.ceil(n / 2) : n, down = Math.ceil(n / across);
+          if (how === 'strip') { const w = across * .165 + .05, h = down * .15 + .04, p = sheetOf(sheet(Math.round(w * U), Math.round(h * U), (x, W2, H2) => { grain(x, W2, H2, '#fbfaf7'); order.forEach((q, i) => one(x, q, 25 + (i % across + .5) * 165, 20 + (Math.floor(i / across) + .5) * 150, 92, INK, own2(q) ? 1 : .34)); cut(x, () => x.roundRect(0, 0, W2, H2, 30)); }), w, h); p.position.set(left + .07 + w / 2, top - .08 - h / 2 - (k.band || 0) * bh, z); p.rotation.z = -.025; box.add(p); }
+          if (how === 'dots') { // Small and along the bottom, from the age rating (which they may overlap) to the save button. A long list takes two rows.
+            const Z = .165, step = .15, from = left + (g.esrb ? .245 : .13), room = 5, per = n > room ? Math.ceil(n / 2) : n;
+            [...order].reverse().forEach((q, r0) => { const i = n - 1 - r0, solid = first.tone !== 'white', p = sheetOf(sheet(330, 330, (x, w) => { grain(x, w, w, '#fbfaf7'); if (solid) { x.fillStyle = BRAND[q]; x.beginPath(); x.arc(165, 165, 148, 0, 7); x.fill(); } one(x, q, 165, 165, 178, solid ? '#fff' : BRAND[q]); cut(x, () => x.arc(165, 165, 163, 0, 7)); }), Z, Z); p.position.set(from + (i % per) * step, low + .14 + (n > per ? (1 - Math.floor(i / per)) * step : 0), z + (n - i) * .0018); p.rotation.z = [-.1, .07, -.05, .1, -.07, .05, .08][i % 7]; box.add(p); }); }
+          if (how === 'cut') { // Each logo cut out in its own shape, white on its brand colour. Along the bottom, from the age rating to the save button.
+            { const fade = flat(sheet(4, 256, (x, w, h) => { const f = x.createLinearGradient(0, 0, 0, h); f.addColorStop(0, 'rgba(8,9,12,0)'); f.addColorStop(.55, 'rgba(8,9,12,.62)'); f.addColorStop(1, 'rgba(8,9,12,.84)'); x.fillStyle = f; x.fillRect(0, 0, w, h); }), bw - .055, .62, { transparent: true, depthWrite: false }); fade.position.set(0, low + .0275 + .31, bd / 2 + .0027); fade.renderOrder = 2; holder.add(fade); }
+            const Q = 2200, room = bw - .055 - (g.esrb ? .175 : .05) - .3, tilt = [-.07, .05, -.05, .07], gapless = .012, run = (l) => l.reduce((t, o) => t + o.w - gapless, 0), lay = (L) => order.map((q) => { const edge = L * .37, pads = edge + .012; const mk = m[LOOK[q][2]], z2 = Math.min(L, L * 1.5 * 24 / mk.w); return { q, mk, z2, edge, w: mk.w * z2 / 24 + pads, h: z2 + pads }; });
+            const sizes = [.15, .14, .13, .12], fits = sizes.find((L) => run(lay(L)) <= room), one2 = lay(fits || .125), rows = !fits ? [one2.slice(0, Math.ceil(n / 2)), one2.slice(Math.ceil(n / 2))] : [one2]; let nth = 0;
+            rows.forEach((l, r0) => { let at = left + (g.esrb ? .175 : .05); l.forEach((o) => { const i = nth++, p = vinyl(sheet(Math.round(o.w * Q), Math.round(o.h * Q), (x, W2, H2) => { const s2 = o.z2 * Q / 24, mk = o.mk; x.save(); x.translate((W2 - mk.w * s2) / 2, (H2 - 24 * s2) / 2); x.scale(s2, s2); x.translate(mk.x, mk.y); x.scale(mk.k, mk.k); x.fillStyle = x.strokeStyle = BRAND[o.q]; x.lineJoin = 'round'; for (const e of [1, .5]) { x.lineWidth = o.edge * Q * e / (s2 * mk.k); x.stroke(mk.path); } x.fill(mk.path); x.fillStyle = '#fff'; x.fill(mk.path); x.restore(); }), o.w, o.h);
+              p.position.set(at + o.w / 2, low + k.edge.t + .162 + (rows.length - 1 - r0) * .175, z + (n - i) * .0018); p.renderOrder = 30 - i; p.rotation.z = tilt[i % 4]; box.add(p); drop(p.material.map, p, o.w, o.h, g.id + o.q); at += o.w - gapless; }); }); }
+          if (how === 'spine') { const w = .2, h = n * .155 + .05, y = top - .1 - h / 2 - (k.band || 0) * bh, p = sheetOf(sheet(400, Math.round(h * 2 * U), (x, W2, H2) => { grain(x, W2, H2, '#fbfaf7'); order.forEach((q, i) => one(x, q, 196, 50 + (i + .5) * 310, 190, INK, own2(q) ? 1 : .34)); cut(x, () => x.roundRect(0, 0, W2, H2, [0, 50, 50, 0])); }), w, h), e = sheetOf(sheet(100, 400, (x, w, h) => { grain(x, w, h, '#eceae4'); }), bd + .016, h); p.position.set(left + w / 2 - .006, y, z); e.position.set(left - .006, y, 0); e.rotation.y = -Math.PI / 2; box.add(p, e); }
+          if (how === 'check') { const w = Math.max(.5, across * .18 + .08), h = down * .175 + .15, p = sheetOf(sheet(Math.round(w * U), Math.round(h * U), (x, W2, H2) => { grain(x, W2, H2, '#fbfaf7'); x.fillStyle = INK; x.fillRect(0, 0, W2, 100); tall(x, 'PLAYS ON', 34, 80, 82, { ink: '#fff', max: W2 - 60 }); order.forEach((q, i) => { const cx = W2 / 2 + (i % across - (Math.min(across, n - Math.floor(i / across) * across) - 1) / 2) * 180, cy = 192 + Math.floor(i / across) * 172; one(x, q, cx, cy, 92, INK, own2(q) ? 1 : .36); if (own2(q) && mine.length) { x.strokeStyle = LOUD.sale; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); for (let t = 0; t <= 44; t++) { const a = -2 + t / 44 * 6.9; x[t ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * (80 + t * .22), cy + Math.sin(a) * (68 + t * .18)); } x.stroke(); } }); cut(x, () => x.roundRect(0, 0, W2, H2, 24)); }), w, h); p.position.set(left + .07 + w / 2, top - .08 - h / 2 - (k.band || 0) * bh, z); p.rotation.z = -.03; box.add(p); }
+        }
+        if (kindOf === 'thermal') { const p = sheetOf(PAPER.thermal(g, s), .84, .56, .02); p.position.set(bw / 2 - .4, low + .38, z); p.rotation.z = .035; box.add(p); pose = (out) => { p.rotation.x = -out * .06; p.position.z = z + out * .012; }; }
+        if (kindOf === 'seal') { const w = .38, over = Math.min(bd, .12), p = sheetOf(PAPER.seal(g, s), w, .78, s.kind === 'out' ? .05 : .008), lip = sheetOf(sheet(380, 120, (x, w, h) => { grain(x, w, h, s.kind === 'sale' ? LOUD.sale : '#fbfaf7'); x.fillStyle = s.kind === 'sale' ? '#fff' : LOUD.sale; x.fillRect(16, 0, 10, h); x.fillRect(w - 26, 0, 10, h); }), w, over); p.position.set(bw / 2 - .32, top - .388, z); lip.rotation.x = -Math.PI / 2; lip.position.set(bw / 2 - .32, top + .003, bd / 2 - over / 2 + .008); box.add(p, lip); pose = (out) => { p.rotation.x = -out * (s.kind === 'out' ? .07 : .02); }; }
+        if (kindOf === 'stamp') { const p = sheetOf(PAPER.stamp(g, s, wide || art), .56, .686, .012), k3 = flat(PAPER.mark(g, s), .62, .343, { transparent: true, depthWrite: false }); p.position.set(bw / 2 - .34, low + .42, z); p.rotation.z = .045; k3.position.set(bw / 2 - .66, low + .7, z + .016); k3.rotation.z = -.14; k3.renderOrder = 4; box.add(p, k3); pose = (out) => { p.rotation.z = .045 - out * .03; }; }
+        if (kindOf === 'note') { const w = .46, h = .338, p = sheetOf(PAPER.note(g, s), w, h, .006); p.position.set(bw / 2 - .06 - w / 2, top - .07 - h / 2 - (k.band || 0) * bh, z); p.rotation.z = .035; box.add(p); }
+        if (kindOf === 'words') { const c = cutout(g, s, first.face, !!first.skin), u = Math.min(.0028, .6 * bw / c.w), w = c.w * u, h = c.h * u, p = vinyl(c.map, w, h); p.renderOrder = 30; p.position.set(bw / 2 - k.edge.r - .01 - w / 2, top - k.edge.t - .02 - h / 2, z); p.rotation.z = s.kind === 'out' ? -.045 : .045; box.add(p); drop(c.map, p, w, h); }
+        if (kindOf === 'burst') { const p = sheetOf(PAPER.burst(g, s), .68, .68, .012); p.position.set(bw / 2 - .33, low + .4, z); box.add(p); pose = (out) => { p.rotation.z = .16 - out * .16; }; }
+        if (kindOf === 'fold') { const h = .36, p = sheetOf(PAPER.fold(g, s), .86, h), e = sheetOf(PAPER.edge(g, s), bd + .016, h); p.position.set(left + .43 - .006, low + .36, z); e.position.set(left - .006, low + .36, 0); e.rotation.y = -Math.PI / 2; box.add(p, e); pose = () => {}; }
+      }
+      if (kind === 'rise') { whole(); const d = discs.length ? makeDisc(both ? 'both' : 'arc') : null, c = chips.length ? makeCard() : null; if (d) inner.add(d); if (c) { inner.add(c); if (both) c.scale.setScalar(.8); }
+        pose = (out) => { [d, c].forEach((q) => { if (q) q.visible = out > .004; }); if (d) { d.position.set(both ? -.05 : 0, top - .675 + out * .72, both ? -.035 : 0); d.userData.turn((1 - out) * .9); } if (c) { c.position.set(both ? .36 : 0, top - .5 + out * (both ? .45 : .7), both ? .035 : 0); c.rotation.z = both ? -out * .07 : 0; } }; }
+      if (kind === 'side') { whole(); const d = discs.length ? makeDisc('side') : null, c = chips.length ? makeCard() : null; if (d) inner.add(d); if (c) inner.add(c);
+        pose = (out) => { [d, c].forEach((q) => { if (q) q.visible = out > .004; }); inner.position.x = -.16 * out; if (d) { d.position.set(out * .94, both ? .36 : 0, both ? -.035 : 0); d.userData.turn((1 - out) * 1.3); } if (c) c.position.set(.25 + out * .7, both ? -.52 : 0, both ? .035 : 0); }; }
+      const inside = (z, flipIt) => { const g2 = new T.Group(), p = flat(insertArt(g, on, mine, m, 1000 * (bh - .055) / (bw - .055), k.inside), bw - .055, bh - .055); g2.add(p); const ds = Math.min(.95, Math.max(.45, (bh - .7) / 1.18)), cs = Math.min(1, Math.max(.6, (bh - .7) / .87)); if (discs.length) { const d = makeDisc('plain'); d.position.set(both ? -.05 : 0, top - .06 - .59 * ds, .02); d.scale.setScalar(ds); g2.add(d); } if (chips.length) { const c = makeCard(); c.scale.setScalar(both ? .62 * Math.min(1, ds + .1) : cs); c.position.set(both ? .39 : 0, top - (both ? .06 + .59 * ds + .2 : .1 + .43 * cs), .05); g2.add(c); } g2.position.z = z; if (flipIt) g2.rotation.y = Math.PI; return g2; };
+      if (kind === 'open') { const door = new T.Group(), lid = new T.Group(), lining = flat(sheet(8, 8, (x, w, h) => { x.fillStyle = k.inside; x.fillRect(0, 0, w, h); }), bw - .055, bh - .055); lid.add(mesh(half2, shell, 0, 0, bd / 4), ...faces(), lining); lining.rotation.y = Math.PI; lining.position.z = -.0012; lid.position.x = bw / 2; door.position.x = -bw / 2; door.add(lid); const ins = inside(.002, false); inner.add(mesh(half2, shell, 0, 0, -bd / 4), sp, door, ins);
+        pose = (out) => { door.rotation.y = -out * 2.25; inner.position.x = out * .2; inner.scale.setScalar(1 - out * .08 - Math.sin(Math.min(1, Math.max(0, out)) * Math.PI) * .1); ins.visible = out > .01; }; }
+      if (kind === 'flip') { whole(); inner.add(inside(-bd / 2 - .002, true)); pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
+      return { group, own, geos, pose, back, ...extra, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
+    }
+    if (['band', 'split', 'fan', 'tabs', 'mould', 'cards', 'clear', 'sign', 'wave', 'melt', 'glow', 'crown', 'lamp', 'ink', 'rise', 'spill', 'hush', 'line', 'wake', 'slim', 'slimmer', 'flush', 'wide', 'snug', 'inset', 'match', 'pop', 'night', 'snow', 'jet'].includes(kind)) {
+      const fam = families(g.platforms.length ? g.platforms : ['PC'], first), dark = '#20242c', every = [{ color: dark, on: fam.flatMap((f) => f.on) }];
+      const plasticOf = (o) => mat(new T.MeshPhysicalMaterial({ roughness: .22, clearcoat: 1, clearcoatRoughness: .12, ...o }));
+      const copy = (blocks, print, caseMat, base, ink) => { const b = new T.Group(), sp = mesh(side, mat(gloss(blockSpine(g.title, blocks, m, base, ink))), -W / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; b.add(mesh(half, caseMat, 0, 0, D / 4), mesh(half, caseMat, 0, 0, -D / 4), ...front(mat, print), sp); return b; };
+      let pose = null, scale = 1, shift = 0;
+      if (kind === 'band') group.add(copy(every, bandPrint(img, every, m, 'left'), plasticOf({ color: '#2b303a' })));
+      if (kind === 'split') {
+        const n = fam.reduce((k, f) => k + f.on.length + .35, 0), stripes = sheet(512, 8, (x, w, h) => { let l = 0; for (const f of fam) { const bw = (f.on.length + .35) / n * w; x.fillStyle = f.color; x.fillRect(l, 0, bw + 1, h); l += bw; } });
+        const striped = plasticOf({ map: stripes }), a = plasticOf({ color: fam[0].color }), z = plasticOf({ color: fam.at(-1).color });
+        group.add(copy(fam, bandPrint(img, fam, m), [z, a, striped, striped, striped, striped]));
+      }
+      if (kind === 'fan') {
+        const all = fam.map((f, i) => { const c = copy([f], bandPrint(img, [f], m, i ? 'right' : 'left'), plasticOf({ color: f.color })); group.add(c); return c; }), extra = fam.length - 1;
+        scale = Math.min(1, 1.72 / (W + extra * .38)); shift = -extra * .17 * scale;
+        pose = (out) => all.forEach((c, i) => c.position.set(i * (.35 + out * .05), 0, -i * .12));
+      }
+      if (kind === 'tabs') {
+        group.add(copy(fam, sheet(1000, 1524, (x, w, h) => cover(x, img, 0, 0, w, h)), plasticOf({ color: '#2b303a' })));
+        const unit = Math.min(.25, (W - .08 - (fam.length - 1) * .03) / fam.reduce((k, f) => k + f.on.length, 0)), up = []; let l = -W / 2 + .04;
+        for (const f of fam) { const tw = unit * f.on.length, t = new T.Group(); t.add(mesh(new RoundedBoxGeometry(tw, .5, .035, 3, .016), plasticOf({ color: f.color })), mesh(new T.PlaneGeometry(tw - .02, .21), mat(new T.MeshPhysicalMaterial({ map: sheet(Math.round((tw - .02) * 1000), 210, (x, w, h) => { x.fillStyle = f.color; x.fillRect(0, 0, w, h); row(x, m, f.on, 14, 36, w - 28, 136, 22); }), roughness: .4, clearcoat: .6 })), 0, .135, .0182, false)); t.position.set(l + tw / 2, 0, D / 2 - .05); l += tw + .03; group.add(t); up.push(t); }
+        scale = .9; pose = (out) => up.forEach((t) => { t.position.y = H / 2 - .25 + .21 + out * .035; });
+      }
+      if (['wave', 'melt', 'glow', 'crown'].includes(kind)) {
+        const list = flow(g.platforms.length ? g.platforms : ['PC']), stripes = sheet(512, 8, (x, w, h) => { x.fillStyle = flowFill(x, list, 0, 0, w, 0); x.fillRect(0, 0, w, h); });
+        const dark = plasticOf({ color: '#2b303a' }), ends = [flowAt(list, 1), flowAt(list, 0)].map((c) => plasticOf({ color: c })), blend = plasticOf({ map: stripes }), full = [...ends, blend, blend, blend, blend];
+        const art = (paint) => sheet(1000, 1524, paint);
+        const print = art((x, w, h) => {
+          if (kind === 'crown') return cover(x, img, 0, 0, w, h);
+          if (kind === 'wave') { cover(x, img, 0, BAND, w, h - BAND, .3); x.fillStyle = flowFill(x, list, 0, 0, w, 0); x.fillRect(0, 0, w, BAND); return flowMarks(x, m, list, 0, 38, w, 120); }
+          if (kind === 'melt') { // The colour fades by transparency into the art, eased so there is no hard line.
+            cover(x, img, 0, 110, w, h - 110, .3); const k = document.createElement('canvas'); k.width = w; k.height = 430; const y = k.getContext('2d'); y.fillStyle = flowFill(y, list, 0, 0, w, 0); y.fillRect(0, 0, w, 430); y.globalCompositeOperation = 'destination-in'; const f = y.createLinearGradient(0, 0, 0, 430); for (let i = 0; i <= 20; i++) { const q = Math.max(0, (i / 20 - .4) / .6); f.addColorStop(i / 20, `rgba(0,0,0,${1 - q * q * (3 - 2 * q)})`); } y.fillStyle = f; y.fillRect(0, 0, w, 430); x.drawImage(k, 0, 0); return flowMarks(x, m, list, 0, 34, w, 116); }
+          x.fillStyle = flowFill(x, list, 0, 0, w, 0); x.fillRect(0, 0, w, h); const pad = 46; x.save(); x.beginPath(); x.roundRect(pad, BAND - 14, w - pad * 2, h - BAND + 14 - pad, 26); x.clip(); cover(x, img, pad, BAND - 14, w - pad * 2, h - BAND + 14 - pad, .3); x.restore(); flowMarks(x, m, list, 20, 32, w - 40, 118);
+        });
+        const box = copy([], print, kind === 'wave' ? dark : full); group.add(box);
+        const spineMap = sheet(136, 1524, (x, w, h) => { x.fillStyle = flowFill(x, list, 0, 0, 0, h); x.fillRect(0, 0, w, h); x.translate(w / 2, 60); x.rotate(Math.PI / 2); x.fillStyle = '#fff'; x.textBaseline = 'middle'; let z = 70; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(g.title).width > h - 130 && z > 24); x.fillText(g.title, 0, 4); });
+        const sp = box.children[4]; sp.material.map.dispose(); sp.material.map = spineMap;
+        if (kind === 'crown') { // Tabs in the same blended plastic, each one cut from the part of the gradient it stands on.
+          const n = list.length, gap = .07, tw = Math.min(.24, (W - .14 - gap * (n - 1)) / n), th = .185, depth = D * .62;
+          list.forEach((q, i) => { const cx = n === 1 ? -W / 2 + .07 + tw / 2 : -W / 2 + W / n * (i + .5), geo = tabGeo(tw, th, depth), mark = mesh(new T.PlaneGeometry(tw - .035, .115), mat(new T.MeshStandardMaterial({ map: sheet(Math.round((tw - .035) * 1200), 138, (x, w, h) => row(x, m, [q.p], 0, 0, w, h)), transparent: true, emissive: '#fff', emissiveIntensity: .12 })), 0, th * .5, depth / 2 + .0015, false); geos.push(geo); const p = new T.Group(); p.add(mesh(geo, plasticOf({ color: flowAt(list, (i + .5) / n) })), mark); p.position.set(cx, H / 2, 0); group.add(p); });
+          scale = .9;
+        }
+      }
+      if (GLOW[kind]) {
+        const list = flow(g.platforms.length ? g.platforms : ['PC']), lid = LID[kind] || { th: .27, logo: .56, deep: .8 }, flush = kind === 'flush' || !!lid.flush, th = lid.th, zf = flush ? D / 2 + .003 : D * lid.deep / 2, tw = flush ? W - .055 : lid.narrow ? W - lid.narrow : lid.hug ? Math.min(W - .06, list.length * lid.near + .1) : W - .06, rim = lid.rim || (LID[kind] ? .024 : .04), pw = flush ? tw : tw - rim, ph = flush ? th : th - (lid.rim || (LID[kind] ? .024 : .045)), cw = Math.round(1240 * pw), cap = lid.near ? lid.near * 1240 : undefined, ch = Math.round(cw * ph / pw), lights = [];
+        const art = img || wide, seen = art && globalThis.readColors ? readColors(art) : null;
+        // Case colour. Yellows and oranges stay light, because darkening them turns them brown.
+        const shade = (h, c) => { const warm = h > 45 && h < 125; return { base: hex(`oklch(${warm ? .72 : .45} ${Math.min(.17, c * 1.15)} ${h})`), ink: warm ? '#17130a' : '#fff' }; };
+        const night = { base: '#1f2a78', ink: '#fff' }, look2 = kind === 'match' ? (seen ? shade(+seen.h, +seen.c) : night) : kind === 'pop' ? (seen ? shade(+seen.h2, +seen.c2) : night) : kind === 'night' ? night : kind === 'snow' ? { base: '#eceef2', ink: '#14161b' } : kind === 'jet' ? { base: '#030304', ink: '#fff' } : null;
+        const strip = flush ? Math.round(th / (H - .055) * 1524) : 0; const shell = plasticOf({ color: look2 ? look2.base : '#2b303a', ...(look2 ? { roughness: .3, envMapIntensity: .8 } : {}) });
+        group.add(copy([], sheet(Math.round(1000 * q), Math.round(1524 * q), (x, w, h) => { x.fillStyle = '#0f1116'; x.fillRect(0, 0, w, h); if (art) return cover(x, art, 0, strip * q, w, h - strip * q, .3);
+          x.fillStyle = '#1d1f26'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = `600 ${Math.round(92 * q)}px "Instrument Sans"`; const rows = ['']; for (const word of g.title.split(' ')) { const next = (rows.at(-1) + ' ' + word).trim(); if (x.measureText(next).width > w * .82 && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; } rows.forEach((l, k) => x.fillText(l, w / 2, h / 2 + (k - (rows.length - 1) / 2) * 112 * q)); }), shell, look2 ? look2.base : '#20242c', look2?.ink));
+        const geo = flush ? null : tabGeo(tw, th, D * lid.deep, { r: LID[kind] ? .035 : .05, flare: .012 }), p = new T.Group(); p.position.y = flush ? H / 2 - .0275 - th : H / 2; group.add(p);
+        if (geo) { geos.push(geo); p.add(mesh(geo, look2 ? shell : plasticOf({ color: '#1b1e25', roughness: .35 }))); }
+        const light = (map, w, h, x, y, z, o) => { const q = mesh(new T.PlaneGeometry(w, h), mat(new T.MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false, ...o })), x, y, z, false); q.receiveShadow = false; geos.push(q.geometry); lights.push(q.material); return q; };
+        p.add(light(sheet(cw, ch, (x, w, h) => { x.beginPath(); x.roundRect(0, 0, w, h, flush ? 0 : LID[kind] ? 32 : 50); x.clip(); x.fillStyle = '#0f1116'; x.fillRect(0, 0, w, h); GLOW[kind](x, w, h, spots(list, w, cap)); }), pw, ph, 0, th * .5, zf + .001));
+        const mark = mesh(new T.PlaneGeometry(pw, ph), mat(new T.MeshBasicMaterial({ map: sheet(cw, ch, (x, w, h) => { const s = spots(list, w, cap), z = h * lid.logo; s.at.forEach((q) => row(x, m, [q.p], q.x - s.cell / 2 + 14, (h - z) / 2 - (kind === 'rise' ? h * .04 : 0), s.cell - 28, z)); }), transparent: true, toneMapped: false, depthWrite: false })), 0, th * .5, zf + .003, false); mark.renderOrder = 3; geos.push(mark.geometry); p.add(mark);
+        if (kind === 'spill') { // The light also falls down the top of the cover.
+          const fall = light(sheet(1000, 620, (x, w, h) => { const s = spots(list, w); s.at.forEach((q) => soft(x, q.c, q.x, -h * .06, s.cell * .95, h * .8, .62)); }), W - .055, .8, 0, H / 2 - .4 - .0275, D / 2 + .004); fall.renderOrder = 2; group.add(fall);
+        }
+        if (first.back) group.back = lookBack(group, W, H, D, '#121845');
+        pose = (out) => lights.forEach((q) => q.color.setScalar(kind === 'wake' ? .34 + out * .66 : .9 + out * .3)); scale = flush ? 1 : look2 ? .955 : LID[kind] ? .94 : .9;
+      }
+      if (['mould', 'cards', 'clear', 'sign'].includes(kind)) {
+        const t = img && globalThis.readColors ? readColors(img) : null, tone = (L, k = 1) => t ? hex(`oklch(${L} ${t.c * k} ${t.h})`) : hex(`oklch(${L} .012 265)`);
+        const warm = t && t.h > 45 && t.h < 125, base = kind === 'mould' ? tone(warm ? .6 : .42, warm ? 1.1 : .85) : kind === 'clear' ? '#3a404b' : '#20242c', on = fam.flatMap((f) => f.on), z0 = D / 2;
+        const caseMat = kind === 'mould' ? plasticOf({ color: base, roughness: .3 }) : kind === 'clear' ? plasticOf({ color: '#c9d3e2', transparent: true, opacity: .42, roughness: .08 }) : plasticOf({ color: '#2b303a' });
+        group.add(copy([{ color: base, on }], sheet(1000, 1524, (x, w, h) => cover(x, img, 0, 0, w, h)), caseMat, base));
+        // White logos with no background, so the tab itself is what you see behind them.
+        const logo = (ids, w, h, gap = 60) => mesh(new T.PlaneGeometry(w, h), mat(new T.MeshStandardMaterial({ map: sheet(Math.round(w * 1200), Math.round(h * 1200), (x, W2, H2) => row(x, m, ids, 0, 0, W2, H2, gap)), transparent: true, roughness: .5, emissive: '#fff', emissiveIntensity: .12 })), 0, 0, 0, false);
+        const parts = []; const add = (geo, material, mark, x, y, z, front) => { const p = new T.Group(); mark.position.set(0, y, front + .0015); p.add(mesh(geo, material), mark); p.position.set(x, H / 2, z); group.add(p); parts.push(p); geos.push(geo); return p; };
+        if (kind === 'mould' || kind === 'clear') {
+          const clear = kind === 'clear', gap = .07, tw = Math.min(.24, (W - .14 - gap * (on.length - 1)) / on.length), th = clear ? .2 : .185, depth = clear ? .05 : D * .62;
+          const material = clear ? plasticOf({ color: t ? hex(`oklch(.8 ${t.c * .7} ${t.h})`) : '#dfe6f0', transparent: true, opacity: .5, roughness: .06, envMapIntensity: 1.6 }) : caseMat;
+          on.forEach((p, i) => add(tabGeo(tw, th, depth), material, logo([p], tw - .035, .115), -W / 2 + .07 + tw / 2 + i * (tw + gap), th * .5, 0, depth / 2));
+          pose = (out) => parts.forEach((p) => { p.position.y = H / 2 + (clear ? out * .025 : 0); });
+        }
+        if (kind === 'cards') {
+          const n = on.length, step = Math.min(.27, (W - .16 - .2) / n), tw = step + .1, th = .2;
+          const colors = on.map((p) => fam.find((f) => f.on.includes(p)).color);
+          on.forEach((p, i) => { const q = add(tabGeo(tw, th, .022, { r: .03, flare: .012, slant: .035 }), mat(new T.MeshStandardMaterial({ color: hex(`color-mix(in oklab, ${colors[i]} 78%, #14161b)`), roughness: .75 })), logo([p], step - .05, .11), -W / 2 + .11 + tw / 2 + i * step, th * .52, z0 - .035 - i * .024, .011); q.children[1].position.x = i ? .068 : 0; });
+          pose = (out) => parts.forEach((p, i) => { p.position.y = H / 2 + out * .012 * (i + 1); });
+        }
+        if (kind === 'sign') {
+          const tw = W - .1, th = .235, glow = tone(warm ? .66 : .56, 1.15), p = add(tabGeo(tw, th, D * .8, { r: .05, flare: .015 }), plasticOf({ color: '#1b1e25', roughness: .35 }), logo(on, tw - .16, .115, 78), 0, th * .5, 0, D * .4 + .004);
+          const lit = mesh(new T.PlaneGeometry(tw - .05, th - .05), mat(new T.MeshBasicMaterial({ map: sheet(1000, 156, (x, w, h) => { x.beginPath(); x.roundRect(0, 0, w, h, 34); x.clip(); const q = x.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .56); q.addColorStop(0, glow); q.addColorStop(1, tone(warm ? .54 : .36, 1)); x.fillStyle = q; x.fillRect(0, 0, w, h); }), transparent: true, toneMapped: false })), 0, th * .5, D * .4 + .0008, false); p.add(lit); p.children[1].renderOrder = 2;
+          pose = (out) => { lit.material.color.setScalar(.86 + out * .4); };
+        }
+        scale = .9;
+      }
+      return { group, own, geos, pose, scale, shift, back: group.back };
+    }
+    if (kind === 'steel') {
+      const art = mat(new T.MeshPhysicalMaterial({ map: sheet(866, 1300, (x, w, h) => cover(x, img || wide, 0, 0, w, h)), metalness: .72, roughness: .3, bumpMap: steelBump, bumpScale: 1.4, clearcoat: .35, clearcoatRoughness: .3, envMapIntensity: 1.7 })), steel = mat(new T.MeshStandardMaterial({ color: '#9aa1ad', metalness: 1, roughness: .28 }));
+      group.add(mesh(steelGeo, [steel, mat(new T.MeshStandardMaterial({ map: spineArt(g.title, look, null, '#4d525c'), metalness: .8, roughness: .34 })), steel, steel, art, steel]));
+      return { group, own };
+    }
+    const plastic = mat(new T.MeshPhysicalMaterial({ color: look[0], roughness: .22, clearcoat: 1, clearcoatRoughness: .12, transparent: true, opacity: .96 })), body = new T.Group();
+    const spine = mesh(side, mat(gloss(spineArt(g.title, look, m))), -W / 2 - .0012, 0, 0, false); spine.rotation.y = -Math.PI / 2;
+    body.add(mesh(half, plastic, 0, 0, D / 4), mesh(half, plastic, 0, 0, -D / 4), ...front(mat, print(img, look, platform, m)), spine); group.add(body);
+    if (kind === 'sealed') {
+      body.add(mesh(wrapGeo, film, 0, 0, 0, false));
+      const n = g.date ? Math.round((new Date(g.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5) : null, big = g.off ? g.now : n > 0 ? String(n) : 'NEW', small = g.off ? '-' + g.off + '%' : n > 0 ? (n === 1 ? 'day to go' : 'days to go') : g.date ? 'out now' : 'date to come';
+      const s = mesh(new T.CircleGeometry(.27, 64), mat(new T.MeshPhysicalMaterial({ map: sheet(400, 400, (x, w) => { x.fillStyle = g.off ? '#C6F24E' : '#FFD84A'; x.fillRect(0, 0, w, w); x.fillStyle = '#0D0E12'; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = 170; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 4; } while (x.measureText(big).width > 310); x.fillText(big, w / 2, 168); x.font = '600 60px "Instrument Sans"'; x.fillText(small, w / 2, 284); }), roughness: .5, clearcoat: .5, clearcoatRoughness: .3 })), .34, -.64, D / 2 + .012); s.rotation.z = .14; body.add(s);
+    }
+    let disc = null;
+    if (kind === 'disc') {
+      disc = new T.Group(); const card = platform.startsWith('Switch');
+      if (card) { const label = mat(new T.MeshPhysicalMaterial({ map: sheet(500, 640, (x, w, h) => { cover(x, img, 0, 0, w, h, .35); x.fillStyle = look[1]; x.fillRect(0, h - 90, w, 90); stamp(x, m[look[2]], 28, h - 72, 54); }), roughness: .5, clearcoat: .4 })); disc.add(mesh(new RoundedBoxGeometry(.66, .92, .06, 4, .03), mat(new T.MeshPhysicalMaterial({ color: look[1], roughness: .45, clearcoat: .4 }))), mesh(new T.PlaneGeometry(.54, .69), label, 0, .04, .0312, false)); }
+      else { const lab = mat(new T.MeshPhysicalMaterial({ map: sheet(800, 800, (x, w, h) => { cover(x, wide || img, 0, 0, w, h); }), roughness: .26, metalness: .35, clearcoat: 1, iridescence: .7, iridescenceIOR: 1.6, side: T.DoubleSide })), silver = mat(new T.MeshStandardMaterial({ color: '#cfd3da', metalness: 1, roughness: .18, side: T.DoubleSide })); disc.add(mesh(discGeo, lab), mesh(new T.RingGeometry(.075, .15, 64), silver, 0, 0, .001, false), mesh(new T.RingGeometry(.585, .6, 96), silver, 0, 0, .001, false)); }
+      disc.userData.card = card; group.add(disc);
+    }
+    return { group, disc, own };
+  }
+  // Every picture is drawn in a corner of one big surface. Resizing that surface for each picture made the motion stutter.
+  const room = new T.Vector2(1, 1);
+  const shoot = (w, h, camera, canvas) => {
+    if (room.x < w || room.y < h) { room.set(Math.max(room.x, w), Math.max(room.y, h)); r.setSize(room.x, room.y, false); }
+    r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.setScissorTest(true); r.render(scene, camera); const x = canvas.getContext('2d'); return () => { x.clearRect(0, 0, w, h); x.drawImage(r.domElement, 0, room.y - h, w, h, 0, 0, w, h); };
+  };
+  // angle: how far it is turned. out: how far the disc or card has slid out, 0 to 1.
+  function paint(canvas, item, { angle = .4, out = 0, lift = 0 } = {}) {
+    const w = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)), h = Math.round(w / ratio); if (!w) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const { group, disc } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1);
+    if (item.scale) { item.pose?.(out); group.scale.setScalar(item.scale); group.position.set(item.shift, lift - H / 2 * (1 - item.scale), 0); }
+    if (disc) { const c = disc.userData.card; disc.position.set((c ? .5 : .3) + out * (c ? .46 : .42), c ? .3 : 0, 0); if (!c) disc.rotation.z = -out * 1.6; group.scale.setScalar(.86); group.position.x = -.1 - out * .13; group.position.y = lift - H * .07; }
+    scene.add(group); const put = shoot(w, h, cam, canvas); scene.remove(group); put();
+  }
+  // The same box, drawn over the whole window. `view` is where a card's own canvas would sit, so it starts exactly in place.
+  function stage(canvas, item, { angle = 0, out = 0, open = 0, lift = 0, view, ground = 0 }) {
+    const q = Math.min(devicePixelRatio, 1.5), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const { group } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1); item.pose(out, open);
+    cam.setViewOffset(view.w, view.w / ratio, -view.x, -view.y, innerWidth, innerHeight); floor.material.opacity = .45 * ground; scene.add(group); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix(); put();
+  }
+  // Where the case sits inside its picture when it faces straight ahead, so a card can be exactly as big as the case.
+  const frame = (f) => { const v = { x: 0, y: 0, w: 1 }, a = spot(v, -f.w / 2, f.h - H / 2, f.d / 2), b = spot(v, f.w / 2, -H / 2, f.d / 2); return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; };
+  const spot = (view, x, y, z = 0) => { cam.updateMatrixWorld(); const v = new T.Vector3(x, y, z).project(cam); return { x: view.x + (v.x + 1) / 2 * view.w, y: view.y + (1 - v.y) / 2 * view.w / ratio }; };
+  const seatOf = (view, node) => { node.updateWorldMatrix(true, false); const v = node.getWorldPosition(new T.Vector3()), k = node.getWorldScale(new T.Vector3()).x, a = spot(view, v.x, v.y, v.z), b = spot(view, v.x + 1, v.y, v.z); return { x: a.x, y: a.y, px: (b.x - a.x) * k }; };
+  // One loose disc or card. The square canvas shows 1.5 units, so there is room to tilt.
+  const near2 = new T.PerspectiveCamera(22, 1, .1, 20); near2.position.z = .75 / Math.tan(11 * Math.PI / 180);
+  function loose(canvas, p, { rot = 0, tx = 0, ty = 0 }) {
+    const w = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)); if (!w) return; if (canvas.width !== w) canvas.width = canvas.height = w;
+    p.t.rotation.set(tx, ty, 0); if (p.node.userData.turn) p.node.userData.turn(rot); else p.node.rotation.z = rot;
+    floor.visible = false; scene.add(p.t); const put = shoot(w, w, near2, canvas); scene.remove(p.t); floor.visible = true; put();
+  }
+  // The last few boxes are kept for a moment, so the graphics chip can reuse its programs instead of building them again for every cover.
+  const old = [], drop2 = (item) => { item.own.forEach((x) => { x.map?.dispose(); x.dispose(); }); item.geos?.forEach((x) => x.dispose()); };
+  const free = (item) => { if (old.includes(item)) return; old.push(item); if (old.length > 3) drop2(old.shift()); };
+  // The browser can take 3D away at any time. Pages ask before trusting a picture.
+  const lost = () => r.getContext().isContextLost(), end = () => r.dispose();
+  return { lost, end, build, paint, stage, spot, frame, seatOf, loose, free };
+}

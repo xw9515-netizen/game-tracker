@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physical looks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#0D0E12;color:#F3F4F6;font:17px/1.5 'Instrument Sans',system-ui,sans-serif;padding:24px clamp(16px,4vw,56px) 64px}
+a{color:#fff}h1{font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.03em;margin:18px 0 8px;text-wrap:balance}
+.intro{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;margin-bottom:32px}.intro p{margin:0;color:#B9BDC7;max-width:40em;flex:1 1 320px}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 22px;border-radius:23px;border:0;background:#fff;color:#0D0E12;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}button.line{background:none;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:44px 28px}
+canvas{display:block;width:100%;aspect-ratio:1/1;border-radius:14px;background:#15171D;cursor:grab;touch-action:pan-y}canvas:active{cursor:grabbing}
+h2{font-size:25px;line-height:1.2;letter-spacing:-.02em;margin:18px 0 4px}section p{margin:0 0 14px;color:#B9BDC7;max-width:36em}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>
+</head>
+<body>
+<a href="/">Back to the site</a>
+<h1>Four ways to make games feel physical</h1>
+<div class="intro"><p id="say" role="status">Loading covers…</p><button id="next" disabled>Try another game</button></div>
+<div class="grid">
+<section><canvas id="case" aria-label="A plastic game case"></canvas><h2>A. Game case</h2><p>Like a new copy off the store shelf. Opening the case opens the game, with the disc inside.</p><button class="line" id="case-b">Open the case</button></section>
+<section><canvas id="shelf" aria-label="A shelf of game spines"></canvas><h2>B. Your shelf</h2><p>Your library as a real shelf. You read the spines and pull one out to see the cover.</p><button class="line" id="shelf-b">Pull out the next one</button></section>
+<section><canvas id="cart" aria-label="A game cartridge"></canvas><h2>C. Cartridge</h2><p>A chunky cartridge with the art as its label. Pushing it in is how you save or play a game.</p><button class="line" id="cart-b">Push it in</button></section>
+<section><canvas id="big" aria-label="A cardboard game box"></canvas><h2>D. Big box</h2><p>An old PC game box. Turning it over shows the details, so the back of the box is the game page.</p><button class="line" id="big-b">Turn it over</button></section>
+</div>
+<script type="module">
+import * as T from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stages = [];
+/* ---------- studio: lights, floor, drag, loop ---------- */
+function stage(id, { cam = [0, .25, 6.3], look = [0, 0, 0], floor = -1.02, angle = -.42, sway = .16, tilt = .04 } = {}) {
+  const canvas = $(id), r = new T.WebGLRenderer({ canvas, antialias: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(); scene.background = new T.Color('#15171D');
+  scene.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .55;
+  const c = new T.PerspectiveCamera(27, 1, .1, 50); c.position.set(...cam); c.lookAt(...look);
+  const key = new T.SpotLight('#fff3e2', 95, 0, .55, .9); key.position.set(-3.2, 5, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 7; key.shadow.bias = -.0006; key.shadow.normalBias = .02;
+  const rim = new T.SpotLight('#8fb4ff', 60, 0, .6, 1); rim.position.set(4, 3, -3); scene.add(key, rim);
+  const ground = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshStandardMaterial({ color: '#1b1d24', roughness: .62, metalness: .1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = floor; ground.receiveShadow = true; scene.add(ground); scene.fog = new T.Fog('#15171D', 8, 17);
+  const spin = new T.Group(); scene.add(spin);
+  const s = { canvas, r, scene, c, spin, tick: () => {}, tap: () => {}, turn: 0, seen: false };
+  let x0 = null, start = 0, far = 0;
+  canvas.onpointerdown = (e) => { x0 = e.clientX; start = s.turn; far = 0; canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove = (e) => { if (x0 == null) return; far = Math.max(far, Math.abs(e.clientX - x0)); s.turn = start + (e.clientX - x0) * .011; };
+  canvas.onpointerup = (e) => { if (x0 != null && far < 6) { const b = canvas.getBoundingClientRect(); s.tap(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2)); } x0 = null; };
+  canvas.onpointercancel = () => { x0 = null; };
+  s.pose = (t) => { spin.rotation.set(tilt, angle + s.turn + (calm ? 0 : Math.sin(t * .7) * sway), 0); };
+  new IntersectionObserver(([e]) => { s.seen = e.isIntersecting; }, { rootMargin: '80px' }).observe(canvas);
+  stages.push(s); return s;
+}
+let before = performance.now();
+const ease = (a, b, dt, k = 6) => calm ? b : a + (b - a) * (1 - Math.exp(-dt * k));
+function frame(now) {
+  const dt = Math.min((now - before) / 1000, .05); before = now;
+  for (const s of stages) { if (!s.seen) continue; const w = s.canvas.clientWidth, h = s.canvas.clientHeight; if (s.w !== w || s.h !== h) { s.w = w; s.h = h; s.r.setSize(w, h, false); s.c.aspect = w / h; s.c.updateProjectionMatrix(); } s.tick(dt, now / 1000); s.r.render(s.scene, s.c); }
+  requestAnimationFrame(frame);
+}
+const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m; };
+/* ---------- print shop: sleeves, spines, labels ---------- */
+const pics = {}, pic = (u) => u ? pics[u] ||= new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }) : Promise.resolve(null);
+const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+const fill = (x, img, l, t, w, h, fy = .5) => { if (!img) { x.fillStyle = '#23262e'; x.fillRect(l, t, w, h); return; } const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k; x.drawImage(img, (img.width - sw) / 2, (img.height - sh) * fy, sw, sh, l, t, w, h); };
+const lines = (x, s, l, t, w, lh, max) => { let line = '', n = 0; for (const word of s.split(/\s+/)) { if (x.measureText(line + word).width > w && line) { if (++n === max) { x.fillText(line.trim() + '…', l, t); return t + lh; } x.fillText(line, l, t); t += lh; line = ''; } line += word + ' '; } x.fillText(line, l, t); return t + lh; };
+const front = (g) => sheet(1000, 1462, (x, w, h) => fill(x, g.img, 0, 0, w, h));
+const spine = (g, w = 150, h = 1462) => sheet(w, h, (x) => {
+  x.filter = 'blur(26px) saturate(1.3)'; fill(x, g.img, -60, -60, w + 120, h + 120); x.filter = 'none'; x.fillStyle = 'rgba(8,9,12,.42)'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#fff'; x.translate(w / 2, 90); x.rotate(Math.PI / 2); x.textBaseline = 'middle'; let z = w * .46; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(g.title).width > h - 180 && z > 18); x.fillText(g.title, 0, 2);
+});
+const backOf = (g) => sheet(1000, 1310, (x, w, h) => {
+  x.fillStyle = '#101218'; x.fillRect(0, 0, w, h); fill(x, g.heroImg || g.img, 0, 0, w, 470);
+  const f = x.createLinearGradient(0, 200, 0, 470); f.addColorStop(0, 'rgba(16,18,24,0)'); f.addColorStop(1, '#101218'); x.fillStyle = f; x.fillRect(0, 200, w, 272);
+  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; x.font = '700 78px "Instrument Sans"'; let y = lines(x, g.title, 60, 470, 880, 82, 2);
+  x.fillStyle = '#D9DCE3'; x.font = '500 34px "Instrument Sans"'; lines(x, g.about || '', 60, y, 880, 47, 6);
+  g.shots.forEach((s, i) => { x.save(); x.beginPath(); x.roundRect(60 + i * 300, 895, 280, 170, 6); x.clip(); fill(x, s, 60 + i * 300, 895, 280, 170); x.restore(); });
+  x.fillStyle = '#fff'; x.font = '600 36px "Instrument Sans"'; x.fillText(g.when, 60, 1150); if (g.price) x.fillText(g.price, 60, 1205);
+  x.fillStyle = '#A9AEB9'; x.font = '500 28px "Instrument Sans"'; x.fillText((g.by || '').slice(0, 52), 60, 1256);
+});
+const gloss = (map, o = {}) => new T.MeshPhysicalMaterial({ map, roughness: .42, clearcoat: 1, clearcoatRoughness: .06, ...o });
+const swap = (m, map) => { m.map?.dispose(); m.map = map; m.needsUpdate = true; };
+
+/* ---------- A. case ---------- */
+const W = 1.3, H = 1.9;
+const A = stage('case');
+{ const plastic = new T.MeshPhysicalMaterial({ color: '#16181d', roughness: .28, clearcoat: .7, clearcoatRoughness: .2 });
+  A.sleeve = gloss(null); A.side = gloss(null); A.rear = gloss(null); A.label = new T.MeshPhysicalMaterial({ roughness: .3, metalness: .15, clearcoat: 1, side: T.DoubleSide });
+  const tray = new T.Group(), lid = new T.Group(); A.lid = lid; lid.position.set(-W / 2, 0, .0);
+  tray.add(mesh(new RoundedBoxGeometry(W, H, .09, 4, .025), plastic, 0, 0, -.05));
+  const rear = mesh(new T.PlaneGeometry(W - .05, H - .05), A.rear, 0, 0, -.0965); rear.rotation.y = Math.PI; tray.add(rear);
+  const side = mesh(new T.PlaneGeometry(.15, H - .05), A.side, -W / 2 - .0225, 0, 0); side.rotation.y = -Math.PI / 2; tray.add(mesh(new RoundedBoxGeometry(.04, H, .19, 4, .015), plastic, -W / 2, 0, 0), side);
+  const ring = new T.RingGeometry(.09, .56, 96), disc = mesh(ring, A.label, .02, 0, .012); tray.add(disc); A.disc = disc;
+  tray.add(mesh(new T.RingGeometry(.075, .1, 48), new T.MeshStandardMaterial({ color: '#d5d8de', metalness: .9, roughness: .2 }), .02, 0, .013));
+  const hub = mesh(new T.CylinderGeometry(.07, .075, .035, 40), plastic, .02, 0, .012); hub.rotation.x = Math.PI / 2; tray.add(hub);
+  lid.add(mesh(new RoundedBoxGeometry(W, H, .06, 4, .022), plastic, W / 2, 0, .062), mesh(new T.PlaneGeometry(W - .05, H - .05), A.sleeve, W / 2, 0, .0932));
+  A.paper = new T.MeshStandardMaterial({ roughness: .7 }); const leaf = mesh(new T.PlaneGeometry(W - .16, H - .16), A.paper, W / 2, 0, .031); leaf.rotation.y = Math.PI; lid.add(leaf);
+  A.body = new T.Group(); A.body.add(tray, lid); A.spin.add(A.body); A.open = 0; A.want = 0;
+  A.tap = () => { A.want = A.want ? 0 : 1; if (A.want) A.turn = .38; else A.turn = 0; $('case-b').textContent = A.want ? 'Close the case' : 'Open the case'; };
+  A.tick = (dt, t) => { A.open = ease(A.open, A.want, dt, 4.5); lid.rotation.y = -A.open * 2.55; A.body.position.x = A.open * .52; const k = 1 - A.open * .2; A.body.scale.setScalar(k); A.body.position.y = -(1 - k) * .95; if (!calm) disc.rotation.z -= dt * A.open * .5; A.pose(t); };
+}
+/* ---------- B. shelf ---------- */
+const B = stage('shelf', { cam: [0, .35, 7.7], look: [0, .02, 0], floor: -1.35, sway: 0, tilt: 0, angle: 0 });
+{ const wood = sheet(1024, 256, (x, w, h) => { x.fillStyle = '#4b3324'; x.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { const y = Math.random() * h; x.strokeStyle = `rgba(${Math.random() < .5 ? '20,10,5' : '130,92,62'},${Math.random() * .16})`; x.lineWidth = Math.random() * 2.4; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(w * .3, y + Math.random() * 16 - 8, w * .6, y + Math.random() * 16 - 8, w, y + Math.random() * 6 - 3); x.stroke(); } });
+  const plank = new T.MeshStandardMaterial({ map: wood, roughness: .55 }), back = new T.MeshStandardMaterial({ map: wood, color: '#59504a', roughness: .8 });
+  B.scene.add(mesh(new RoundedBoxGeometry(4.6, .13, 1.7, 3, .02), plank, 0, -1.02, -.35), mesh(new RoundedBoxGeometry(4.6, .13, 1.7, 3, .02), plank, 0, 1.32, -.35), mesh(new T.BoxGeometry(4.6, 2.3, .06), back, 0, .15, -1.18));
+  B.items = []; B.pick = -1; const ray = new T.Raycaster();
+  B.choose = (i) => { B.pick = B.pick === i ? -1 : i; B.turn = 0; const g = B.items[B.pick]?.g; $('say').textContent = g ? 'From the shelf: ' + g.title : 'Drag anything to turn it. Click to use it.'; };
+  B.tap = (p) => { ray.setFromCamera(p, B.c); const hit = ray.intersectObjects(B.items.map((x) => x.m))[0]; if (hit) B.choose(B.items.findIndex((x) => x.m === hit.object)); else if (B.pick >= 0) B.choose(B.pick); };
+  B.tick = (dt, t) => B.items.forEach((o, i) => { const on = B.pick === i, k = calm ? 1 : 1 - Math.exp(-dt * 5); o.k += ((on ? 1 : 0) - o.k) * k; const out = Math.min(o.k * 2, 1), rot = Math.max(o.k * 2 - 1, 0);
+    o.m.position.set(o.x * (1 - rot), o.y + out * .05, -.35 + out * 1.35 + rot * .55); o.m.rotation.set(0, -rot * (Math.PI / 2 - .3) + (on ? B.turn + (calm ? 0 : Math.sin(t * .7) * .1 * rot) : 0), 0); });
+}
+/* ---------- C. cartridge ---------- */
+const C = stage('cart', { cam: [0, .8, 6.5], look: [0, -.02, 0], floor: -1.35, angle: -.3, sway: .14 });
+{ const w = .72, h = .84, s = new T.Shape(); s.moveTo(-w + .1, -h); s.lineTo(w - .1, -h); s.lineTo(w - .1, -h + .22); s.lineTo(w, -h + .3); s.lineTo(w, h - .13); s.quadraticCurveTo(w, h, w - .13, h); s.lineTo(-w + .13, h); s.quadraticCurveTo(-w, h, -w, h - .13); s.lineTo(-w, -h + .3); s.lineTo(-w + .1, -h + .22); s.closePath();
+  const shell = new T.MeshPhysicalMaterial({ color: '#3a3d45', roughness: .52, clearcoat: .25, clearcoatRoughness: .5 }), dark = new T.MeshStandardMaterial({ color: '#23252b', roughness: .6 });
+  const g = new T.ExtrudeGeometry(s, { depth: .2, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 4, curveSegments: 16 }); g.translate(0, 0, -.1);
+  C.cart = new T.Group(); C.cart.add(mesh(g, shell)); for (const side of [-1, 1]) for (let i = 0; i < 6; i++) C.cart.add(mesh(new RoundedBoxGeometry(.075, .028, .03, 2, .01), dark, side * (w - .05), .52 - i * .075, .122));
+  C.art = new T.MeshPhysicalMaterial({ roughness: .5, clearcoat: .5, clearcoatRoughness: .25 });
+  const lab = new T.Shape(), a = .555, b = .6, q = .06; lab.moveTo(-a + q, -b); lab.lineTo(a - q, -b); lab.quadraticCurveTo(a, -b, a, -b + q); lab.lineTo(a, b - q); lab.quadraticCurveTo(a, b, a - q, b); lab.lineTo(-a + q, b); lab.quadraticCurveTo(-a, b, -a, b - q); lab.lineTo(-a, -b + q); lab.quadraticCurveTo(-a, -b, -a + q, -b);
+  const lg = new T.ShapeGeometry(lab, 12), uv = lg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + a) / (2 * a), (uv.getY(i) + b) / (2 * b));
+  C.cart.add(mesh(new RoundedBoxGeometry(1.17, 1.26, .012, 2, .005), dark, 0, .13, .124), mesh(lg, C.art, 0, .13, .132));
+  for (let i = 0; i < 15; i++) C.cart.add(mesh(new T.BoxGeometry(.045, .13, .01), new T.MeshStandardMaterial({ color: '#d9a94a', metalness: 1, roughness: .25 }), -.49 + i * .07, -h + .055, .128));
+  const deck = new T.MeshPhysicalMaterial({ color: '#202228', roughness: .42, clearcoat: .4, clearcoatRoughness: .35 });
+  C.spin.add(C.cart, mesh(new RoundedBoxGeometry(2.7, .42, 1.5, 6, .09), deck, 0, -1.13, 0), mesh(new RoundedBoxGeometry(1.72, .05, .5, 3, .02), dark, 0, -.915, 0), mesh(new T.BoxGeometry(1.52, .012, .3), new T.MeshBasicMaterial({ color: '#050507' }), 0, -.887, 0));
+  C.led = new T.MeshStandardMaterial({ color: '#331010', emissive: '#ff3b30', emissiveIntensity: 0 }); C.spin.add(mesh(new RoundedBoxGeometry(.11, .035, .02, 2, .008), C.led, 1.05, -1.06, .75));
+  C.k = 0; C.want = 0; C.tap = () => { C.want = C.want ? 0 : 1; $('cart-b').textContent = C.want ? 'Take it out' : 'Push it in'; };
+  C.tick = (dt, t) => { C.k = ease(C.k, C.want, dt, 7); C.cart.position.y = .42 - C.k * .8 + (calm ? 0 : Math.sin(t * 1.3) * .025 * (1 - C.k)); C.cart.rotation.y = (1 - C.k) * (calm ? 0 : Math.sin(t * .6) * .1); C.led.emissiveIntensity = C.k > .97 ? 4 : 0; C.pose(t); };
+}
+/* ---------- D. big box ---------- */
+const D = stage('big', { angle: .5, cam: [0, .45, 6.3] });
+{ const card = (o) => new T.MeshPhysicalMaterial({ roughness: .55, clearcoat: .35, clearcoatRoughness: .3, ...o });
+  D.m = [card(), card(), card({ color: '#15171d' }), card({ color: '#15171d' }), card(), card()];
+  D.box = mesh(new RoundedBoxGeometry(1.45, 1.9, .4, 3, .014), D.m); D.spin.add(D.box); D.k = 0; D.want = 0;
+  D.tap = () => { D.want += 1; D.turn = 0; $('big-b').textContent = D.want % 2 ? 'Turn it back' : 'Turn it over'; };
+  D.tick = (dt, t) => { D.k = ease(D.k, D.want, dt, 4); const back = 1 - Math.abs((D.k % 2) - 1); D.box.rotation.y = D.k * Math.PI - back * .28; D.box.position.y = Math.sin((D.k % 1) * Math.PI) * .12 - .05 + .05; D.pose(t); };
+}
+for (const [id, s] of [['case', A], ['cart', C], ['big', D]]) $(id + '-b').onclick = () => s.tap();
+$('shelf-b').onclick = () => { if (B.items.length) B.choose((B.pick + 1) % B.items.length); };
+
+/* ---------- real games ---------- */
+let pool = [], at = 0;
+async function show(g) {
+  const d = await fetch('/api/game/' + g.id).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+  const [img, heroImg, ...shots] = await Promise.all([pic(g.poster), pic(g.hero), ...(d.shots || []).slice(1, 4).map((s) => pic(s.small))]);
+  const full = { ...g, img, heroImg, shots, about: d.about, price: g.now || d.price || g.price, by: d.developer, when: g.date ? new Date(g.date + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }) : g.dateText };
+  swap(A.sleeve, front(full)); swap(A.side, spine(full, 115)); swap(A.rear, backOf(full)); swap(A.label, sheet(900, 900, (x, w, h) => fill(x, heroImg || img, 0, 0, w, h))); swap(A.paper, sheet(700, 1000, (x, w, h) => { fill(x, heroImg || img, 0, 0, w, h); x.fillStyle = 'rgba(10,11,15,.45)'; x.fillRect(0, 0, w, h); }));
+  swap(C.art, sheet(900, 973, (x, w, h) => fill(x, img, 0, 0, w, h, .18)));
+  const side = () => spine(full, 308); swap(D.m[0], side()); swap(D.m[1], side()); swap(D.m[4], front(full)); swap(D.m[5], backOf(full));
+  $('say').textContent = 'Showing ' + g.title + '. Drag anything to turn it. Click to use it.';
+}
+try {
+  const [data] = await Promise.all([fetch('/api/games').then((r) => { if (!r.ok) throw 0; return r.json(); }), document.fonts.load('700 60px "Instrument Sans"'), document.fonts.load('500 30px "Instrument Sans"')]);
+  const good = (l) => l.filter((g) => g.poster && g.hero), soon = good(data.upcoming).filter((g) => g.rank != null).sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || a.rank - b.rank);
+  pool = [...soon.slice(0, 5), ...good(data.sale).slice(0, 4)];
+  $('next').onclick = async () => { $('next').disabled = true; at = (at + 1) % pool.length; await show(pool[at]); $('next').disabled = false; };
+  await show(pool[0]); $('next').disabled = false; requestAnimationFrame(frame);
+  const row = [...good(data.sale).slice(0, 8), ...soon.slice(0, 8)], edge = new T.MeshStandardMaterial({ color: '#101115', roughness: .4 });
+  let x = -(row.length * .205) / 2;
+  for (const g of row) { const img = await pic(g.poster), o = { ...g, img }, m = mesh(new RoundedBoxGeometry(.19, H, W, 3, .014), [gloss(front(o)), edge, edge, edge, gloss(spine(o)), edge]); x += .205; B.scene.add(m); B.items.push({ m, g, k: 0, x: x - .1025, y: -.955 + H / 2 }); }
+  document.body.dataset.ready = '1';
+} catch (e) { console.error(e); $('say').textContent = 'The covers did not load. Check that the server is running, then reload.'; }
+</script>
+</body>
+</html>
