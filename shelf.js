@@ -1,0 +1,226 @@
+// Turns the flat covers on the site into real boxes. One shared 3D renderer paints each box when it comes near the screen.
+// If 3D is not available, the flat covers simply stay.
+import { createBoxes, stateOf } from './boxes.js';
+/* global lookup, setup, iHave, detail, themes, colorsOf */
+const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)'), REST = { angle: 0, out: 0, lift: 0 }, TURNED = .34; // boxes in lists face straight ahead; only the big one on a game page is turned
+const done = new Map(); // finished pictures by game, so redrawing the page does not repaint them
+const remember = (k, v) => { done.delete(k); done.set(k, v); if (done.size > 140) done.delete(done.keys().next().value); };
+const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (box.dataset.as || '') + (setup.news || '') + (setup.badges || '');
+const near = new Set(), queue = []; let kit, busy = 0;
+// How far a box is from the screen, so the ones about to be seen are built first.
+const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };
+const canvasIn = (box) => { let c = box.querySelector('canvas'); if (!c) { c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); box.append(c); } return c; };
+// Make the card exactly as big as the case in it, and keep the service label below a console's own banner.
+const place = (box, f) => { if (!f || !kit) return; const r = kit.frame(f), set = (k, v) => box.style.setProperty(k, v), pc = (n) => (n * 100).toFixed(2) + '%';
+  set('--shape', (r.w / r.h).toFixed(4)); set('--cw', pc(1 / r.w)); set('--cx', pc(-r.x / r.w)); set('--cy', pc(-r.y / r.h)); set('--chip', pc(f.clear)); if (f.edge) { set('--rr', pc(f.edge.r / f.w)); set('--rb', pc(f.edge.t / f.h)); } };
+function reuse(box) {
+  const pic = done.get(keyOf(box)); if (!pic) return false;
+  const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.front); box.classList.add('real'); return true;
+}
+// One platform: that platform's real case. Several: the shared case, with a cut-out logo sticker for each platform.
+// Games on sale, on the way, or out in the last 60 days also get a small sticker in the top corner.
+const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'wait' || (s === 'out' && Date.now() - new Date(g.date + 'T00:00:00') < 60 * 864e5); };
+// data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
+const make = (box, back, kind = 'still') => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as] } : found;
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
+async function work() {
+  if (busy > 1 || !kit) return; busy++; // two at a time, because most of the wait is for pictures
+  while (queue.length) {
+    let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b); if (d < least) { least = d; first = i; } });
+    const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || reuse(box)) continue;
+    if (gone()) { box.classList.add('flat'); continue; }
+    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } if (box.isConnected && sizeOf(box)) { place(box, item.front); const c = canvasIn(box); kit.paint(c, item, REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; } box.classList.remove('flat'); box.classList.add('real'); if (!calm.matches && !away(box)) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.front = item.front; copy.getContext('2d').drawImage(c, 0, 0); remember(keyOf(box), copy); } kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
+    await new Promise((ok) => setTimeout(ok, 12)); // let the page and the graphics chip breathe between boxes
+  }
+  busy--;
+}
+// If the browser takes 3D away, the plain covers show right away, and we keep trying to get it back.
+let fixing = false;
+const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function start() { for (let i = 0; ; i++) { try { return await createBoxes(); } catch (e) { root.classList.remove('shelf'); if (i > 30) throw e; await rest(10000); } } }
+function gone() {
+  if (!kit) return true; if (!kit.lost()) return false;
+  if (!fixing) { fixing = true; (async () => { await rest(4000); try { if (kit.lost()) { kit.end(); kit = null; kit = await start(); } root.classList.add('shelf'); for (const box of near) { box.classList.remove('flat'); if (!box.classList.contains('real')) queue.push(box); } } catch (e) { console.error(e); } fixing = false; work(); })(); }
+  return true;
+}
+setInterval(gone, 3000);
+const eye = new IntersectionObserver((list) => {
+  for (const x of list) {
+    if (x.isIntersecting) { near.add(x.target); if (!x.target.classList.contains('real') && !reuse(x.target)) queue.push(x.target); }
+    else { near.delete(x.target); if (x.target !== live?.box) { x.target.querySelector('canvas')?.remove(); x.target.classList.remove('real'); } }
+  }
+  work(); work();
+}, { rootMargin: '1000px 700px' });
+const seen = new WeakSet();
+function scan() {
+  for (const box of near) if (!box.isConnected) { near.delete(box); eye.unobserve(box); }
+  document.querySelectorAll('#main [data-id].box, #main [data-id].cover').forEach((box) => {
+    if (seen.has(box)) return; seen.add(box); if (box.classList.contains('cover')) return spin(box);
+    const b = box.getBoundingClientRect(); if (b.top < innerHeight && b.bottom > 0 && b.left < innerWidth) reuse(box);
+    eye.observe(box);
+  });
+}
+
+/* ---------- The box on a game page: drag it all the way round ---------- */
+let big = null;
+async function spin(box) {
+  const me = big = { box, angle: big?.box.dataset.id === box.dataset.id ? big.angle : TURNED, to: null, speed: 0, grab: null }; me.to = me.angle;
+  const landed = landing?.id === box.dataset.id ? landing : null; landing = null; if (landed) { me.angle = TURNED + 1.5; me.to = TURNED; }
+  let item; try { item = await (landed?.item || make(box, true)); } catch (e) { console.error(e); } if (!item) return;
+  const draw = () => kit.paint(canvasIn(box), item, { angle: me.angle });
+  me.draw = draw; if (!box.isConnected) return kit.free(item); draw(); if (gone()) { canvasIn(box).remove(); box.style.visibility = ''; return; } box.classList.add('real'); box.tabIndex = 0; box.setAttribute('role', 'img'); box.setAttribute('aria-label', lookup(box.dataset.id).title + ' box. Drag it, or use the left and right arrow keys, to turn it around.'); if (landed) box.style.visibility = 'hidden'; scatter(box, item, landed?.from, landed?.ready); if (landed) { await landed.ready; box.style.visibility = ''; }
+  let run = false, last = 0;
+  const go = () => { if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } };
+  const tick = (t) => { const dt = Math.min((t - last) / 1000, .033); last = t; if (!box.isConnected) { kit.free(item); return; }
+    const d = me.to - me.angle, pull = me.grab ? 22 : 6; me.speed += (d * pull * pull - 2 * pull * me.speed) * dt; me.angle += me.speed * dt; if (Math.abs(d) < .0008 && Math.abs(me.speed) < .004) { me.angle = me.to; me.speed = 0; run = false; } draw(); if (run) requestAnimationFrame(tick); };
+  if (landed) { go(); canvasIn(box).animate([{ transform: 'translateX(-70vw)' }, {}], { duration: 720, easing: 'cubic-bezier(.16,.9,.25,1)' }); }
+  const turnTo = (a) => { me.to = a; if (calm.matches) { me.angle = a; me.speed = 0; draw(); } else go(); };
+  box.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); turnTo(me.to + d * Math.PI / 4); } });
+  box.addEventListener('dragstart', (e) => e.preventDefault());
+  box.addEventListener('pointerdown', (e) => { if (e.button) return; me.grab = { x: e.clientX, from: me.to, was: e.clientX, v: 0, t: e.timeStamp }; box.setPointerCapture(e.pointerId); box.classList.add('held'); });
+  box.addEventListener('pointermove', (e) => { const h = me.grab; if (!h) return; const dt = Math.max(1, e.timeStamp - h.t); h.v = h.v * .6 + (e.clientX - h.was) / dt * .4; h.was = e.clientX; h.t = e.timeStamp; turnTo(h.from + (e.clientX - h.x) / box.clientWidth * Math.PI); });
+  const drop = (e) => { const h = me.grab; if (!h) return; me.grab = null; box.classList.remove('held'); if (!calm.matches && e.timeStamp - h.t < 80) turnTo(me.to + Math.max(-1.6, Math.min(1.6, h.v * .9))); }; // a flick carries on a little
+  box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
+  detail(box.dataset.id).then((d) => item.back?.(d)).then(() => { if (box.isConnected) draw(); }).catch(() => {});
+}
+
+/* ---------- The disc and game cards, loose on the game page ---------- */
+// Drag or throw them. They bounce off the edges of the window. Arrow keys move the one that has focus.
+let front = 5;
+function scatter(box, item, from, ready) {
+  const game = box.closest('.game'), text = box.nextElementSibling, all = []; if (!game || !item.loose) return;
+  const px = box.clientWidth / 1.3 * .82, zero = () => { const b = game.getBoundingClientRect(); return { x: b.left, y: b.top }; };
+  const home = (i) => { // beside the cover on a phone, in the empty space above the title on a wide screen
+    const o = zero(), c = box.getBoundingClientRect(), t = text.getBoundingClientRect(), W = game.clientWidth, phone = innerWidth <= 760, p = all[i], r = p.h / 2, before = all.slice(0, i).reduce((n, q) => n + (phone ? q.h * .7 : q.w * .72), 0);
+    if (phone) return { x: (c.right - o.x + W) / 2 + (i % 2 ? 10 : 2), y: c.top - o.y + 26 + r + before };
+    const high = t.top - o.y - r - 18; return { x: W - 56 - p.w / 2 - before, y: Math.max(84 + r * .7, Math.min(high, c.top - o.y + r)) + (i % 2 ? 14 : 0) };
+  };
+  item.loose.forEach((piece, i) => {
+    const node = document.createElement('div'), canvas = document.createElement('canvas'); node.className = 'loose' + (piece.name === 'disc' ? ' round' : ''); node.tabIndex = 0; node.setAttribute('role', 'img'); node.setAttribute('aria-label', lookup(box.dataset.id).title + ' ' + piece.name + '. Drag it, or move it with the arrow keys.');
+    const w = piece.w * px, h = piece.h * px; node.style.width = w + 'px'; node.style.height = h + 'px'; canvas.style.width = canvas.style.height = 1.5 * px + 'px'; node.append(canvas); game.append(node);
+    const p = { piece, node, canvas, w, h, vx: 0, vy: 0, vr: 0, tx: 0, ty: 0, k: 1, rot: 0, rest: [-.22, .16, -.12][i % 3], grab: null, home: null, moved: false }; all.push(p); p.home = home(i);
+    const o = zero(), f = from?.[i], c = box.getBoundingClientRect();
+    if (f) { p.x = f.x - o.x; p.y = f.y - o.y; p.k = f.px / px; } else if (calm.matches) { p.x = p.home.x; p.y = p.home.y; p.rot = p.rest; } else { p.x = c.left + c.width / 2 - o.x; p.y = c.top + c.height / 2 - o.y; p.k = .6; p.rot = 1.6; }
+  });
+  const show = (p) => { p.node.style.transform = `translate(${p.x - p.w / 2}px,${p.y - p.h / 2}px) scale(${p.k})`; const key = [p.rot, p.tx, p.ty].map((v) => v.toFixed(3)).join(); if (key !== p.key) { p.key = key; kit.loose(p.canvas, p.piece, p); } };
+  let run = false, last = 0; const go = () => { if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } };
+  const tick = (now) => {
+    const dt = Math.min((now - last) / 1000, .033); last = now; run = false; if (!box.isConnected) return; const o = zero();
+    for (const p of all) {
+      let busy = true;
+      if (p.grab) { p.vx *= Math.exp(-9 * dt); p.vy *= Math.exp(-9 * dt); }
+      else if (p.home) { const s = 7.5; for (const [a, v, to] of [['x', 'vx', p.home.x], ['y', 'vy', p.home.y], ['rot', 'vr', p.rest]]) { p[v] += ((to - p[a]) * s * s - 1.7 * s * p[v]) * dt; p[a] += p[v] * dt; } busy = Math.hypot(p.home.x - p.x, p.home.y - p.y) > .3 || Math.hypot(p.vx, p.vy) > 3 || Math.abs(p.vr) > .01; }
+      else { const slow = Math.exp(-1.9 * dt), L = p.w / 2, R = game.clientWidth - p.w / 2, U = Math.max(0, -o.y) + p.h / 2, B = innerHeight - o.y - p.h / 2; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.vx *= slow; p.vy *= slow; p.vr *= slow;
+        if (p.x < L || p.x > R) { p.x = Math.max(L, Math.min(R, p.x)); p.vr += p.vy * .004 * (p.x === L ? 1 : -1); p.vx *= -.6; } if (p.y < U || p.y > B) { p.y = Math.max(U, Math.min(B, p.y)); p.vr += p.vx * .004 * (p.y === U ? -1 : 1); p.vy *= -.6; }
+        busy = Math.hypot(p.vx, p.vy) > 5 || Math.abs(p.vr) > .03; }
+      const lean = (v) => Math.max(-.55, Math.min(.55, v / 2600)), ease = 1 - Math.exp(-9 * dt), k = p.grab ? 1.06 : 1; p.ty += (lean(p.vx) - p.ty) * ease; p.tx += (lean(p.vy) - p.tx) * ease; p.k += (k - p.k) * ease;
+      if (Math.abs(p.tx) + Math.abs(p.ty) > .004 || Math.abs(k - p.k) > .002) busy = true; else { p.tx = p.ty = 0; p.k = k; }
+      show(p); if (busy) run = true;
+    }
+    if (run) requestAnimationFrame(tick);
+  };
+  for (const p of all) {
+    const n = p.node; n.addEventListener('dragstart', (e) => e.preventDefault());
+    n.addEventListener('pointerdown', (e) => { if (e.button) return; const o = zero(); p.grab = { dx: p.x + o.x - e.clientX, dy: p.y + o.y - e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp }; p.home = null; p.moved = true; p.vx = p.vy = p.vr = 0; n.setPointerCapture(e.pointerId); n.classList.add('held'); n.style.zIndex = ++front; go(); });
+    n.addEventListener('pointermove', (e) => { const h = p.grab; if (!h) return; const o = zero(), dt = Math.max(1, e.timeStamp - h.t) / 1000, dx = e.clientX - h.x, dy = e.clientY - h.y, arm = -(-h.dx * dy + h.dy * dx) / (p.w * p.h / 4); p.x = e.clientX + h.dx - o.x; p.y = e.clientY + h.dy - o.y; p.rot += arm * .3; p.vx = p.vx * .5 + dx / dt * .5; p.vy = p.vy * .5 + dy / dt * .5; p.vr = Math.max(-12, Math.min(12, p.vr * .5 + arm / dt * .35)); h.x = e.clientX; h.y = e.clientY; h.t = e.timeStamp; go(); });
+    const drop = (e) => { const h = p.grab; if (!h) return; p.grab = null; n.classList.remove('held'); if (calm.matches || e.timeStamp - h.t > 90) p.vx = p.vy = p.vr = 0; const v = Math.hypot(p.vx, p.vy), most = 3200; if (v > most) { p.vx *= most / v; p.vy *= most / v; } go(); }; n.addEventListener('pointerup', drop); n.addEventListener('pointercancel', drop);
+    n.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); const at = p.home || { x: p.x, y: p.y }; p.rest = p.home ? p.rest : p.rot; p.home = { x: Math.max(p.w / 2, Math.min(game.clientWidth - p.w / 2, at.x + d[0] * 32)), y: Math.max(p.h / 2, at.y + d[1] * 32) }; p.moved = true; if (calm.matches) Object.assign(p, { x: p.home.x, y: p.home.y, vx: 0, vy: 0 }); go(); });
+    show(p);
+  }
+  const again = () => { if (!box.isConnected) { removeEventListener('resize', again); return; } all.forEach((p, i) => { if (!p.moved) { p.home = home(i); if (calm.matches) { p.x = p.home.x; p.y = p.home.y; } } else if (!p.grab) p.x = Math.min(p.x, game.clientWidth - p.w / 2); }); go(); };
+  addEventListener('resize', again); detail(box.dataset.id).then(() => ready).then(() => requestAnimationFrame(again)).catch(() => {}); if (ready) ready.then(go); else go();
+}
+
+/* ---------- Click a box: it opens, the picture inside becomes the game page, and the game slides in ---------- */
+let landing = null, prep = null, busyOpening = false;
+const drop2 = (p) => { p?.item.then((i) => i && kit.free(i)).catch(() => {}); p?.page.then((i) => i && kit.free(i)).catch(() => {}); };
+function prepare(box) { const id = box.dataset.id; if (prep?.id === id) return prep; drop2(prep); detail(id).catch(() => {}); colorsOf(lookup(id)); const item = make(box, false, 'spread'), page = item.then(() => new Promise((ok) => setTimeout(ok, 30))).then(() => make(box, true)); item.catch(() => {}); page.catch(() => {}); return prep = { id, item, page }; }
+const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * t * (t * (t * 6 - 15) + 10); }, swing = (t) => { t = Math.max(0, Math.min(1, t)); return (1 - Math.cos(t * Math.PI)) / 2; }, mix = (a, b, t) => a + (b - a) * t;
+const within = (ms, p) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms))]).catch(() => {});
+// Where a picture lands when it fills a frame, cropped the way both the case and the page crop it.
+const fill = (img, f) => { const k = Math.max(f.w / img.naturalWidth, f.h / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; return { x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) * .25, w, h }; };
+async function openUp(box, href) {
+  busyOpening = true; const from = canvasIn(box).getBoundingClientRect(), start = live?.box === box ? { ...live.now } : { ...REST }, mine = prepare(box), id = box.dataset.id; prep = null;
+  const div = (name) => { const n = document.createElement(name === 'canvas' ? name : 'div'); if (name !== 'canvas') n.className = name; return n; };
+  // From back to front: the dark page, the picture, the empty case, the disc and cards, and the box while it opens.
+  const layer = div('opening'), dim = div('dim'), paper = div('sheet'), film = div('film'), shade = div('shade'), shell = div('canvas'), game = div('canvas'), canvas = div('canvas'); layer.setAttribute('aria-hidden', 'true'); layer.append(dim, paper, shell, game, canvas); shell.style.opacity = game.style.opacity = paper.style.opacity = 0;
+  let skip = false, item, page, opened, ready = new Promise((ok) => { opened = ok; }); const hurry = () => { skip = true; }; layer.addEventListener('click', hurry); layer.addEventListener('wheel', (e) => e.preventDefault(), { passive: false }); const key = (e) => { if (e.key === 'Escape') hurry(); }; addEventListener('keydown', key);
+  document.body.append(layer);
+  try {
+    const img = new Image(); img.alt = '';
+    [item, page] = await Promise.all([mine.item, mine.page, within(900, colorsOf(lookup(id)))]); letGo();
+    img.src = item.src || ''; await within(2500, img.decode()); const pic = img.naturalWidth > 0;
+    if (themes[id]) { layer.classList.add('themed'); for (const k in themes[id]) layer.style.setProperty('--' + k, themes[id][k]); } // the page's own colours from the start
+    const s = item.sheet, size = Math.min(innerWidth * .84 / s.w, innerHeight * .66 / s.h), probe = { x: 0, y: 0, w: 1000 }, unit = kit.spot(probe, 1, s.y).x - kit.spot(probe, 0, s.y).x, w = size / unit * 1000, mid = kit.spot({ x: 0, y: 0, w }, 0, s.y), to = { x: innerWidth / 2 - mid.x, y: innerHeight * .5 - mid.y, w }, view = { x: from.left, y: from.top, w: from.width };
+    const p1 = kit.spot(to, -s.w / 2, s.y + s.h / 2), p2 = kit.spot(to, s.w / 2, s.y - s.h / 2), wide = document.documentElement.clientWidth, tall = Math.min(innerHeight * .78, 720), A = { x: p1.x, y: p1.y, w: p2.x - p1.x, h: p2.y - p1.y }, B = { x: 0, y: 0, w: wide, h: tall };
+    let seats = null, frames = [];
+    if (pic) { // draw everything once before anything moves, so nothing has to load halfway
+      const a = fill(img, A), b = fill(img, { ...B, h: tall - 3 }); paper.append(img, film, shade); film.style.background = item.tint; Object.assign(paper.style, { width: wide + 'px', height: tall + 'px' }); Object.assign(img.style, { width: b.w + 'px', height: b.h + 'px' });
+      // The frame and the picture in it grow together. Worked out step by step ahead of time, so the browser can play it smoothly even while the page loads.
+      const steps = Array.from({ length: 41 }, (_, i) => { const t = i / 40, p = 1 - (1 - t) ** 3.2, m = (q) => mix(A[q], B[q], p), n = (q) => mix(a[q], b[q], p), sx = m('w') / wide, sy = m('h') / tall, k = n('w') / b.w;
+        return [`translate(${m('x')}px,${m('y')}px) scale(${sx},${sy})`, `translate(${(n('x') - m('x')) / sx}px,${(n('y') - m('y')) / sy}px) scale(${k / sx},${k / sy})`, `translate(${n('x') - a.x * n('w') / a.w}px,${n('y') - a.y * n('w') / a.w}px) scale(${n('w') / a.w})`]; });
+      frames = [paper, img, shell].map((n, i) => { n.style.transform = steps[0][i]; return [n, steps.map((x) => ({ transform: x[i] }))]; });
+      item.show('case'); kit.stage(shell, item, { open: 1, view: to }); item.show('game'); kit.stage(game, item, { open: 1, view: to }); seats = item.seats.map((n) => kit.seatOf(to, n)); item.show('all');
+    }
+    kit.stage(canvas, item, { ...start, out: 0, view, ground: 1 }); canvasIn(box).style.visibility = 'hidden'; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    // The box flies in and opens. The camera keeps pushing in until the end, so the picture can carry on at the same speed.
+    await new Promise((ok) => { let t = 0, last = performance.now(); const T = .82, tick = (now) => { t += Math.min((now - last) / 1000, .034); last = now; if (skip) return ok(); const q = Math.min(1, t / T), a = smooth(t / .5), o = swing((t - .16) / (T - .16)), z = 1 - .07 * (1 - q * q) * a, cx = innerWidth / 2, cy = innerHeight / 2, at = { x: mix(view.x, to.x, a), y: mix(view.y, to.y, a) - Math.sin(a * Math.PI) * 24, w: mix(view.w, to.w, a) }; dim.style.opacity = a;
+      kit.stage(canvas, item, { angle: mix(start.angle, 0, a) + Math.sin(o * Math.PI) * .12, lift: mix(start.lift, 0, a), open: o, ground: 1 - smooth(t / .2), view: { x: cx - (cx - at.x) * z, y: cy - (cy - at.y) * z, w: at.w * z } }); if (q < 1) requestAnimationFrame(tick); else ok(); }; requestAnimationFrame(tick); });
+    const whole = pic && !skip;
+    if (!box.isConnected) { kit.free(page); return; }
+    let grown = null; layer.style.pointerEvents = 'none'; document.documentElement.classList.add('opening-now');
+    if (whole) { // The picture leaves the case and grows into the top of the page, while the case fades off it.
+      dim.style.opacity = paper.style.opacity = shell.style.opacity = game.style.opacity = 1; canvas.style.opacity = 0; const o = { duration: 620, fill: 'forwards' }, soft = { ...o, easing: 'ease-in-out' };
+      grown = Promise.all(frames.map(([n, k]) => n.animate(k, o).finished)); shell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }); film.animate([{ opacity: 1 }, { opacity: 0 }], soft); shade.animate([{ opacity: 0 }, { opacity: 1 }], soft);
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    }
+    // The page loads underneath at the same time. Its words, cover, disc and cards sit above the growing picture and move in right away.
+    landing = { id, item: page, from: whole ? seats : null, ready };
+    await new Promise((ok) => { addEventListener('hashchange', ok, { once: true }); location.hash = href; });
+    const rise = (n, i, y = 26) => n.animate([{ opacity: 0, transform: y ? `translateY(${y}px)` : 'none' }, {}], { duration: 460, delay: i * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    document.querySelectorAll('.game .intro > div:last-child > *').forEach((n, i) => rise(n, i + 1)); document.querySelectorAll('header, .game > .back').forEach((n) => rise(n, 1, 0)); document.querySelectorAll('.game > .facts, .game ~ section').forEach((n) => rise(n, 5));
+    await new Promise((ok) => requestAnimationFrame(ok)); game.remove(); canvas.remove(); opened();
+    const wash = document.querySelector('.game .wash img'), same = wash ? within(1200, wash.decode()) : null;
+    if (whole) { await within(1500, grown); await same; await new Promise((ok) => requestAnimationFrame(ok)); } // the page underneath now looks exactly the same
+    else await within(500, layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }).finished);
+  } catch (e) { console.error(e); if (location.hash !== href) location.hash = href; }
+  finally { opened(); layer.remove(); removeEventListener('keydown', key); document.documentElement.classList.remove('opening-now'); canvasIn(box).style.visibility = ''; if (item) kit.free(item); busyOpening = false; }
+}
+
+/* ---------- One gentle turn on hover ---------- */
+let live = null, last = 0, awake = false;
+const wake = () => { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(step); } };
+function step(t) {
+  const dt = Math.min((t - last) / 1000, .033), pull = 6.5; last = t; let moving = false;
+  for (const x of [...turning]) {
+    if (!x.item) continue; let far = 0;
+    for (const p in x.now) { const d = x.to[p] - x.now[p]; x.speed[p] += (d * pull * pull - 2 * pull * x.speed[p]) * dt; x.now[p] += x.speed[p] * dt; far = Math.max(far, Math.abs(d), Math.abs(x.speed[p]) * .2); }
+    if (!x.box.isConnected) { kit.free(x.item); turning.delete(x); continue; }
+    if (far > .0008) { moving = true; kit.paint(canvasIn(x.box), x.item, x.now); }
+    else if (x !== live) { kit.paint(canvasIn(x.box), x.item, REST); kit.free(x.item); turning.delete(x); }
+  }
+  awake = moving; if (moving) requestAnimationFrame(step);
+}
+const turning = new Set();
+function hold(box, lean) {
+  if (live?.box !== box) {
+    letGo(); if (!box?.classList.contains('real')) return;
+    live = [...turning].find((x) => x.box === box);
+    if (!live) { const x = live = { box, item: null, now: { ...REST }, to: { ...REST }, speed: { angle: 0, out: 0, lift: 0 } }; turning.add(x); Promise.resolve(make(box)).then((item) => { if (!item) { turning.delete(x); return; } x.item = item; wake(); }).catch(() => turning.delete(x)); }
+  }
+  if (live) { live.to = { angle: 0, out: 1, lift: .02 }; wake(); }
+}
+function letGo() { if (live) { live.to = { ...REST }; live = null; wake(); } }
+
+try {
+  kit = await start(); root.classList.add('shelf');
+  const main = document.getElementById('main');
+  main.addEventListener('click', (e) => { const a = e.target.closest('.box.real a'); if (!a || calm.matches || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busyOpening) openUp(a.parentElement, a.getAttribute('href')); });
+  let soonest; main.addEventListener('pointerover', (e) => { const box = e.target.closest('.box.real'); clearTimeout(soonest); if (box && !calm.matches && !busyOpening && e.pointerType === 'mouse') soonest = setTimeout(() => { if (box.isConnected && !busyOpening) prepare(box); }, 160); });
+  main.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || calm.matches) return; const box = e.target.closest('[data-id].box'); if (!box) return letGo(); const b = box.getBoundingClientRect(); hold(box, (e.clientX - b.left) / b.width - .5); });
+  main.addEventListener('pointerleave', letGo);
+  main.addEventListener('focusin', (e) => { const box = e.target.closest('[data-id].box'); if (box && !calm.matches && e.target.matches(':focus-visible')) hold(box, 0); });
+  main.addEventListener('focusout', letGo);
+  new MutationObserver(scan).observe(main, { childList: true, subtree: true }); scan();
+  let soon; addEventListener('resize', () => { clearTimeout(soon); soon = setTimeout(() => { if (big?.box.isConnected) big.draw?.(); for (const box of near) { box.classList.remove('real'); if (!reuse(box)) queue.push(box); } work(); }, 200); });
+} catch (e) { console.error(e); root.classList.remove('shelf'); }
