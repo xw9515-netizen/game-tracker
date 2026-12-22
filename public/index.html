@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Games</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;500;600;700&family=Anton&family=Archivo:wdth,wght@62.5,700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0D0E12;--ink:#F3F4F6;--soft:#A9AEB9;--pad:clamp(20px,4vw,56px);--card:clamp(150px,13.4vw,200px);--boxr:.59;--cw:146.9%;--cx:-21.9%;--cy:-2%}
+:root{color-scheme:dark;--bg:#0D0E12;--ink:#F3F4F6;--soft:#A9AEB9;--pad:max(clamp(20px,4vw,56px),env(safe-area-inset-left),env(safe-area-inset-right));--card:clamp(150px,13.4vw,200px);--boxr:.59;--cw:146.9%;--cx:-21.9%;--cy:-2%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 'Instrument Sans',system-ui,sans-serif;padding-bottom:72px}
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
@@ -178,6 +178,12 @@ body{transition:background-color .6s}
 @media(hover:hover){.shots button:hover img{transform:scale(1.05)}}
 @media(max-width:760px){.intro{grid-template-columns:1fr;gap:22px}.intro .cover{width:min(56vw,230px)}.game{padding-top:92px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}.box{transform:none}}
+/* on phones the nav sits at the bottom, within reach of a thumb; --lift raises it above the keyboard */
+@media(max-width:600px){body{--dock:calc(68px + env(safe-area-inset-bottom));padding-top:env(safe-area-inset-top);padding-bottom:calc(var(--dock) + 40px)}
+body>header,.opening-now body>header{position:fixed;inset:auto 0 0;z-index:61;height:var(--dock);gap:12px;padding:0 16px env(safe-area-inset-bottom);background:#15171D;border-top:1px solid #2A2D36;transform:translateY(calc(-1*var(--lift,0px)))}
+body>header button{align-self:stretch;min-width:62px;color:var(--soft)}body>header button[aria-pressed=true]{box-shadow:inset 0 2px #fff}
+.themed>header,.themed body>header{background:var(--panel)}
+.lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{bottom:calc(var(--dock) + 14px)}}
 </style>
 </head>
 <body>
@@ -645,7 +651,9 @@ document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => {
   const to = { mine: '#/mine' }[b.dataset.view] || '#/', searching = find; find = $('#find').value = ''; spots[to] = 0;
   if (route.key !== to) location.hash = to; else if (data) { if (searching) draw(); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); }
 }; });
-$('#find').oninput = (e) => { find = e.target.value; spots['#/'] = 0; if (!data) return; if (route.game || route.list) location.hash = '#/'; else draw(); };
+$('#find').oninput = (e) => { find = e.target.value; spots['#/'] = 0; if (!data) return; if (route.game || route.list) location.hash = '#/'; else { draw(); scrollTo(0, 0); } };
+// On iPhones the keyboard covers the bottom of the page, so the nav moves up to sit on top of it while you search.
+if (window.visualViewport) { const v = visualViewport, lift = () => { const gone = document.activeElement === $('#find') && v.scale < 1.05 ? innerHeight - v.height - v.offsetTop : 0; document.body.style.setProperty('--lift', (gone > 60 ? Math.round(gone) : 0) + 'px'); }; for (const n of ['resize', 'scroll']) v.addEventListener(n, lift); for (const n of ['focus', 'blur']) $('#find').addEventListener(n, lift); }
 Promise.all(['/api/games', '/api/library', '/api/setup'].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))).then(([d, l, u]) => { raw = d; lib = l; setup = u; tailor(); showTitles(); $('#credit').hidden = !d.igdb; draw(); })
   .catch(() => $('#main').replaceChildren(el('p', { class: 'note', role: 'alert' }, 'Could not load games. Check that the server is running, then reload.')));
 </script>
