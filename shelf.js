@@ -3,8 +3,11 @@
 import { createBoxes, stateOf } from './boxes.js';
 /* global lookup, setup, iHave, detail, themes, colorsOf */
 const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)'), REST = { angle: 0, out: 0, lift: 0 }, TURNED = .34; // boxes in lists face straight ahead; only the big one on a game page is turned
+const touch = matchMedia('(hover: none)').matches; // phones and tablets: draw less ahead, keep less in memory, and never draw during a scroll
+let scrolled = 0; if (touch) addEventListener('scroll', () => { scrolled = performance.now(); }, { capture: true, passive: true });
+const still = async () => { for (let i = 0; i < 12 && performance.now() - scrolled < 120; i++) await new Promise((ok) => setTimeout(ok, 60)); };
 const done = new Map(); // finished pictures by game, so redrawing the page does not repaint them
-const remember = (k, v) => { done.delete(k); done.set(k, v); if (done.size > 140) done.delete(done.keys().next().value); };
+const remember = (k, v) => { done.delete(k); done.set(k, v); if (done.size > (touch ? 48 : 140)) done.delete(done.keys().next().value); };
 const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (box.dataset.as || '') + (setup.news || '') + (setup.badges || '') + setup.services.join();
 const near = new Set(), queue = []; let kit, busy = 0;
 // How far a box is from the screen, so the ones about to be seen are built first.
@@ -24,13 +27,14 @@ const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'w
 const make = (box, back, kind = 'still') => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as] } : found;
   return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
 async function work() {
-  if (busy > 1 || !kit) return; busy++; // two at a time, because most of the wait is for pictures
+  if (busy > (touch ? 0 : 1) || !kit) return; busy++; // two at a time, because most of the wait is for pictures
   while (queue.length) {
+    if (touch) await still();
     let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b); if (d < least) { least = d; first = i; } });
     const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || reuse(box)) continue;
     if (gone()) { box.classList.add('flat'); continue; }
     try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } if (box.isConnected && sizeOf(box)) { place(box, item.front); const c = canvasIn(box); kit.paint(c, item, REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; } box.classList.remove('flat'); box.classList.add('real'); if (!calm.matches && !away(box)) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.front = item.front; copy.getContext('2d').drawImage(c, 0, 0); remember(keyOf(box), copy); } kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
-    await new Promise((ok) => setTimeout(ok, 12)); // let the page and the graphics chip breathe between boxes
+    await new Promise((ok) => setTimeout(ok, touch ? 30 : 12)); // let the page and the graphics chip breathe between boxes
   }
   busy--;
 }
@@ -50,7 +54,7 @@ const eye = new IntersectionObserver((list) => {
     else { near.delete(x.target); if (x.target !== live?.box) { x.target.querySelector('canvas')?.remove(); x.target.classList.remove('real'); } }
   }
   work(); work();
-}, { rootMargin: '1000px 700px' });
+}, { rootMargin: touch ? '450px 200px' : '1000px 700px' });
 const seen = new WeakSet();
 function scan() {
   for (const box of near) if (!box.isConnected) { near.delete(box); eye.unobserve(box); }
