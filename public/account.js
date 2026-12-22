@@ -4,7 +4,9 @@ const SDK = 'https://www.gstatic.com/firebasejs/12.7.0/', LINK = 'game-tracker-a
 const json = { method: 'POST', headers: { 'content-type': 'application/json' } };
 const linked = (v) => { try { if (v === undefined) return localStorage.getItem(LINK); if (v) localStorage.setItem(LINK, v); else localStorage.removeItem(LINK); } catch { /* storage is off */ } return null; };
 const post = async (u, b) => { const r = await fetch(u, { ...json, body: JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
-const same = (a, b) => { const flat = (x) => JSON.stringify(Object.entries(x || {}).sort(([p], [q]) => p < q ? -1 : 1)); return flat(a) === flat(b); };
+// The account returns fields in its own order, and leaves out what was never set.
+const plain = (x) => Array.isArray(x) ? x.map(plain) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().filter((k) => x[k] != null && x[k] !== '' && !(Array.isArray(x[k]) && !x[k].length)).map((k) => [k, plain(x[k])])) : x;
+const same = (a, b) => JSON.stringify(plain(a || {})) === JSON.stringify(plain(b || {}));
 
 // cloud: { watch(cb), signIn(), signOut(), listen(uid, cb, fail), put(uid, change), DROP }
 export async function connect(cloud) {
@@ -34,8 +36,8 @@ export async function connect(cloud) {
 
   function button() {
     let b = $('#who'); if (!b) { b = el('button', { id: 'who' }); $('header').append(b); }
-    b.className = user ? 'in' : ''; b.textContent = user ? (user.name || user.email || '?').trim()[0].toUpperCase() : 'Sign in';
-    b.setAttribute('aria-label', user ? 'Your account' : 'Sign in with Google'); b.onclick = user ? () => { location.hash = '#/setup'; } : enter;
+    b.className = user ? 'in' : ''; b.replaceChildren(user ? el('i', { 'aria-hidden': 'true' }, (user.name || user.email || '?').trim()[0].toUpperCase()) : icon('M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500'), user ? 'Account' : 'Sign in');
+    b.onclick = user ? () => { location.hash = '#/setup'; setTimeout(() => $('#account')?.scrollIntoView({ block: 'center' }), 60); } : enter;
   }
   async function enter() {
     try { await cloud.signIn(); } catch (e) {
@@ -55,7 +57,7 @@ export async function connect(cloud) {
     saved: (id) => put({ library: { [id]: lib[id] || cloud.DROP } }),
     setup: () => put({ setup }),
     part: () => el('div', { class: 'switch', id: 'account' }, el('span', {}, el('strong', {}, user ? 'Signed in as ' + (user.name || user.email) : 'Keep your games on every device'),
-      el('small', { role: 'status' }, trouble ? 'Your account cannot be reached right now. Changes are kept on this device.' : user ? 'Your saved games and setup are kept in your account.' : 'Sign in to save your games and setup to your Google account.')),
+      el('small', { role: 'status' }, trouble ? 'Your account cannot be reached right now. Changes are kept on this device.' : user ? 'Your games and preferences are kept in your account.' : 'Sign in to save your games and preferences to your Google account.')),
       el('button', { class: 'btn' + (user ? ' line' : ''), onclick: user ? leave : enter }, user ? 'Sign out' : 'Sign in with Google')),
   };
   cloud.watch((u) => {

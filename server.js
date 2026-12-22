@@ -143,6 +143,26 @@ async function igdbDetail(id) {
     shots: (g.screenshots || []).slice(0, 12).map((x) => ({ small: igdbArt(x, 'screenshot_med'), full: igdbArt(x, '1080p') })), trailer: null, youtube: v?.video_id || null };
 }
 
+/* ---------- Shops: each game's own page in the stores that sell it ---------- */
+const SHOP = { Steam: /^https:\/\/store\.steampowered\.com\/app\/\d+/, Xbox: /^https:\/\/www\.(xbox|microsoft)\.com\//, PlayStation: /^https:\/\/store\.playstation\.com\//, Nintendo: /^https:\/\/www\.nintendo\.(com|co\.uk)\//, Epic: /^https:\/\/(store|www)\.epicgames\.com\//, GOG: /^https:\/\/www\.gog\.com\// };
+const SITE = { 13: 'Steam', 22: 'Xbox', 23: 'PlayStation', 24: 'Nintendo', 16: 'Epic', 17: 'GOG' }, SELLER = { 1: 'Steam', 11: 'Xbox', 36: 'PlayStation', 26: 'Epic', 5: 'GOG' };
+function shopsOf(g) {
+  const out = {}, add = (k, u) => { if (k && !out[k] && SHOP[k].test(u || '')) out[k] = u; };
+  for (const w of g?.websites || []) add(SITE[w.type], w.url);
+  for (const x of g?.external_games || []) add(SELLER[x.external_game_source], x.url);
+  return out;
+}
+// Takes our game ids and answers { id: { Steam: url, ... } }. Steam and Xbox games are matched on their exact product number.
+async function shopLinks(ids) {
+  const out = {}, put = (id, links) => { out[id] = { ...links, ...out[id] }; }, some = (c) => ids.filter((x) => x[0] === c).map((x) => x.slice(1));
+  const parts = (l) => Array.from({ length: Math.ceil(l.length / 100) }, (_, i) => l.slice(i * 100, i * 100 + 100)), want = ['websites.url', 'websites.type', 'external_games.url', 'external_games.external_game_source'];
+  for (const a of some('s')) put('s' + a, { Steam: `https://store.steampowered.com/app/${Number(a)}/` });
+  if (!igdbReady()) return out;
+  for (const p of parts(some('i').map(Number))) for (const g of await igdb('games', `fields ${want.join()}; where id = (${p.join()}); limit 500;`)) put('i' + g.id, shopsOf(g));
+  for (const [c, source] of [['s', 1], ['x', 11]]) for (const p of parts(some(c))) for (const x of await igdb('external_games', `fields uid,${want.map((w) => 'game.' + w).join()}; where external_game_source = ${source} & uid = (${p.map((u) => `"${u}"`).join()}); limit 500;`)) put(c + x.uid, shopsOf(x.game));
+  return out;
+}
+
 /* ---------- PS Plus ---------- */
 async function psPlus() {
   const r = await fetch('https://www.playstation.com/en-us/ps-plus/games/', { signal: AbortSignal.timeout(20000), headers: { 'accept-language': 'en-US' } });
@@ -164,7 +184,12 @@ async function ownedGames() {
 
 /* ---------- One game's detail page ---------- */
 const web = (u) => (/^https:\/\//.test(u || '') ? u : null);
+let shopsNow = {}; // the links the lists already have, so a game's page need not ask again
 async function gameDetail(id) {
+  const [d, shops] = await Promise.all([detailOf(id), shopsNow[id] ? shopsNow : shopLinks([id]).catch(() => ({}))]);
+  return { ...d, shops: shops[id] || {} };
+}
+async function detailOf(id) {
   if (id[0] === 'i') return igdbDetail(id.slice(1));
   if (id[0] === 's') {
     const d = (await getJSON(`https://store.steampowered.com/api/appdetails?appids=${id.slice(1)}&cc=us&l=english`))?.[id.slice(1)]?.data;
@@ -209,7 +234,12 @@ async function allData() {
   const upcoming = [...steamSoon, ...gpOnly, ...igdbList.filter((g) => !known.has(key(g.title)) && known.add(key(g.title))).map(mark)].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   // Use the version we already have when there is one, so a game keeps its price and one bookmark.
   const listed = new Map([...sale.map(mark), ...upcoming].map((g) => [key(g.title), g])), chart = (l) => l.map((g) => { const x = listed.get(key(g.title)); return x ? { ...x, date: x.date || g.date } : mark(g); });
-  return { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), sale: sale.map(mark), igdb: igdbReady(), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
+  const lists = { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), sale: sale.map(mark), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')) };
+  const ids = [...new Set(Object.values(lists).flat().map((g) => g.id))].sort();
+  const shops = await safe('Store links from IGDB', cached('shops:' + ids.join(), 24 * HOUR, () => shopLinks(ids)), {});
+  shopsNow = shops;
+  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {} }));
+  return { ...lists, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
 }
 
 const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
@@ -217,7 +247,7 @@ const send = (res, code, body, type = 'application/json; charset=utf-8') => { re
 const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'gamePass', 'services', 'price', 'esrb', 'url'];
 const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];
 const readSetup = () => { try { return JSON.parse(fs.readFileSync(SETUP, 'utf8')); } catch { return { consoles: [], services: [], chosen: false }; } };
-const readBody = async (req) => { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 20000) throw new Error('Too large'); } return JSON.parse(raw); };
+const readBody = async (req) => { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 400000) throw new Error('Too large'); } return JSON.parse(raw); };
 
 http.createServer(async (req, res) => {
   try {
@@ -229,7 +259,7 @@ http.createServer(async (req, res) => {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
       const b = await readBody(req), pick = (all, l) => all.filter((x) => Array.isArray(l) && l.includes(x));
       const next = { consoles: pick(ORDER, b.consoles), services: pick(SERVICES, b.services), titles: b.titles !== false, dates: b.dates !== false }; const how = (v) => ['sticker', 'text', 'off'].includes(v) ? v : 'sticker';
-      next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0;
+      next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.hidden = (Array.isArray(b.hidden) ? b.hidden : []).filter((g) => /^[sxi][A-Za-z0-9]{1,20}$/.test(g?.id || '')).slice(0, 500).map((g) => Object.fromEntries(FIELDS.filter((f) => g[f] != null).map((f) => [f, g[f]]))); next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0;
       fs.mkdirSync(path.dirname(SETUP), { recursive: true }); fs.writeFileSync(SETUP, JSON.stringify(next, null, 1));
       return send(res, 200, next);
     }

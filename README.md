@@ -12,8 +12,9 @@ The Steam store and Game Pass feeds are not officially documented for outside us
 
 - **Game pages:** descriptions, trailers and screenshots come from Steam, or from Microsoft for games only found on Game Pass.
 - **Logos** (`public/logos.svg`): Simple Icons, plus the Switch 2 logo from Wikimedia Commons. All white, sized to look equal. Services are text chips on the cover.
-- **My setup:** your consoles and subscriptions, saved in `data/setup.json`.
-- **My setup** also holds your preferred platform, titles, dates, and whether news and platforms show as stickers, text or not at all.
+- **Preferences:** your consoles and subscriptions, saved in `data/setup.json`.
+- **Options menu (the three dots on a game):** save it, hide it, or open its page in the stores that sell it. Hidden games are left out of every list and kept under Hidden in My games.
+- **Preferences** also holds your preferred platform, titles, dates, and whether news and platforms show as stickers, text or not at all.
 - **Cases:** drawn in 3D in the browser (`public/boxes.js`, `shelf.js`; sticker paper in `skins.js`, Game Pass and PS Plus logos in `services.js`), with three.js from jsDelivr. Final designs: http://localhost:4321/cases
 - **Age ratings:** ESRB ratings from IGDB, for the games that have one.
 - **Game page colours:** read from the cover in the browser (`public/color.js`)
