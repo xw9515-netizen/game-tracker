@@ -7,6 +7,7 @@ const get = async (u) => { const r = await fetch(FROM + u); if (!r.ok) throw new
 const write = (f, s) => { fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); fs.writeFileSync(path.join(OUT, f), s); };
 const SHIM = `<script>
 /* No server here: lists come from files, and your games and setup stay in this browser. */
+window.noServer = true;
 (() => {
   const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'gamePass', 'services', 'price', 'esrb', 'url'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
@@ -31,8 +32,8 @@ const SHIM = `<script>
   write('api/games.json', JSON.stringify({ ...clean, igdb: d.igdb, updated: d.updated, problems: [], owned: { connected: false, failed: false, total: 0, games: [] } }));
   let ok = 0; const missed = [];
   for (const id of ids) { try { write(`api/game/${id}.json`, JSON.stringify(await get('/api/game/' + id))); ok++; } catch { missed.push(id); } }
-  const local = (s) => s.replace(/(["'])\/(boxes|shelf|skins|color)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
-  for (const f of ['boxes.js', 'shelf.js', 'skins.js', 'services.js', 'color.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')));
+  const local = (s) => s.replace(/(["'])\/(boxes|shelf|skins|color|account)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
+  for (const f of ['boxes.js', 'shelf.js', 'skins.js', 'services.js', 'color.js', 'account.js', 'firebase-config.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')));
   write('logos.svg', fs.readFileSync(path.join(DIR, 'public', 'logos.svg')));
   write('index.html', local(fs.readFileSync(path.join(DIR, 'public', 'index.html'), 'utf8')).replace('</title>\n', '</title>\n' + SHIM));
   write('.nojekyll', '');

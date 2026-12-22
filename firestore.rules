@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each person can read and change only their own saved games and setup. Everything else is closed.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['library', 'setup'])
+        && request.resource.data.get('library', {}) is map
+        && request.resource.data.get('setup', {}) is map;
+    }
+  }
+}

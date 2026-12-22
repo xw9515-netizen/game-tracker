@@ -40,7 +40,14 @@ GitHub Pages cannot run a server, so `build-pages.js` makes a copy that works wi
 2. Run `node build-pages.js`. It writes a snapshot of the game lists to `dist/`.
 3. Push `dist/` to the `gh-pages` branch.
 
-The lists only change when you do this again. On the public copy, each visitor's saved games and setup stay in their own browser. Your keys, saved games and Steam library are never included.
+The lists only change when you do this again. On the public copy, each visitor's saved games and setup stay in their own browser, unless they sign in. Your keys, saved games and Steam library are never included.
+
+## Google sign-in
+Optional, and off until `public/firebase-config.js` is filled in. Saved games and setup are always kept in the browser (or by the local server) first. Signed in, they are also synced to a private record in Firebase that only that Google account can open.
+1. In the [Firebase console](https://console.firebase.google.com), create a project and add a web app.
+2. Authentication: turn on Google, and add `localhost` and your GitHub Pages address (`<name>.github.io`) to the authorized domains.
+3. Firestore Database: create it in production mode, then publish the rules in `firestore.rules`.
+4. Copy the web app's `firebaseConfig` block and run `node connect-firebase.js`.
 
 ## Logos
 Platform and subscription names and logos belong to their owners. The PS Plus drawing is based on ["PlayStationPlus (No Trademark)"](https://commons.wikimedia.org/wiki/File:PlayStationPlus_(No_Trademark).svg) from Wikimedia Commons, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), made flat and white.

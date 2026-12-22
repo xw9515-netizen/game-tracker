@@ -15,6 +15,7 @@ h1,h2,h3,p{margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header{position:relative;z-index:2;display:flex;gap:28px;align-items:center;padding:20px var(--pad);height:84px}
 header button{min-height:44px;font-size:18px;font-weight:600;color:#D3D6DD;white-space:nowrap}header button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -2px #fff}
+#who.in{flex:none;width:44px;border-radius:22px;background:#fff;color:#0D0E12}#account .btn{margin:0;flex:none}
 .find{margin-left:auto;width:220px;min-width:0;min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.38);border-radius:22px;background:rgba(13,14,18,.6)}.find::placeholder{color:#D3D6DD;opacity:1}
 .lead{position:relative;margin-top:-84px;height:clamp(500px,46vw,680px);display:flex;align-items:flex-end;padding:0 var(--pad) 12px;overflow:hidden}
 .lead[hidden]{display:none}
@@ -53,7 +54,7 @@ section.row{margin-top:60px}
 .card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}
 .note{padding:0 var(--pad);color:var(--soft);max-width:46em}.note.pad{margin-top:20px}
 @media(max-width:760px){.lead{height:580px;padding-bottom:72px}.ctl{left:var(--pad);right:var(--pad);bottom:8px}.ctl .dots{margin-right:auto;order:-1}.ctl .dots button{width:32px}.dots i{width:26px}.ctl .step{display:none}}
-@media(max-width:600px){header{gap:2px 20px;flex-wrap:wrap;height:auto;padding-top:12px;padding-bottom:0}header button{font-size:17px}.find{width:100%;margin:6px 0 0}.lead,.game{margin-top:-114px}.game{padding-top:126px}}
+@media(max-width:600px){header{gap:2px 20px;flex-wrap:wrap;height:auto;padding-top:12px;padding-bottom:0}header button{font-size:17px}.find{width:100%;margin:6px 0 0}header:has(#who) .find{flex:1 0 60%;width:auto}#who{margin-top:6px}.lead,.game{margin-top:-114px}.game{padding-top:126px}}
 @media(prefers-reduced-motion:reduce){.lead .art{transition:none}.lead.play .dots [aria-current] i::after{animation:none}}
 /* game page */
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;margin-bottom:14px}
@@ -168,7 +169,7 @@ async function save(g) {
   const saved = !lib[g.id];
   const r = await fetch('/api/library', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: whole(g.id) || g, saved }) }).catch(() => null);
   if (!r || !r.ok) { alert('That did not save. Check that the server is still running, then try again.'); return; }
-  lib = await r.json(); tailor();
+  lib = await r.json(); tailor(); window.account?.saved(g.id);
   if (route.game) { const b = $('#keep'); if (b) b.textContent = lib[g.id] ? 'Remove from my list' : 'Add to my list'; return; }
   const hero = document.activeElement?.closest('#hero'), row = document.activeElement?.closest('section')?.id;
   draw();
@@ -313,7 +314,7 @@ const backButton = (home) => el('button', { class: 'back', onclick: () => { if (
 async function saveSetup(next, focus) {
   const r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(() => null);
   if (!r || !r.ok) { alert('That did not save. Check that the server is still running, then try again.'); return; }
-  setup = await r.json(); tailor(); showTitles(); featured = null; draw(); document.querySelector(focus)?.focus({ preventScroll: true });
+  setup = await r.json(); window.account?.setup(); tailor(); showTitles(); featured = null; draw(); document.querySelector(focus)?.focus({ preventScroll: true });
 }
 const choose = (kind, name) => saveSetup({ ...setup, [kind]: setup[kind].includes(name) ? setup[kind].filter((x) => x !== name) : [...setup[kind], name] }, `[data-pick="${name}"]`);
 const showTitles = () => document.documentElement.classList.toggle('bare', setup.titles === false);
@@ -339,6 +340,7 @@ function drawSetup() {
     el('h3', { class: 'q' }, 'Stickers'),
     pickOne('news', 'Countdown, out now and sales', 'How you see what is coming, out or cheaper.'),
     pickOne('badges', 'Platforms and subscriptions', 'How you see where a game plays and what it is included with.'),
+    ...(window.account ? [el('h3', { class: 'q' }, 'Account'), window.account.part()] : []),
     el('a', { class: 'btn', href: '#/' }, 'See my games')));
 }
 let order = 'popular';
@@ -511,5 +513,6 @@ Promise.all(['/api/games', '/api/library', '/api/setup'].map((u) => fetch(u).the
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>
 <script type="module" src="/shelf.js" onerror="document.documentElement.classList.remove('shelf')"></script>
+<script type="module" src="/account.js"></script>
 </body>
 </html>
