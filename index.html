@@ -33,7 +33,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 h1,h2,h3,p{margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header{position:relative;z-index:2;display:flex;gap:28px;align-items:center;padding:20px var(--pad);height:84px}
-header button{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-size:18px;font-weight:600;color:#D3D6DD;white-space:nowrap}header button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -2px #fff}
+header button{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-size:18px;font-weight:600;color:#A9AEB9;white-space:nowrap;transition:color .2s}header button:is(:hover,[aria-pressed=true]){color:#fff}
 header button svg{width:22px;height:22px;flex:none}#who i{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:50%;background:#fff;color:#0D0E12;font-style:normal;font-size:15px}
 .find{flex:1;min-width:0;min-height:44px;padding:0 16px 0 44px;border:0;border-radius:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E6E8EC' stroke-width='2.200' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 15px 50%/20px no-repeat rgba(62,66,78,.94);transition:background-color .15s}.find:hover,.find:focus{background-color:rgba(84,89,103,.9)}.find::placeholder{color:#E6E8EC;opacity:1}
 .lead{position:relative;margin-top:-84px;height:clamp(500px,46vw,680px);display:flex;align-items:flex-end;padding:0 var(--pad) 12px;overflow:hidden}
@@ -86,7 +86,7 @@ section.row{margin-top:60px}
 .card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}
 .note{padding:0 var(--pad);color:var(--soft);max-width:46em}.note.pad{margin-top:20px}
 @media(max-width:760px){.lead{height:580px;padding-bottom:72px}.ctl{left:var(--pad);right:var(--pad);bottom:8px}.ctl .dots{margin-right:auto;order:-1}.ctl .dots button{width:32px}.dots i{width:26px}.ctl .step{display:none}}
-@media(max-width:600px){header{gap:16px}header button{flex-direction:column;justify-content:center;gap:3px;min-height:54px;font-size:13px}#who i{width:22px;height:22px;font-size:13px}}
+@media(max-width:600px){header{gap:16px}#who i{width:24px;height:24px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){.lead .art{transition:none}.lead.play .dots [aria-current] i::after{animation:none}}
 /* game page */
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;margin-bottom:14px}
@@ -197,22 +197,26 @@ body{transition:background-color .6s}
 @media(hover:hover){.shots button:hover img{transform:scale(1.05)}}
 @media(max-width:760px){.intro{grid-template-columns:1fr;gap:22px}.intro .cover{width:min(56vw,230px)}.game{padding-top:92px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}.box{transform:none}}
-.haze{display:none}
+.haze,.foot{display:none}
 /* on phones the nav sits at the bottom, within reach of a thumb; --lift raises it above the keyboard */
 @media(max-width:600px){body{--dock:calc(68px + env(safe-area-inset-bottom));padding-top:env(safe-area-inset-top);padding-bottom:calc(var(--dock) + 40px)}
 body>header,.opening-now body>header{position:fixed;inset:auto 0 0;z-index:63;height:var(--dock);gap:12px;padding:0 16px env(safe-area-inset-bottom);transform:translateY(calc(-1*var(--lift,0px)))}
-body>header button{min-width:62px;color:#D3D6DD}
+/* only the page you are on shows its name; the others are just their icon */
+body>header button{justify-content:center;gap:0;min-width:44px;font-size:16px;color:#D3D6DD}body>header button svg{width:24px;height:24px}
+body>header button span{max-width:0;overflow:hidden;opacity:0;transition:max-width .28s ease-out,margin .28s ease-out,opacity .2s}body>header button[aria-pressed=true] span{max-width:90px;margin-left:8px;opacity:1}
 /* behind it the page melts away: three blurs, each stronger and starting lower, then a soft tint so the labels stay readable */
 .haze{display:block;position:fixed;inset:auto 0 0;z-index:62;height:calc(var(--dock) + 44px);pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
 .haze i{position:absolute;inset:0;-webkit-backdrop-filter:blur(var(--b));backdrop-filter:blur(var(--b));-webkit-mask:linear-gradient(transparent var(--from),#000 var(--to));mask:linear-gradient(transparent var(--from),#000 var(--to))}
 .haze i:nth-child(1){--b:2px;--from:0%;--to:30%}.haze i:nth-child(2){--b:6px;--from:22%;--to:55%}.haze i:nth-child(3){--b:14px;--from:45%;--to:85%}
-.haze::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent,color-mix(in oklab,var(--bg) 55%,transparent) 50%,color-mix(in oklab,var(--bg) 82%,transparent))}
+.haze::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent,color-mix(in oklab,var(--foot) 50%,transparent) 45%,color-mix(in oklab,var(--foot) 80%,transparent) 72%,var(--foot) calc(100% - 12px))}
+/* Safari colours its address bar from a solid strip at the very bottom of the page, so the blur ends in that same colour */
+:root{--foot:#1B1E29}.themed{--foot:var(--panel)}.foot{display:block;position:fixed;left:0;bottom:0;z-index:64;width:100%;height:12px;background-color:var(--foot);pointer-events:none}
 .lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{bottom:calc(var(--dock) + 14px);z-index:64}}
 </style>
 </head>
 <body>
-<div class="haze" aria-hidden="true"><i></i><i></i><i></i></div>
-<header><h1 class="sr">Game tracker</h1><button data-view="discover" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Discover</button><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>My page</button></header>
+<div class="haze" aria-hidden="true"><i></i><i></i><i></i></div><div class="foot" aria-hidden="true"></div>
+<header><h1 class="sr">Game tracker</h1><button data-view="discover" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Discover</span></button><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
 <div id="quick" popover aria-label="Preferences" role="dialog"></div>
 <section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
 <main id="main"><p class="sr" role="status">Loading games</p><div class="rail" style="padding-top:40px"><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div></div></main>
@@ -530,7 +534,8 @@ function drawList(id, name, all) {
 /* ---------- Colours from the cover ---------- */
 const themes = {};
 function themeFor(g) {
-  const root = document.documentElement, put = (t) => { root.classList.toggle('themed', !!t); for (const k in t || {}) root.style.setProperty('--' + k, t[k]); };
+  const root = document.documentElement, put = (t) => { root.classList.toggle('themed', !!t); for (const k in t || {}) root.style.setProperty('--' + k, t[k]);
+    const f = document.querySelector('.foot'), now = t ? JSON.stringify(t) : ''; if (f.dataset.for !== now) { const n = f.cloneNode(); n.dataset.for = now; f.replaceWith(n); } }; // Safari only reads the colour of a new strip
   if (!g) return put(null);
   if (g.id in themes) return put(themes[g.id]);
   put(null);
