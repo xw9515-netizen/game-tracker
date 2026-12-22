@@ -72,6 +72,8 @@ async function gamePass(list) {
 
 /* ---------- IGDB: PlayStation, Switch and everything else (needs TWITCH_* in .env) ---------- */
 const PLAT = { 6: 'PC', 14: 'Mac', 3: 'Linux', 48: 'PlayStation', 167: 'PlayStation', 49: 'Xbox', 169: 'Xbox', 130: 'Switch', 508: 'Switch 2' };
+// PlayStation is one choice in the setup, but each game also says which: PS4, PS5 or both.
+const psOf = (ids) => [ids.includes(48) && 'PS4', ids.includes(167) && 'PS5'].filter(Boolean), psAll = (...l) => ['PS4', 'PS5'].filter((p) => l.some((x) => x?.includes(p)));
 const ORDER = ['PC', 'Mac', 'Linux', 'Xbox', 'PlayStation', 'Switch', 'Switch 2'];
 const plats = (...lists) => { const all = new Set(lists.flat()); return ORDER.filter((p) => all.has(p)); };
 const igdbReady = () => !!(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET);
@@ -108,7 +110,7 @@ function igdbGame(g) {
   const date = exact.find((d) => d >= today) || null, loose = pool.find((d) => d.human && !/^[A-Z][a-z]{2} \d{1,2},/.test(d.human));
   return { id: 'i' + g.id, title: g.name, date, dateText: date ? '' : !loose || loose.human === 'TBD' ? 'To be announced' : loose.human,
     poster: igdbArt(g.cover, 'cover_big_2x'), hero: igdbArt(g.artworks?.[0] || g.screenshots?.[0], '1080p'), wide: igdbArt(g.screenshots?.[0], 'screenshot_big'),
-    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), esrb: igdbRating(g), url: g.url };
+    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), esrb: igdbRating(g), url: g.url };
 }
 async function igdbSoon() {
   if (!igdbReady()) return [];
@@ -135,7 +137,7 @@ async function igdbCharts() {
 async function igdbPlatforms(appids) {
   if (!igdbReady() || !appids.length) return {};
   const rows = await igdb('external_games', `fields uid,game.platforms,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
-  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
+  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
   return out;
 }
 async function igdbDetail(id) {
@@ -232,7 +234,7 @@ async function allData() {
   const pass = new Set(gpAll.map((g) => key(g.title))), coming = new Map(gpSoon.map((g) => [key(g.title), g])), mine = new Set(owned.ids || []);
   const onIgdb = new Map(igdbList.map((g) => [key(g.title), g]));
   const plus = new Set(plusList.map(key));
-  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
+  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, ps: psAll(g.ps, extra[g.appid]?.ps, onIgdb.get(k)?.ps), services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
   const steamSoon = soon.map(mark), have = new Map(steamSoon.map((g) => [key(g.title), g]));
   const gpOnly = gpSoon.filter((g) => !have.has(key(g.title))).map(mark), known = new Set([...have.keys(), ...gpOnly.map((g) => key(g.title))]);
   const upcoming = [...steamSoon, ...gpOnly, ...igdbList.filter((g) => !known.has(key(g.title)) && known.add(key(g.title))).map(mark)].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -248,7 +250,7 @@ async function allData() {
 
 const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
 const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'gamePass', 'services', 'price', 'esrb', 'url'];
+const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url'];
 const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];
 const readSetup = () => { try { return JSON.parse(fs.readFileSync(SETUP, 'utf8')); } catch { return { consoles: [], services: [], chosen: false }; } };
 const readBody = async (req) => { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 400000) throw new Error('Too large'); } return JSON.parse(raw); };
@@ -280,7 +282,7 @@ http.createServer(async (req, res) => {
     const one = pathname.match(/^\/api\/game\/(s\d{1,10}|x[A-Z0-9]{12}|i\d{1,9})$/);
     if (one) return send(res, 200, await cached('game:' + one[1], 6 * HOUR, () => gameDetail(one[1])));
     if (pathname === '/logos.svg') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'logos.svg')), 'image/svg+xml');
-    if (['/boxes.js', '/skins.js', '/services.js', '/color.js', '/shelf.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
+    if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/shelf.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
     if (pathname === '/inside' || pathname === '/labels' || pathname === '/cases' || pathname === '/stickers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'inside.html')), 'text/html; charset=utf-8');
     if (pathname === '/platforms' || pathname === '/tabs' || pathname === '/blend' || pathname === '/glow') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'platforms.html')), 'text/html; charset=utf-8');
     if (pathname === '/covers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'covers.html')), 'text/html; charset=utf-8');

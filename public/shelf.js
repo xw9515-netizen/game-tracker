@@ -1,6 +1,6 @@
 // Turns the flat covers on the site into real boxes. One shared 3D renderer paints each box when it comes near the screen.
 // If 3D is not available, the flat covers simply stay.
-import { createBoxes, stateOf } from '/boxes.js';
+import { stateOf } from '/state.js';
 /* global lookup, setup, iHave, detail, themes, colorsOf */
 const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)'), REST = { angle: 0, out: 0, lift: 0 }, TURNED = .34; // boxes in lists face straight ahead; only the big one on a game page is turned
 const touch = matchMedia('(hover: none)').matches; // phones and tablets: draw less ahead, keep less in memory, and never draw during a scroll
@@ -14,12 +14,23 @@ const near = new Set(), queue = []; let kit, busy = 0;
 const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };
 const canvasIn = (box) => { let c = box.querySelector('canvas'); if (!c) { c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); box.append(c); } return c; };
 // Make the card exactly as big as the case in it, and keep the service label below a console's own banner.
-const place = (box, f) => { if (!f || !kit) return; const r = kit.frame(f), set = (k, v) => box.style.setProperty(k, v), pc = (n) => (n * 100).toFixed(2) + '%';
-  set('--shape', (r.w / r.h).toFixed(4)); set('--cw', pc(1 / r.w)); set('--cx', pc(-r.x / r.w)); set('--cy', pc(-r.y / r.h)); set('--chip', pc(f.clear)); if (f.edge) { set('--rr', pc(f.edge.r / f.w)); set('--rb', pc(f.edge.t / f.h)); } };
+const place = (box, seat) => { for (const k in seat) box.style.setProperty(k, seat[k]); };
+const seatIn = (f) => { if (!f || !kit) return null; const out = {}, r = kit.frame(f), set = (k, v) => { out[k] = v; }, pc = (n) => (n * 100).toFixed(2) + '%';
+  set('--shape', (r.w / r.h).toFixed(4)); set('--cw', pc(1 / r.w)); set('--cx', pc(-r.x / r.w)); set('--cy', pc(-r.y / r.h)); set('--chip', pc(f.clear)); if (f.edge) { set('--rr', pc(f.edge.r / f.w)); set('--rb', pc(f.edge.t / f.h)); } return out; };
 function reuse(box) {
   const pic = done.get(keyOf(box)); if (!pic) return false;
-  const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.front); box.classList.add('real'); return true;
+  const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); return true;
 }
+/* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
+const BUILD = '__BUILD__', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
+// Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
+const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : ''].join('|')); };
+async function recall(box) {
+  try { const c = await drawer, hit = c && await c.match(nameOf(box)); if (!hit) return false;
+    const pic = await createImageBitmap(await hit.blob()); pic.seat = JSON.parse(hit.headers.get('x-seat')); remember(keyOf(box), pic); return box.isConnected && reuse(box); } catch { return false; }
+}
+function store(name, pic) { if (!keeps) return; pic.toBlob(async (b) => { try { if (b) await (await drawer)?.put(name, new Response(b, { headers: { 'content-type': b.type, 'x-seat': JSON.stringify(pic.seat) } })); } catch { /* no room: it is drawn again next time */ } }, 'image/webp', .92); }
 // One platform: that platform's real case. Several: the shared case, with a cut-out logo sticker for each platform.
 // Games on sale, on the way, or out in the last 60 days also get a small sticker in the top corner.
 const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'wait' || (s === 'out' && Date.now() - new Date(g.date + 'T00:00:00') < 60 * 864e5); };
@@ -27,13 +38,14 @@ const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'w
 const make = (box, back, kind = 'still') => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as] } : found;
   return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
 async function work() {
-  if (busy > (touch ? 0 : 1) || !kit) return; busy++; // two at a time, because most of the wait is for pictures
+  if (busy > (touch ? 0 : 1)) return; busy++; // two at a time, because most of the wait is for pictures
   while (queue.length) {
     if (touch) await still();
     let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b); if (d < least) { least = d; first = i; } });
-    const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || reuse(box)) continue;
+    const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || reuse(box) || await recall(box)) continue;
+    if (!await need()) { box.classList.add('flat'); continue; } if (!box.isConnected || !near.has(box)) continue;
     if (gone()) { box.classList.add('flat'); continue; }
-    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } if (box.isConnected && sizeOf(box)) { place(box, item.front); const c = canvasIn(box); kit.paint(c, item, REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; } box.classList.remove('flat'); box.classList.add('real'); if (!calm.matches && !away(box)) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.front = item.front; copy.getContext('2d').drawImage(c, 0, 0); remember(keyOf(box), copy); } kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
+    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } if (box.isConnected && sizeOf(box)) { const seat = seatIn(item.front), name = nameOf(box); place(box, seat); const c = canvasIn(box); kit.paint(c, item, REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; } box.classList.remove('flat'); box.classList.add('real'); if (!calm.matches && !away(box)) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.seat = seat; copy.getContext('2d').drawImage(c, 0, 0); remember(keyOf(box), copy); if (item.drawn) store(name, copy); } kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
     await new Promise((ok) => setTimeout(ok, touch ? 30 : 12)); // let the page and the graphics chip breathe between boxes
   }
   busy--;
@@ -41,7 +53,9 @@ async function work() {
 // If the browser takes 3D away, the plain covers show right away, and we keep trying to get it back.
 let fixing = false;
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
-async function start() { for (let i = 0; ; i++) { try { return await createBoxes(); } catch (e) { root.classList.remove('shelf'); if (i > 30) throw e; await rest(10000); } } }
+// The 3D code and graphics start only when something has to be drawn.
+let starting = null; const need = () => starting ||= start().then((k) => { kit = k; return true; }).catch((e) => { console.error(e); root.classList.remove('shelf'); return false; });
+async function start() { const { createBoxes } = await import('/boxes.js'); for (let i = 0; ; i++) { try { return await createBoxes(); } catch (e) { root.classList.remove('shelf'); if (i > 30) throw e; await rest(10000); } } }
 function gone() {
   if (!kit) return true; if (!kit.lost()) return false;
   if (!fixing) { fixing = true; (async () => { await rest(4000); try { if (kit.lost()) { kit.end(); kit = null; kit = await start(); } root.classList.add('shelf'); for (const box of near) { box.classList.remove('flat'); if (!box.classList.contains('real')) queue.push(box); } } catch (e) { console.error(e); } fixing = false; work(); })(); }
@@ -55,9 +69,9 @@ const eye = new IntersectionObserver((list) => {
   }
   work(); work();
 }, { rootMargin: touch ? '450px 200px' : '1000px 700px' });
-const seen = new WeakSet();
+const seen = new Set(); // a Set, so boxes of a page that is kept aside can be watched again when it returns
 function scan() {
-  for (const box of near) if (!box.isConnected) { near.delete(box); eye.unobserve(box); }
+  for (const box of seen) if (!box.isConnected) { near.delete(box); eye.unobserve(box); seen.delete(box); }
   document.querySelectorAll('#main [data-id].box, #main [data-id].cover').forEach((box) => {
     if (seen.has(box)) return; seen.add(box); if (box.classList.contains('cover')) return spin(box);
     const b = box.getBoundingClientRect(); if (b.top < innerHeight && b.bottom > 0 && b.left < innerWidth) reuse(box);
@@ -70,6 +84,7 @@ let big = null;
 async function spin(box) {
   const me = big = { box, angle: big?.box.dataset.id === box.dataset.id ? big.angle : TURNED, to: null, speed: 0, grab: null }; me.to = me.angle;
   const landed = landing?.id === box.dataset.id ? landing : null; landing = null; if (landed) { me.angle = TURNED + 1.5; me.to = TURNED; }
+  if (!await need() || !box.isConnected) return;
   let item; try { item = await (landed?.item || make(box, true)); } catch (e) { console.error(e); } if (!item) return;
   const draw = () => kit.paint(canvasIn(box), item, { angle: me.angle });
   me.draw = draw; if (!box.isConnected) return kit.free(item); draw(); if (gone()) { canvasIn(box).remove(); box.style.visibility = ''; return; } box.classList.add('real'); box.tabIndex = 0; box.setAttribute('role', 'img'); box.setAttribute('aria-label', lookup(box.dataset.id).title + ' box. Drag it, or use the left and right arrow keys, to turn it around.'); if (landed) box.style.visibility = 'hidden'; scatter(box, item, landed?.from, landed?.ready); if (landed) { await landed.ready; box.style.visibility = ''; }
@@ -152,7 +167,7 @@ async function openUp(box, href) {
   document.body.append(layer);
   try {
     const img = new Image(); img.alt = '';
-    [item, page] = await Promise.all([mine.item, mine.page, within(900, colorsOf(lookup(id)))]); letGo();
+    [item, page] = await Promise.all([mine.item, mine.page, within(touch ? 250 : 900, colorsOf(lookup(id)))]); letGo();
     img.src = item.src || ''; await within(2500, img.decode()); const pic = img.naturalWidth > 0;
     if (themes[id]) { layer.classList.add('themed'); for (const k in themes[id]) layer.style.setProperty('--' + k, themes[id][k]); } // the page's own colours from the start
     const s = item.sheet, size = Math.min(innerWidth * .84 / s.w, innerHeight * .66 / s.h), probe = { x: 0, y: 0, w: 1000 }, unit = kit.spot(probe, 1, s.y).x - kit.spot(probe, 0, s.y).x, w = size / unit * 1000, mid = kit.spot({ x: 0, y: 0, w }, 0, s.y), to = { x: innerWidth / 2 - mid.x, y: innerHeight * .5 - mid.y, w }, view = { x: from.left, y: from.top, w: from.width };
@@ -169,13 +184,13 @@ async function openUp(box, href) {
     }
     kit.stage(canvas, item, { ...start, out: 0, view, ground: 1 }); canvasIn(box).style.visibility = 'hidden'; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     // The box flies in and opens. The camera keeps pushing in until the end, so the picture can carry on at the same speed.
-    await new Promise((ok) => { let t = 0, last = performance.now(); const T = .82, tick = (now) => { t += Math.min((now - last) / 1000, .034); last = now; if (skip) return ok(); const q = Math.min(1, t / T), a = smooth(t / .5), o = swing((t - .16) / (T - .16)), z = 1 - .07 * (1 - q * q) * a, cx = innerWidth / 2, cy = innerHeight / 2, at = { x: mix(view.x, to.x, a), y: mix(view.y, to.y, a) - Math.sin(a * Math.PI) * 24, w: mix(view.w, to.w, a) }; dim.style.opacity = a;
+    await new Promise((ok) => { let t = 0, last = performance.now(); const T = touch ? .56 : .82, tick = (now) => { t += Math.min((now - last) / 1000, .034); last = now; if (skip) return ok(); const q = Math.min(1, t / T), a = smooth(t / .5), o = swing((t - .16) / (T - .16)), z = 1 - .07 * (1 - q * q) * a, cx = innerWidth / 2, cy = innerHeight / 2, at = { x: mix(view.x, to.x, a), y: mix(view.y, to.y, a) - Math.sin(a * Math.PI) * 24, w: mix(view.w, to.w, a) }; dim.style.opacity = a;
       kit.stage(canvas, item, { angle: mix(start.angle, 0, a) + Math.sin(o * Math.PI) * .12, lift: mix(start.lift, 0, a), open: o, ground: 1 - smooth(t / .2), view: { x: cx - (cx - at.x) * z, y: cy - (cy - at.y) * z, w: at.w * z } }); if (q < 1) requestAnimationFrame(tick); else ok(); }; requestAnimationFrame(tick); });
     const whole = pic && !skip;
     if (!box.isConnected) { kit.free(page); return; }
     let grown = null; layer.style.pointerEvents = 'none'; document.documentElement.classList.add('opening-now');
     if (whole) { // The picture leaves the case and grows into the top of the page, while the case fades off it.
-      dim.style.opacity = paper.style.opacity = shell.style.opacity = game.style.opacity = 1; canvas.style.opacity = 0; const o = { duration: 620, fill: 'forwards' }, soft = { ...o, easing: 'ease-in-out' };
+      dim.style.opacity = paper.style.opacity = shell.style.opacity = game.style.opacity = 1; canvas.style.opacity = 0; const o = { duration: touch ? 440 : 620, fill: 'forwards' }, soft = { ...o, easing: 'ease-in-out' };
       grown = Promise.all(frames.map(([n, k]) => n.animate(k, o).finished)); paper.animate([{ clipPath: cut(0) }, { clipPath: cut(2) }], { duration: 300, easing: 'ease-out', fill: 'forwards' }); shell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }); film.animate([{ opacity: 1 }, { opacity: 0 }], soft); shade.animate([{ opacity: 0 }, { opacity: 1 }], soft);
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     }
@@ -208,6 +223,7 @@ function step(t) {
 }
 const turning = new Set();
 function hold(box, lean) {
+  if (!kit) return;
   if (live?.box !== box) {
     letGo(); if (!box?.classList.contains('real')) return;
     live = [...turning].find((x) => x.box === box);
@@ -218,14 +234,16 @@ function hold(box, lean) {
 function letGo() { if (live) { live.to = { ...REST }; live = null; wake(); } }
 
 try {
-  kit = await start(); root.classList.add('shelf');
+  root.classList.add('shelf');
   const main = document.getElementById('main');
-  main.addEventListener('click', (e) => { const a = e.target.closest('.box.real a'); if (!a || calm.matches || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busyOpening) openUp(a.parentElement, a.getAttribute('href')); });
-  let soonest; main.addEventListener('pointerover', (e) => { const box = e.target.closest('.box.real'); clearTimeout(soonest); if (box && !calm.matches && !busyOpening && e.pointerType === 'mouse') soonest = setTimeout(() => { if (box.isConnected && !busyOpening) prepare(box); }, 160); });
+  main.addEventListener('click', (e) => { const a = e.target.closest('.box.real a'); if (!a || !kit || calm.matches || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busyOpening) openUp(a.parentElement, a.getAttribute('href')); });
+  let soonest; main.addEventListener('pointerover', (e) => { const box = e.target.closest('.box.real'); clearTimeout(soonest); if (box && kit && !calm.matches && !busyOpening && e.pointerType === 'mouse') soonest = setTimeout(() => { if (box.isConnected && !busyOpening) prepare(box); }, 160); });
   main.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || calm.matches) return; const box = e.target.closest('[data-id].box'); if (!box) return letGo(); const b = box.getBoundingClientRect(); hold(box, (e.clientX - b.left) / b.width - .5); });
   main.addEventListener('pointerleave', letGo);
   main.addEventListener('focusin', (e) => { const box = e.target.closest('[data-id].box'); if (box && !calm.matches && e.target.matches(':focus-visible')) hold(box, 0); });
   main.addEventListener('focusout', letGo);
   new MutationObserver(scan).observe(main, { childList: true, subtree: true }); scan();
+  // Get the opening animation ready once the page is quiet.
+  const warm = () => { if (kit) return; if (queue.length || busy || document.hidden || performance.now() - scrolled < 1500) return setTimeout(warm, 1500); need(); }; setTimeout(warm, 3000);
   let soon; addEventListener('resize', () => { clearTimeout(soon); soon = setTimeout(() => { if (big?.box.isConnected) big.draw?.(); for (const box of near) { box.classList.remove('real'); if (!reuse(box)) queue.push(box); } work(); }, 200); });
 } catch (e) { console.error(e); root.classList.remove('shelf'); }
