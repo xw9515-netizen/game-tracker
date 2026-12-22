@@ -14,6 +14,10 @@ const slab = (w, h, d, r = ROUND, soft = .024, steps = 5) => { const edge = arou
   for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
   for (const [ring, side] of [[0, 1], [rings.length - 1, -1]]) { const mid = pos.length / 3; pos.push(0, 0, side * d / 2); nor.push(0, 0, side); for (let i = 0; i < n; i++) { const a = ring * n + i, b = ring * n + (i + 1) % n; side > 0 ? idx.push(mid, a, b) : idx.push(mid, b, a); } }
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setIndex(idx); return geo; };
+// The outline of the picture inside an open case: two round-cornered pages with the lower spine between them. Each point comes with the place it
+// moves to when the picture grows into a plain rectangle. In percent, as [x, y, to x, to y].
+const openEdge = (w, h, page) => { const r = ROUND - .0275, n = 6, top = [], arc = (cx, side, from, square) => { for (let i = 0; i <= n; i++) { const a = (from + side * i / n) * Math.PI / 2, x = cx + Math.cos(a) * r; top.push([x, r - Math.sin(a) * r, square ?? x, 0]); } };
+  arc(r, -1, 2, 0); arc(page - r, -1, 1); arc(w - page + r, -1, 2); arc(w - r, -1, 1, w); return [...top, ...top.map(([x, y, a]) => [x, h - y, a, h]).reverse()].map(([x, y, a, b]) => [x / w, y / h, a / w, b / h].map((v) => +(v * 100).toFixed(3))); };
 // A printed sheet cut to the same corners.
 const leaf = (w, h, r = ROUND - .0275) => { const edge = around(w, h, r), pos = [0, 0, 0], nor = [0, 0, 1], uv = [.5, .5], idx = []; edge.forEach(([x, y], i) => { pos.push(x, y, 0); nor.push(0, 0, 1); uv.push(x / w + .5, y / h + .5); idx.push(0, i + 1, (i + 1) % edge.length + 1); }); const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); return geo; };
 const LOOK = { PlayStation: ['#0c3f9f', '#0a4fc4', 'playstation'], Xbox: ['#0d5f0d', '#107C10', 'xbox'], Switch: ['#a3000d', '#E60012', 'nintendoswitch'], 'Switch 2': ['#a3000d', '#E60012', 'switch2'], PC: ['#15171c', '#23262e', 'windows'], Mac: ['#15171c', '#23262e', 'apple'], Linux: ['#15171c', '#23262e', 'steamdeck'] };
@@ -340,7 +344,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         const seated = seats.map((q) => { const node = q.card ? makeCard([q.card]) : makeDisc('plain'); node.position.set(q.x, q.y, .03); node.scale.setScalar(q.k); inner.add(node); return node; });
         pose = (out, open = 0) => { h1.rotation.y = h2.rotation.y = -open * Math.PI / 2; inner.position.x = open * (bw + bd) / 2; a.visible = b.visible = open > .004; c.visible = open > .004 && only !== 'game'; rear.visible = h1.visible = only !== 'game'; seated.forEach((n) => { n.visible = open > .004 && only !== 'case'; }); };
         extra = { tint, src: src?.src, seats: seated, show: (what) => { only = what; }, // 'all', the 'case' without the game, or the 'game' without the case
-          sheet: { w: full, h: ph, y: (bh - H) / 2 } };
+          sheet: { w: full, h: ph, edge: openEdge(full, ph, pw), y: (bh - H) / 2 } };
       }
       if (first.loose) { // the disc and cards on their own, for the game page
         const own3 = list.filter((p) => mine.includes(p)), some = own3.length ? own3 : list; extra.loose = [];
