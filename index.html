@@ -33,9 +33,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 h1,h2,h3,p{margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header{position:relative;z-index:2;display:flex;gap:28px;align-items:center;padding:20px var(--pad);height:84px}
-header button{min-height:44px;font-size:18px;font-weight:600;color:#D3D6DD;white-space:nowrap}header button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -2px #fff}
-#who.in{flex:none;width:44px;border-radius:22px;background:#fff;color:#0D0E12}#account .btn{margin:0;flex:none}
-.find{margin-left:auto;width:220px;min-width:0;min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.38);border-radius:22px;background:rgba(13,14,18,.6)}.find::placeholder{color:#D3D6DD;opacity:1}
+header button{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-size:18px;font-weight:600;color:#D3D6DD;white-space:nowrap}header button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -2px #fff}
+header button svg{width:22px;height:22px;flex:none}#who i{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:50%;background:#fff;color:#0D0E12;font-style:normal;font-size:15px}#account .btn{margin:0;flex:none}
+.find{margin-left:auto;width:220px;min-width:0;min-height:44px;padding:0 16px 0 44px;border:0;border-radius:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E6E8EC' stroke-width='2.200' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 15px 50%/20px no-repeat rgba(66,70,82,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background-color .15s}.find:hover,.find:focus{background-color:rgba(84,89,103,.9)}.find::placeholder{color:#E6E8EC;opacity:1}
 .lead{position:relative;margin-top:-84px;height:clamp(500px,46vw,680px);display:flex;align-items:flex-end;padding:0 var(--pad) 12px;overflow:hidden}
 .lead[hidden]{display:none}
 .lead .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}.lead .art.on{opacity:1}
@@ -53,7 +53,7 @@ header button{min-height:44px;font-size:18px;font-weight:600;color:#D3D6DD;white
 .lead p{font-size:17px;line-height:1.5}
 .lead h2{margin:4px 0 8px;font-size:clamp(38px,5vw,72px);line-height:1.02;font-weight:700;letter-spacing:-.035em;text-wrap:balance}
 .lead .btn{margin-top:18px}
-.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:24px;background:#fff;color:#0D0E12;font-weight:600}
+[hidden]{display:none!important}.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:24px;background:#fff;color:#0D0E12;font-weight:600}
 section.row{margin-top:60px}
 .top{padding:0 var(--pad);margin-bottom:4px}
 .top h2{font-size:clamp(20px,1.8vw,25px);line-height:44px;font-weight:600;letter-spacing:-.02em}
@@ -68,12 +68,24 @@ section.row{margin-top:60px}
 .box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .off{position:absolute;left:8px;bottom:14px;padding:4px 9px;border-radius:4px;background:#C6F24E;color:#0D0E12;font-size:15px;font-weight:700}
 .save{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(6px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center}
+/* the options menu: its button shows on hover with a mouse, always on touch */
+.dots{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(56px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center;z-index:1;opacity:0;transition:opacity .15s,background .15s}
+.card:hover .dots,.card:focus-within .dots,.dots[aria-expanded=true]{opacity:1}.dots:hover,.dots[aria-expanded=true]{background:#0D0E12}.dots path,.more path{stroke-width:3.6}@media(hover:none){.dots{opacity:1}}
+.btn.more{width:48px;padding:0;justify-content:center}.btn.more svg{margin:0;font-size:22px}
+.menu{position:fixed;inset:auto;margin:0;min-width:210px;padding:6px;border:1px solid #3A3E49;border-radius:14px;background:#24272F;color:#F3F4F6;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.menu button,.menu a{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border-radius:9px;color:inherit;font-size:15px;font-weight:600;text-align:left;text-decoration:none}.menu i{display:flex;justify-content:center;flex:none;width:20px;font-size:18px}.menu i svg{width:auto;height:1em}.menu .cap{margin:6px 14px 0;padding:12px 0 6px;border-top:1px solid #3A3E49;color:var(--soft);font-size:13px;font-weight:600}.menu{max-height:calc(100vh - 24px);overflow:auto}
+.shops{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.shops a{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 18px 0 15px;border-radius:22px;background:rgba(13,14,18,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);color:#fff;font-size:15px;font-weight:600;text-decoration:none}.shops a:hover{background:rgba(255,255,255,.14)}.shops svg{display:block;height:1em;font-size:17px;flex:none}.themed .shops a{color:var(--ink);background:color-mix(in oklab,var(--bg) 60%,transparent)}.themed .shops a:hover{background:color-mix(in oklab,var(--accent) 22%,var(--bg))}.shops p{flex-basis:100%;margin:8px 0 0;font-size:15px;font-weight:600}
+.menu svg{flex:none;width:20px;height:20px}
+.menu :is(button,a):is(:hover,:focus-visible){background:#3A3E49;outline:0}.menu :focus-visible{box-shadow:inset 0 0 0 2px #fff}
+.card.away .box{opacity:.45;transition:opacity .2s}.card.away:hover .box,.card.away:focus-within .box{opacity:1}
+.unhide{min-height:44px;margin-top:8px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.38);font-size:15px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:50;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:6px 6px 6px 20px;border-radius:28px;background:#fff;color:#0D0E12;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5)}.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toast button{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:#0D0E12;color:#fff}.toast :focus-visible{outline-color:#0D0E12}
 .save[aria-pressed=true]{background:#fff;color:#0D0E12}.save[aria-pressed=true] path{fill:currentColor}
 .card h3{margin-top:11px;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
 .card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}
 .note{padding:0 var(--pad);color:var(--soft);max-width:46em}.note.pad{margin-top:20px}
 @media(max-width:760px){.lead{height:580px;padding-bottom:72px}.ctl{left:var(--pad);right:var(--pad);bottom:8px}.ctl .dots{margin-right:auto;order:-1}.ctl .dots button{width:32px}.dots i{width:26px}.ctl .step{display:none}}
-@media(max-width:600px){header{gap:2px 20px;flex-wrap:wrap;height:auto;padding-top:12px;padding-bottom:0}header button{font-size:17px}.find{width:100%;margin:6px 0 0}header:has(#who) .find{flex:1 0 60%;width:auto}#who{margin-top:6px}.lead,.game{margin-top:-114px}.game{padding-top:126px}}
+@media(max-width:600px){header{gap:8px 4px;flex-wrap:wrap;height:122px;padding-top:8px;padding-bottom:0;align-content:flex-start}header button{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:3px;min-height:54px;font-size:13px}#who i{width:22px;height:22px;font-size:13px}.find{order:9;flex:1 0 100%;width:100%;margin:0}.lead,.game{margin-top:-122px}.game{padding-top:134px}}
 @media(prefers-reduced-motion:reduce){.lead .art{transition:none}.lead.play .dots [aria-current] i::after{animation:none}}
 /* game page */
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;margin-bottom:14px}
@@ -124,7 +136,7 @@ body{transition:background-color .6s}
 @media(hover:hover){.themed .game .btn:hover{background:color-mix(in oklab,var(--accent) 88%,#fff)}.themed .game .btn.line:hover{background:color-mix(in oklab,var(--accent) 22%,var(--bg))}}
 .themed .intro .when,.themed .back svg,.themed .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
 .themed .facts{background:var(--panel);border-radius:14px;padding:24px 26px}.themed .facts .svc span{background:var(--second);color:var(--on2)}
-.themed .find{border-color:color-mix(in oklab,var(--accent) 55%,transparent);background:color-mix(in oklab,var(--bg) 65%,transparent)}
+.themed .find{background-color:color-mix(in oklab,var(--accent) 24%,var(--bg))}.themed .find:is(:hover,:focus){background-color:color-mix(in oklab,var(--accent) 34%,var(--bg))}
 .themed .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .save[aria-pressed=true]{background:var(--accent);color:var(--on)}.themed .trailer{accent-color:var(--accent)}
 .themed dialog button{background:var(--panel);color:var(--accent)}
 .game .btn,.facts{transition:background-color .6s,color .3s,box-shadow .3s,transform .15s}
@@ -166,7 +178,7 @@ body{transition:background-color .6s}
 </style>
 </head>
 <body>
-<header><h1 class="sr">Game tracker</h1><button data-view="discover" aria-pressed="true">Discover</button><button data-view="mine" aria-pressed="false">My games</button><button data-view="setup" aria-pressed="false">My setup</button><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"></header>
+<header><h1 class="sr">Game tracker</h1><button data-view="discover" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Discover</button><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16.500l-6-4.500-6 4.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>My games</button><button data-view="setup" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M8 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Preferences</button></header>
 <section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
 <main id="main"><p class="sr" role="status">Loading games</p><div class="rail" style="padding-top:40px"><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div></div></main>
 <footer class="note" id="credit" style="margin-top:56px" hidden>Game data from <a href="https://www.igdb.com" target="_blank" rel="noopener" style="color:inherit">IGDB.com</a>, Steam, Xbox and PlayStation.</footer>
@@ -184,18 +196,54 @@ const day = (g) => new Date(g.date + 'T00:00:00Z');
 const left = (g) => Math.round((day(g) - today) / 864e5);
 const nice = (g, long) => g.date ? day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(long ? { weekday: 'short' } : {}), ...(day(g).getUTCFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }) : g.dateText || 'Date to be announced';
 const inDays = (n) => n <= 0 ? 'out today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days';
+// Hidden games are left out of every list and kept under Hidden in My games. A game is either saved or hidden, never both: hiding a saved game takes it off the list.
+const isHidden = (id) => (setup.hidden || []).some((h) => h.id === id);
+const KEEP = ['id', 'title', 'date', 'dateText', 'poster', 'wide', 'platforms', 'esrb', 'url'];
+async function hide(g, on = true, kept) {
+  const from = whole(g.id) || g, rest = (setup.hidden || []).filter((h) => h.id !== g.id);
+  await saveSetup({ ...setup, hidden: on ? [Object.fromEntries(KEEP.filter((k) => from[k] != null).map((k) => [k, from[k]])), ...rest] : rest });
+  if (isHidden(g.id) === on) toast(on ? 'Hidden: ' + g.title : g.title + ' is back', on ? () => kept ? save(g) : hide(g, false) : null);
+}
+// The options menu. On a game's own page, saving and the store already have buttons, so it only offers hiding.
+let shut = {};
+function options(from, g, own) {
+  if (from === shut.from && Date.now() - shut.at < 400) { shut.from = null; return; } // that same click just closed it
+  const sell = shops(g), hidden = isHidden(g.id), pick = (icon, text, act) => el('button', { role: 'menuitem', onclick: () => { menu.hidePopover(); act(); } }, icon, text);
+  const menu = el('div', { class: 'menu', popover: 'auto', role: 'menu', 'aria-label': 'Options for ' + g.title },
+    own ? null : pick(mark(), lib[g.id] ? 'Remove from my list' : 'Add to my list', () => save(g)),
+    pick(hidden ? eye() : eyeOff(), hidden ? 'Unhide this game' : 'Hide this game', async () => { const kept = !!lib[g.id]; if (kept) { await save(g); if (lib[g.id]) return; } hide(g, !hidden, kept); }),
+    ...(own || !sell.length ? [] : [el('div', { class: 'cap', role: 'presentation' }, 'Open in'), ...sell.map((x) => el('a', { role: 'menuitem', href: x.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open in ' + x.name, onclick: () => menu.hidePopover() }, el('i', {}, svgUse(x.icon)), x.name))]));
+  document.body.append(menu); menu.showPopover(); from.setAttribute('aria-expanded', 'true');
+  const b = from.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(12, Math.min(innerWidth - w - 12, b.left)) + 'px';
+  menu.style.top = Math.max(12, b.bottom + 8 + h > innerHeight - 12 ? b.top - h - 8 : b.bottom + 8) + 'px';
+  const items = [...menu.querySelectorAll('[role=menuitem]')], away = () => menu.matches(':popover-open') && menu.hidePopover(); items[0].focus({ preventScroll: true });
+  menu.onkeydown = (e) => { const i = items.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }[e.key]; if (e.key === 'Tab') away(); if (to == null) return; e.preventDefault(); items.at(to % items.length).focus(); };
+  addEventListener('scroll', away, { capture: true, passive: true }); addEventListener('resize', away);
+  menu.addEventListener('toggle', (e) => { if (e.newState !== 'closed') return; removeEventListener('scroll', away, { capture: true }); removeEventListener('resize', away); from.setAttribute('aria-expanded', 'false'); menu.remove(); });
+  menu.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') shut = { from: from.matches(':active, :hover') ? from : null, at: Date.now() }; });
+}
+let toastEnd;
+function toast(text, undo) {
+  document.querySelector('.toast')?.remove(); clearTimeout(toastEnd);
+  const t = el('div', { class: 'toast', role: 'status' }, el('span', { style: undo ? null : 'padding:11px 14px 11px 0' }, text), undo ? el('button', { onclick: () => { t.remove(); undo(); } }, 'Undo') : null);
+  document.body.append(t); const end = () => { toastEnd = setTimeout(() => t.matches(':hover,:focus-within') ? end() : t.remove(), undo ? 7000 : 3500); }; end();
+  if (!calm.matches) t.animate([{ opacity: 0, transform: 'translateY(16px)' }, {}], { duration: 220, easing: 'ease-out' });
+}
 async function save(g) {
   const saved = !lib[g.id];
   const r = await fetch('/api/library', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: whole(g.id) || g, saved }) }).catch(() => null);
   if (!r || !r.ok) { alert('That did not save. Check that the server is still running, then try again.'); return; }
-  lib = await r.json(); tailor(); window.account?.saved(g.id);
+  lib = await r.json(); window.account?.saved(g.id);
+  if (saved && isHidden(g.id)) return hide(g, false); // saving a hidden game brings it back
+  tailor();
   if (route.game) { const b = $('#keep'); if (b) b.textContent = lib[g.id] ? 'Remove from my list' : 'Add to my list'; return; }
   const hero = document.activeElement?.closest('#hero'), row = document.activeElement?.closest('section')?.id;
   draw();
   const b = hero ? null : document.querySelector(`#${row || 'main'} [data-save="${g.id}"]`);
   if (b) { b.focus({ preventScroll: true }); if (saved) b.classList.add('pop'); }
 }
-const RATIO = {"steam": 0.873, "xbox": 0.875, "windows": 0.771, "apple": 0.747, "steamdeck": 0.656, "playstation": 1.037, "nintendoswitch": 0.812, "switch2": 1.334};
+const RATIO = { epic: .862, gog: 1, "steam": 0.873, "xbox": 0.875, "windows": 0.771, "apple": 0.747, "steamdeck": 0.656, "playstation": 1.037, "nintendoswitch": 0.812, "switch2": 1.334};
 const svgUse = (id, label) => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', './logos.svg#' + id); n.append(u); n.style.width = RATIO[id] + 'em'; if (label) { n.setAttribute('role', 'img'); n.setAttribute('aria-label', label); const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = label; n.prepend(t); } else n.setAttribute('aria-hidden', 'true'); return n; };
 const LOGO = {"PC": ["windows", "Windows PC"], "Mac": ["apple", "Mac"], "Linux": ["steamdeck", "Steam Deck and Linux"], "Xbox": ["xbox", "Xbox"], "PlayStation": ["playstation", "PlayStation"], "Switch": ["nintendoswitch", "Nintendo Switch"], "Switch 2": ["switch2", "Nintendo Switch 2"]};
 let setup = { consoles: [], services: [], chosen: false };
@@ -207,20 +255,28 @@ const whole = (id) => [...everywhere(raw), ...Object.values(lib)].find((g) => g.
 const steamToo = () => !setup.consoles.length || COMPUTER.some(iHave);
 function tailor() {
   const picked = setup.consoles.length > 0, strict = picked || setup.services.length > 0, steam = steamToo();
+  const gone = new Set((setup.hidden || []).map((g) => g.id));
   const one = (g) => {
     const platforms = (g.platforms || []).filter(iHave); if (picked && !platforms.length) return [];
     const services = (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !strict || setup.services.includes(x)), out = { ...g, platforms, services, gamePass: services.includes('Game Pass') };
     if (!steam) for (const k of ['off', 'was', 'now', 'price', 'owned']) delete out[k];
     return [out];
   };
-  const list = (l) => l.flatMap(one);
-  data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: !strict || setup.services.includes('Game Pass') ? list(raw.pass) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: list(Object.values(lib)) };
+  const list = (l) => l.filter((g) => !gone.has(g.id)).flatMap(one);
+  data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: !strict || setup.services.includes('Game Pass') ? list(raw.pass) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: Object.values(lib).flatMap(one), hidden: (setup.hidden || []).map((h) => one(whole(h.id) || h)[0] || h) };
 }
 // Two separate areas: services sit on the cover, platforms sit under it.
 const servicesOf = (g) => (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !setup.services.length || setup.services.includes(x));
 // Shown only until the case is drawn, or when it cannot be. On the case itself they are stickers.
 const chips = (g) => { const l = (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : []; return l.length ? el('div', { class: 'svc' }, ...l.map((x) => el('span', {}, x))) : null; };
 const logos = (g, all) => el('div', { class: 'logos' }, ...g.platforms.filter((p) => LOGO[p] && (all || iHave(p))).map((p) => svgUse(...LOGO[p])));
+// Shops that carry this game, the preferred console's first. Shops for consoles you don't own are left out, like everything else.
+const SHOPS = { Steam: ['steam', 'Steam', COMPUTER], Xbox: ['xbox', 'Xbox', ['Xbox', 'PC']], PlayStation: ['playstation', 'PlayStation Store', ['PlayStation']], Nintendo: ['nintendoswitch', 'Nintendo Store', ['Switch', 'Switch 2']], Epic: ['epic', 'Epic Games', COMPUTER], GOG: ['gog', 'GOG', COMPUTER] };
+function shops(g, more) {
+  const links = { ...(g.id[0] === 's' ? { Steam: g.url } : g.id[0] === 'x' ? { Xbox: g.url } : {}), ...whole(g.id)?.shops, ...more };
+  const l = Object.keys(SHOPS).filter((k) => /^https:/.test(links[k] || '') && SHOPS[k][2].some(iHave)).map((k) => ({ icon: SHOPS[k][0], name: SHOPS[k][1], url: links[k], first: SHOPS[k][2].includes(setup.prefer) }));
+  return l.sort((a, b) => b.first - a.first);
+}
 function picture(g, cls, src, fallback) { if (!src && !fallback) return null; const i = el('img', { class: cls, alt: '', loading: cls ? null : 'lazy', src: src || fallback }); i.onerror = () => { if (fallback && i.getAttribute('src') !== fallback) i.src = fallback; else i.remove(); }; return i; }
 // In a console's own section, every box is that console's case. Everywhere else, a game on several consoles uses the preferred one.
 const caseFor = (g, kind) => ({ ps: ['PlayStation'], switch: ['Switch 2', 'Switch'] }[kind] || []).concat(setup.prefer || []).find((p) => g.platforms.includes(p) && iHave(p));
@@ -231,20 +287,25 @@ function card(g, kind) {
   const as = caseFor(g, kind);
   const on = !!lib[g.id], line = kind === 'owned' ? (g.hours ? g.hours + ' hours played' : 'Not played yet') : null;
   const only = as || (g.platforms.length === 1 ? g.platforms[0] : ''), slim = /^Switch/.test(only); // Switch cases are narrower
-  return el('article', { class: 'card', style: slim ? '--wide:.874;--shape:.612' : null },
+  const away = kind === 'hidden';
+  return el('article', { class: away ? 'card away' : 'card', style: slim ? '--wide:.874;--shape:.612' : null },
     el('div', { class: 'box', 'data-id': g.id, 'data-as': as },
       el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title }, g.title, picture(g, null, g.poster, g.wide)),
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
-      kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark())),
+      kind === 'owned' ? null : el('button', { class: 'dots', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),
+      away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark())),
     el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
     setup.badges === 'text' ? el('p', {}, [...g.platforms, ...servicesOf(g)].join(', ')) : null,
     logos(g),
-    kind !== 'owned' && g.owned ? el('p', {}, 'You own this') : null));
+    kind !== 'owned' && g.owned ? el('p', {}, 'You own this') : null,
+    away ? el('button', { class: 'unhide', 'aria-label': 'Unhide ' + g.title, onclick: () => hide(g, false) }, 'Unhide') : null));
 }
 /* ---------- Featured carousel ---------- */
 const HOLD = 14000, calm = matchMedia('(prefers-reduced-motion: reduce)');
 let featured = null, slides = [], at = 0, playing = !calm.matches;
+const dots = () => icon('M5 12h.01M12 12h.01M19 12h.01'), eye = () => icon('M2.500 12c1-1.800 4.500-6 9.500-6s8.500 4.200 9.500 6c-1 1.800-4.500 6-9.500 6s-8.500-4.200-9.500-6M12 9.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600');
+const eyeOff = () => icon('M4 4l16 16M10 6.3A9.6 9.6 0 0 1 12 6c5 0 8.5 4.2 9.5 6a16 16 0 0 1-2.6 3.3M6.4 7.8A15.600 15.600 0 0 0 2.500 12c1 1.800 4.500 6 9.500 6a9.600 9.600 0 0 0 4-.9M10 10a2.800 2.800 0 0 0 4 4');
 const icon = (d) => { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return t.content.firstChild; };
 // Chosen once per visit, so saving a game does not reshuffle the banner under you.
 function pickFeatured(mine, dated, sales) {
@@ -326,9 +387,9 @@ $('#hero').addEventListener('touchend', (e) => { if (!drag || slides.length < 2)
 calm.addEventListener('change', () => { if (calm.matches) { playing = false; if (slides.length) showSlide(); } });
 
 /* ---------- Game page ---------- */
-const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); if (location.hash === '#/setup') return { key: '#/setup', setup: true, view: 'setup' }; const n = location.hash.match(/^#\/list\/(soon|trending|released|popular|sale|pass|ps|switch|mine|owned)$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: ['mine', 'owned'].includes(n[1]) ? 'mine' : 'discover' } : { key: location.hash === '#/mine' ? '#/mine' : '#/', view: location.hash === '#/mine' ? 'mine' : 'discover' }; };
+const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); if (location.hash === '#/setup') return { key: '#/setup', setup: true, view: 'setup' }; const n = location.hash.match(/^#\/list\/(soon|trending|released|popular|sale|pass|ps|switch|mine|owned|hidden)$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: ['mine', 'owned', 'hidden'].includes(n[1]) ? 'mine' : 'discover' } : { key: location.hash === '#/mine' ? '#/mine' : '#/', view: location.hash === '#/mine' ? 'mine' : 'discover' }; };
 let route = parse();
-const lookup = (id) => [...everywhere(data), ...data.saved].find((g) => g.id === id);
+const lookup = (id) => [...everywhere(data), ...data.saved, ...data.hidden].find((g) => g.id === id);
 const backButton = (home) => el('button', { class: 'back', onclick: () => { if (cameFrom) history.back(); else location.hash = home; } }, icon('M15 5l-7 7 7 7'), 'Back');
 async function saveSetup(next, focus) {
   const r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(() => null);
@@ -345,11 +406,11 @@ function preferred() {
   return [el('h3', { class: 'q' }, 'Which one do you prefer?'), el('p', { class: 'hint' }, 'A game on several platforms is shown in this one’s case. The stickers still name the others.'), el('div', { class: 'tiles' }, ...all.map((p) => one(p, p === 'Linux' ? 'Steam Deck or Linux' : p, LOGO[p][0])), one('', 'No preference'))];
 }
 function drawSetup() {
-  drawHero([]); document.title = 'My setup';
+  drawHero([]); document.title = 'Preferences';
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === 'setup'));
   const tile = (kind, name, label, logo) => el('button', { class: 'tile' + (logo ? '' : ' word'), 'data-pick': name, 'aria-pressed': setup[kind].includes(name), onclick: () => choose(kind, name) }, logo ? svgUse(logo) : null, label);
   const shown = data.upcoming.length, hidden = Object.keys(lib).length - data.saved.length;
-  $('#main').replaceChildren(el('section', { class: 'page', id: 'setup' }, el('h2', { class: 'big', tabindex: '-1' }, 'My setup'),
+  $('#main').replaceChildren(el('section', { class: 'page', id: 'setup' }, el('h2', { class: 'big', tabindex: '-1' }, 'Preferences'),
     el('p', { class: 'sum', role: 'status' }, setup.consoles.length ? 'Showing ' + shown + ' of ' + raw.upcoming.length + ' upcoming games. Everything you leave unselected is hidden across the site.' + (hidden ? ' ' + (hidden === 1 ? '1 saved game is' : hidden + ' saved games are') + ' hidden too, not deleted.' : '') : 'Showing every game. Pick what you have to see only the games you can play.'),
     el('h3', { class: 'q' }, 'What do you play on?'), el('div', { class: 'tiles' }, ...['PlayStation', 'Xbox', 'Switch 2', 'Switch', 'PC', 'Mac', 'Linux'].map((p) => tile('consoles', p, p === 'Linux' ? 'Steam Deck or Linux' : p, LOGO[p][0]))),
     ...preferred(),
@@ -370,7 +431,7 @@ function drawList(id, name, all) {
   if (id === 'sale') {
     const list = order === 'popular' ? all : [...all].sort(order === 'cheap' ? (a, b) => dollars(a) - dollars(b) : (a, b) => b.off - a.off);
     body = [el('div', { class: 'sorts', role: 'group', 'aria-label': 'Sort by' }, ...[['popular', 'Most popular'], ['off', 'Biggest discount'], ['cheap', 'Lowest price']].map(([k, label]) => el('button', { 'data-sort': k, 'aria-pressed': order === k, onclick: () => { order = k; draw(); document.querySelector(`[data-sort=${k}]`).focus({ preventScroll: true }); } }, label))), el('div', { class: 'all' }, ...list.map((g) => card(g, id)))];
-  } else if (['owned', 'trending', 'popular'].includes(id)) body = [el('div', { class: 'all', style: 'margin-top:28px' }, ...all.map((g) => card(g, id)))];
+  } else if (['owned', 'trending', 'popular', 'hidden'].includes(id)) body = [el('div', { class: 'all', style: 'margin-top:28px' }, ...all.map((g) => card(g, id)))];
   else {
     const months = new Map();
     for (const g of all) { const k = !g.date ? 'No date yet' : left(g) < 0 && id !== 'released' ? 'Out now' : day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }); months.set(k, [...(months.get(k) || []), g]); }
@@ -398,9 +459,10 @@ function drawGame() {
   drawHero([]);
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
   const g = lookup(route.game), back = backButton('#/');
-  if (!g) { $('#main').replaceChildren(el('div', { class: 'game' }, back, ...(whole(route.game) ? [el('h2', { tabindex: '-1' }, 'This game is not on your consoles'), el('p', {}, 'You can change what you play on in My setup.')] : [el('h2', { tabindex: '-1' }, 'This game is no longer in the lists'), el('p', {}, 'Its sale may have ended. Try searching for it.')]))); return; }
+  if (!g) { $('#main').replaceChildren(el('div', { class: 'game' }, back, ...(whole(route.game) ? [el('h2', { tabindex: '-1' }, 'This game is not on your consoles'), el('p', {}, 'You can change what you play on in Preferences.')] : [el('h2', { tabindex: '-1' }, 'This game is no longer in the lists'), el('p', {}, 'Its sale may have ended. Try searching for it.')]))); return; }
   document.title = g.title;
   const mineToo = data.owned.games.find((x) => x.id === g.id), dated = g.date && left(g) >= 0;
+  const sellers = el('div', { class: 'shops', role: 'group', 'aria-label': 'Open in a store' });
   const about = el('p', { class: 'about' }), facts = el('dl', { class: 'facts' }), more = el('div');
   const fact = (k, v) => v && v.length ? el('div', {}, el('dt', {}, k), el('dd', {}, v)) : null;
   const store = { s: 'Steam', x: 'Xbox', i: 'IGDB' }[g.id[0]];
@@ -410,7 +472,8 @@ function drawGame() {
     (g.services || []).length ? el('div', {}, el('dt', {}, dated || !g.date ? 'Coming to' : 'Included with'), el('dd', {}, el('div', { class: 'svc' }, ...g.services.map((x) => el('span', {}, x))))) : null, el('div', {}, el('dt', {}, 'Platforms'), el('dd', {}, logos(g, true))),
     fact('Genre', (d.genres || []).slice(0, 3).join(', ')), fact('Players', (d.players || []).join(', ')), fact('Developer', d.developer), d.publisher !== d.developer ? fact('Publisher', d.publisher) : null,
     g.esrb || d.esrb ? fact('ESRB rating', { E: 'Everyone', 'E10+': 'Everyone 10+', T: 'Teen', M: 'Mature 17+', AO: 'Adults Only 18+', EC: 'Early Childhood', RP: 'Rating pending' }[g.esrb || d.esrb]) : null, fact('Metacritic', d.score ? String(d.score) : ''), mineToo ? fact('You have played', mineToo.hours + ' hours') : null].filter(Boolean));
-  fill({});
+  const sell = (more) => { const l = shops(g, more); sellers.hidden = !l.length && store !== 'IGDB'; sellers.replaceChildren(el('p', {}, l.length ? 'Open in' : 'No store page found yet'), ...(l.length ? l : [{ name: 'See it on IGDB', url: g.url }]).map((x) => el('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.icon ? svgUse(x.icon) : null, x.name))); };
+  fill({}); sell();
   const near = dated ? data.upcoming.filter((x) => x.id !== g.id && x.date && left(x) >= 0).sort((a, b) => Math.abs(day(a) - day(g)) - Math.abs(day(b) - day(g))).slice(0, 8).sort((a, b) => a.date.localeCompare(b.date)) : [];
   const title = el('h2', { tabindex: '-1' }, g.title);
   $('#main').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
@@ -418,14 +481,14 @@ function drawGame() {
       el('div', {}, el('p', { class: 'when' }, g.off ? g.off + '% off right now' : dated ? 'Out ' + inDays(left(g)).replace('out ', '') : g.date ? 'Out now' : mineToo ? 'In your Steam library' : 'No release date yet'), title, about,
         el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
           el('button', { class: 'btn' + (mineToo ? ' line' : ''), id: 'keep', onclick: () => save(g) }, lib[g.id] ? 'Remove from my list' : 'Add to my list'),
-          (store === 'Steam' && !steamToo()) || (store === 'Xbox' && setup.consoles.length && !iHave('Xbox') && !iHave('PC')) ? null : el('a', { class: 'btn line', href: g.url, target: '_blank', rel: 'noopener' }, store === 'IGDB' ? null : svgUse(store.toLowerCase()), 'Open on ' + store)))),
+          mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
     facts, more),
     ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
   title.focus({ preventScroll: true });
   const asked = route.key;
   detail(g.id).then((d) => {
     if (route.key !== asked) return;
-    about.textContent = d.about || ''; fill(d);
+    about.textContent = d.about || ''; fill(d); sell(d.shops);
     const parts = [];
     if (d.trailer) {
       const v = el('video', { class: 'trailer', controls: '', playsinline: '', preload: 'none', poster: d.trailer.still, 'aria-label': d.trailer.name });
@@ -495,14 +558,14 @@ function draw() {
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const all = !!find.trim(), up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
   const sales = data.sale, on = (...p) => [...dated, ...undated].filter((g) => p.some((x) => g.platforms.includes(x)));
-  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to PlayStation', on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'Saved', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine']];
+  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to PlayStation', on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'Saved', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
   const q = find.trim().toLowerCase(), scroll = {}, page = !q && route.list && every.find((x) => x[0] === route.list);
   if (page) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view)); return drawList(...page); }
   document.querySelectorAll('.rail').forEach((r) => { scroll[r.dataset.id] = r.scrollLeft; });
   const out = [], seen = new Set(), secs = q ? every : every.filter((x) => x[3] === view);
   if (data.problems.length) out.push(el('p', { class: 'note', role: 'status' }, 'Could not load: ' + data.problems.join(', ') + '. Everything else is up to date. Reload to try again.'));
   drawHero(q ? [] : view === 'mine' ? mine.filter((g) => g.date && left(g) >= 0 && g.hero).slice(0, 6) : featured || (featured = pickFeatured(mine, dated, sales)));
-  if (!q && view === 'discover' && !setup.chosen) out.push(el('div', { class: 'ask' }, el('p', {}, el('strong', {}, 'What do you play on?'), ' Pick your consoles and subscriptions to see only the games you can play.'), el('a', { class: 'btn', href: '#/setup' }, 'Choose my setup')));
+  if (!q && view === 'discover' && !setup.chosen) out.push(el('div', { class: 'ask' }, el('p', {}, el('strong', {}, 'What do you play on?'), ' Pick your consoles and subscriptions to see only the games you can play.'), el('a', { class: 'btn', href: '#/setup' }, 'Set my preferences')));
   const shown = [];
   for (const [id, name, all] of secs) {
     const list = q ? all.filter((g) => g.title.toLowerCase().includes(q) && !seen.has(g.id) && seen.add(g.id)) : all;
