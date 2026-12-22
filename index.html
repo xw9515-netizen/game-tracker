@@ -145,6 +145,7 @@ body{transition:background-color .6s}
 .shelf{--card:clamp(158px,14.4vw,216px)}
 .shelf .box{aspect-ratio:var(--shape,.68);overflow:visible;background:none;transform:none!important}.shelf .box::after{display:none}
 .shelf .box img{border-radius:4px}.shelf .box.held{box-shadow:none}
+@media(hover:none){.shelf .box:not(.real):not(.flat){background:#1A1C22}}
 .shelf .box:not(.real):not(.flat)>*{opacity:0} /* never show the bare cover first: the finished case fades in as one piece */
 .shelf .box .svc{top:calc(var(--chip,0%) + 9px);left:12px}.shelf .off{left:12px}
 .box canvas,.cover canvas{position:absolute;width:var(--cw);left:var(--cx);top:var(--cy);aspect-ratio:.8;pointer-events:none}
