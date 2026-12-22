@@ -2,7 +2,7 @@
 // Run `node server.js` first, then `node build-pages.js`. It takes a snapshot of the public game lists.
 // Your keys, saved games, setup and Steam library are never included: on the public page those are kept in each visitor's own browser.
 const fs = require('fs'), path = require('path'), DIR = __dirname, OUT = path.join(DIR, 'dist'), FROM = 'http://localhost:' + (process.env.PORT || 4321);
-const LISTS = ['upcoming', 'trending', 'released', 'popular', 'sale', 'pass'];
+const LISTS = ['upcoming', 'trending', 'released', 'recent', 'popular', 'sale', 'pass'];
 const get = async (u) => { const r = await fetch(FROM + u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
 const write = (f, s) => { fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); fs.writeFileSync(path.join(OUT, f), s); };
 const SHIM = `<script>

@@ -161,6 +161,7 @@ body{transition:background-color .6s}
 .page{padding:12px var(--pad) 0}.page h2.big{font-size:clamp(36px,5vw,64px);line-height:1.05;letter-spacing:-.035em;font-weight:700}.page h2.big:focus{outline:none}
 .page .sum{color:var(--soft);margin-top:6px}.page h3.month{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:36px 0 14px}
 .all{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(140px,13.4vw),1fr));gap:44px clamp(22px,2.8vw,40px)}
+.sorts.spans{margin:8px var(--pad) 14px}.page .sorts.spans{margin:20px 0 0}@media(max-width:600px){.sorts.spans{flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;margin:8px 0 14px;padding:0 var(--pad)}.page .sorts.spans{margin:20px calc(-1*var(--pad)) 0}.sorts.spans button{flex:none;padding:0 15px;font-size:15px}}
 .sorts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 24px}.sorts button{min-height:44px;padding:0 18px;border-radius:22px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);font-weight:600}.sorts button[aria-pressed=true]{background:#fff;color:#0D0E12;box-shadow:none}
 .top a{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:inherit;text-decoration:none}.top a svg{transition:transform .2s}.top a:hover svg{transform:translateX(5px)}
 /* motion */
@@ -253,7 +254,7 @@ let setup = { consoles: [], services: [], chosen: false };
 const iHave = (p) => !setup.consoles.length || setup.consoles.includes(p);
 // Everything on the site reads `data`, which holds only what matches the setup: games on other consoles are gone, and so are
 // other platforms, other subscriptions and, without a computer, Steam's prices. `raw` keeps the full lists.
-const COMPUTER = ['PC', 'Mac', 'Linux'], everywhere = (d) => [...d.upcoming, ...d.sale, ...d.trending, ...d.released, ...d.popular, ...d.pass, ...d.owned.games];
+const COMPUTER = ['PC', 'Mac', 'Linux'], everywhere = (d) => [...d.upcoming, ...d.sale, ...d.trending, ...d.released, ...d.popular, ...(d.recent || []), ...d.pass, ...d.owned.games];
 const whole = (id) => [...everywhere(raw), ...Object.values(lib)].find((g) => g.id === id);
 const steamToo = () => !setup.consoles.length || COMPUTER.some(iHave);
 function tailor() {
@@ -266,7 +267,7 @@ function tailor() {
     return [out];
   };
   const list = (l) => l.filter((g) => !gone.has(g.id)).flatMap(one);
-  data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: !strict || setup.services.includes('Game Pass') ? list(raw.pass) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: Object.values(lib).flatMap(one), hidden: (setup.hidden || []).map((h) => one(whole(h.id) || h)[0] || h) };
+  data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), recent: list(raw.recent || []), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: !strict || setup.services.includes('Game Pass') ? list(raw.pass) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: Object.values(lib).flatMap(one), hidden: (setup.hidden || []).map((h) => one(whole(h.id) || h)[0] || h) };
 }
 // Two separate areas: services sit on the cover, platforms sit under it.
 const servicesOf = (g) => (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !setup.services.length || setup.services.includes(x));
@@ -391,7 +392,7 @@ $('#hero').addEventListener('touchend', (e) => { if (!drag || slides.length < 2)
 calm.addEventListener('change', () => { if (calm.matches) { playing = false; if (slides.length) showSlide(); } });
 
 /* ---------- Game page ---------- */
-const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); const n = location.hash.match(/^#\/list\/(soon|trending|released|popular|sale|pass|ps|switch|mine|owned|hidden)$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: ['mine', 'owned', 'hidden'].includes(n[1]) ? 'mine' : 'discover' } : { key: /^#\/(mine|setup)$/.test(location.hash) ? '#/mine' : '#/', view: /^#\/(mine|setup)$/.test(location.hash) ? 'mine' : 'discover' }; };
+const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); const n = location.hash.match(/^#\/list\/(soon|trending|released|recent|popular|sale|pass|ps|switch|mine|owned|hidden)$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: ['mine', 'owned', 'hidden'].includes(n[1]) ? 'mine' : 'discover' } : { key: /^#\/(mine|setup)$/.test(location.hash) ? '#/mine' : '#/', view: /^#\/(mine|setup)$/.test(location.hash) ? 'mine' : 'discover' }; };
 let route = parse();
 const lookup = (id) => [...everywhere(data), ...data.saved, ...data.hidden].find((g) => g.id === id);
 const backButton = (home) => el('button', { class: 'back', onclick: () => { if (cameFrom) history.back(); else location.hash = home; } }, icon('M15 5l-7 7 7 7'), 'Back');
@@ -463,6 +464,23 @@ quick.addEventListener('toggle', (e) => {
   quick.scrollTop = 0; quick.querySelector('.shut').focus({ preventScroll: true });
 });
 let order = 'popular';
+/* ---------- Released in the last ... ---------- */
+const SPANS = { '2w': ['2 weeks', 14], '1m': ['month', 31, '1 month'], '3m': ['3 months', 92], '6m': ['6 months', 183], '1y': ['year', 365, '1 year'] };
+let ago = '3m'; try { if (SPANS[localStorage.getItem('game-tracker-span')]) ago = localStorage.getItem('game-tracker-span'); } catch { /* storage is off */ }
+const span = () => SPANS[ago], within = () => data.recent.filter((g) => g.date && left(g) <= 0 && -left(g) <= span()[1]);
+// Only this section is drawn again, so the rest of the page stays still.
+const spans = () => { const bar = el('div', { class: 'sorts spans', role: 'group', 'aria-label': 'Released in the last' }, ...Object.entries(SPANS).map(([k, [name, , short]]) => el('button', { 'data-span': k, 'aria-pressed': k === ago, onclick: () => {
+  ago = k; try { localStorage.setItem('game-tracker-span', k); } catch { /* storage is off */ }
+  if (route.list) draw(); else $('#recent').replaceWith(rowOf('recent', 'Released in the last ' + span()[0], within()));
+  document.querySelector(`[data-span="${k}"]`).focus({ preventScroll: true });
+} }, short || name)));
+  requestAnimationFrame(() => { const b = bar.querySelector('[aria-pressed=true]').getBoundingClientRect(), a = bar.getBoundingClientRect(); bar.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2; }); // on phones, keep the chosen one in view
+  return bar; };
+function rowOf(id, name, list, q) {
+  const few = q ? Infinity : touch ? 16 : id === 'recent' ? 30 : Infinity; // the full list is one tap away
+  return el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, !q ? el('a', { href: '#/list/' + id }, name, arrow()) : name)), id === 'recent' && !q ? spans() : null,
+    list.length ? el('div', { class: 'rail' + (q ? ' open' : ''), 'data-id': id }, ...list.slice(0, few).map((g) => card(g, id)), list.length > few ? el('a', { class: 'rest', href: '#/list/' + id }, 'See all ' + list.length, arrow()) : null) : el('p', { class: 'note' }, 'Nothing you can play came out in this time. Try a longer one.'));
+}
 function drawList(id, name, all) {
   drawHero([]); document.title = name;
   const dollars = (g) => Number((g.now || '').replace(/[^0-9.]/g, '')) || 0;
@@ -470,13 +488,13 @@ function drawList(id, name, all) {
   if (id === 'sale') {
     const list = order === 'popular' ? all : [...all].sort(order === 'cheap' ? (a, b) => dollars(a) - dollars(b) : (a, b) => b.off - a.off);
     body = [el('div', { class: 'sorts', role: 'group', 'aria-label': 'Sort by' }, ...[['popular', 'Most popular'], ['off', 'Biggest discount'], ['cheap', 'Lowest price']].map(([k, label]) => el('button', { 'data-sort': k, 'aria-pressed': order === k, onclick: () => { order = k; draw(); document.querySelector(`[data-sort=${k}]`).focus({ preventScroll: true }); } }, label))), el('div', { class: 'all' }, ...list.map((g) => card(g, id)))];
-  } else if (['owned', 'trending', 'popular', 'hidden'].includes(id)) body = [el('div', { class: 'all', style: 'margin-top:28px' }, ...all.map((g) => card(g, id)))];
+  } else if (['owned', 'trending', 'popular', 'hidden', 'recent'].includes(id)) body = [id === 'recent' ? spans() : null, el('div', { class: 'all', style: 'margin-top:28px' }, ...all.map((g) => card(g, id)))];
   else {
     const months = new Map();
     for (const g of all) { const k = !g.date ? 'No date yet' : left(g) < 0 && id !== 'released' ? 'Out now' : day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }); months.set(k, [...(months.get(k) || []), g]); }
     body = [...months].flatMap(([k, l]) => [el('h3', { class: 'month' }, k), el('div', { class: 'all' }, ...l.map((g) => card(g, id)))]);
   }
-  $('#main').replaceChildren(el('section', { class: 'page', id }, backButton(route.view === 'mine' ? '#/mine' : '#/'), el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. The new and upcoming games people look at most on IGDB.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.' }[id] || '')), ...(all.length ? body : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
+  $('#main').replaceChildren(el('section', { class: 'page', id }, backButton(route.view === 'mine' ? '#/mine' : '#/'), el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. The new and upcoming games people look at most on IGDB.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.', recent: '. The ones most people were waiting for come first.' }[id] || '')), ...(all.length || id === 'recent' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
 }
 /* ---------- Colours from the cover ---------- */
 const themes = {};
@@ -596,7 +614,7 @@ function draw() {
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const all = !!find.trim(), up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
   const sales = data.sale, on = (...p) => [...dated, ...undated].filter((g) => p.some((x) => g.platforms.includes(x)));
-  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to PlayStation', on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'Saved', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
+  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to PlayStation', on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'Saved', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
   const q = find.trim().toLowerCase(), scroll = {}, page = !q && route.list && every.find((x) => x[0] === route.list);
   if (page) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view)); return drawList(...page); }
   document.querySelectorAll('.rail').forEach((r) => { scroll[r.dataset.id] = r.scrollLeft; });
@@ -609,15 +627,13 @@ function draw() {
   for (const [id, name, all] of secs) {
     if (!q && id === 'owned') out.push(shelfPart());
     const list = q ? all.filter((g) => g.title.toLowerCase().includes(q) && !seen.has(g.id) && seen.add(g.id)) : all;
-    if (!list.length) {
+    if (!list.length && (q || id !== 'recent' || !data.recent.length)) {
       if (q || !['mine', 'owned'].includes(id) || (id === 'owned' && (data.owned.failed || data.owned.none))) continue;
       out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, name)), el('p', { class: 'note' }, id === 'mine' ? 'Tap the bookmark on any game to keep it here.' : data.owned.connected ? 'Steam connected, but it shared no games. In Steam, set Game details to Public under Privacy Settings.' : 'Not connected yet. Follow the Steam steps in README.md to see the games you own and your hours played.')));
       shown.push([id, name]); continue;
     }
     shown.push([id, name]);
-    const wide = q, few = touch && !q ? 16 : Infinity; // phones: the full list is one tap away
-    out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, !q ? el('a', { href: '#/list/' + id }, name, arrow()) : name)),
-      el('div', { class: 'rail' + (wide ? ' open' : ''), 'data-id': id }, ...list.slice(0, few).map((g) => card(g, id)), list.length > few ? el('a', { class: 'rest', href: '#/list/' + id }, 'See all ' + list.length, arrow()) : null)));
+    out.push(rowOf(id, name, list, q));
   }
   if (q && !shown.length) out.push(el('p', { class: 'note pad', role: 'status' }, 'No match in these lists for “' + find.trim() + '”.'));
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', !q && b.dataset.view === view));

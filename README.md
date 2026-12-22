@@ -12,6 +12,7 @@ The Steam store and Game Pass feeds are not officially documented for outside us
 
 - **Game pages:** descriptions, trailers and screenshots come from Steam, or from Microsoft for games only found on Game Pass.
 - **Logos** (`public/logos.svg`): Simple Icons, plus the Switch 2 logo from Wikimedia Commons. All white, sized to look equal. Services are text chips on the cover.
+- **Released in the last …:** the most awaited games of the past 2 weeks, 1, 3 or 6 months, or year. The choice is remembered in the browser.
 - **My page:** your saved and hidden games, and a shelf with your consoles and subscriptions, saved in `data/setup.json`.
 - **Options menu (the three dots on a game):** save it, hide it, or open its page in the stores that sell it. Hidden games are left out of every list and kept under Hidden in My page.
 - **Preferences**, a panel opened from My page, also holds your preferred platform, titles, dates, and whether news and platforms show as stickers, text or not at all.

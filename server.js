@@ -118,15 +118,19 @@ async function igdbSoon() {
   return [...dated, ...open].map(igdbGame);
 }
 // Trending: most viewed on IGDB, kept to new or upcoming games that people follow. Popular: most marked as being played. Released: the last 60 days.
+// Recent: the past year, the most followed games first. Asked for in steps, so a short range has enough games too.
 async function igdbCharts() {
-  if (!igdbReady()) return { trending: [], popular: [], released: [] };
+  if (!igdbReady()) return { trending: [], popular: [], released: [], recent: [] };
   const now = Math.floor(Date.now() / 1000), day = 86400, fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,screenshots.image_id,first_release_date,hypes,total_rating_count,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
   const only = 'cover != null & version_parent = null & (themes = null | themes != (42)) & platforms = (6,14,3,48,167,49,169,130,508)';
   const ranked = async (type, extra) => { const top = await igdb('popularity_primitives', `fields game_id,value; where popularity_type = ${type}; sort value desc; limit 400;`), ids = [...new Set(top.map((x) => x.game_id))]; if (!ids.length) return []; const l = await igdb('games', `${fields} where id = (${ids.join(',')}) & ${only}${extra}; limit 400;`); return l.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).slice(0, 40); };
   const tidy = (g) => { const x = igdbGame(g), first = g.first_release_date; return first && first <= now ? { ...x, date: new Date(first * 1000).toISOString().slice(0, 10), dateText: '' } : x; };
   const trending = await ranked(1, ` & (first_release_date > ${now - 180 * day} | (first_release_date = null & hypes > 40)) & hypes > 8`), popular = await ranked(3, ` & first_release_date <= ${now}`);
   const released = await igdb('games', `${fields} where ${only} & first_release_date > ${now - 60 * day} & first_release_date <= ${now} & hypes > 5; sort hypes desc; limit 60;`);
-  return { trending: trending.map(tidy), popular: popular.map(tidy), released: released.map(tidy).sort((a, b) => b.date.localeCompare(a.date)) };
+  const recent = [], steps = [0, 14, 31, 92, 183, 365];
+  for (let i = 1; i < steps.length; i++) recent.push(...await igdb('games', `${fields} where ${only} & first_release_date > ${now - steps[i] * day} & first_release_date <= ${now - steps[i - 1] * day} & hypes > 3; sort hypes desc; limit 40;`));
+  recent.sort((a, b) => (b.hypes || 0) - (a.hypes || 0));
+  return { trending: trending.map(tidy), popular: popular.map(tidy), recent: recent.map(tidy), released: released.map(tidy).sort((a, b) => b.date.localeCompare(a.date)) };
 }
 async function igdbPlatforms(appids) {
   if (!igdbReady() || !appids.length) return {};
@@ -221,7 +225,7 @@ async function allData() {
     safe('Your Steam library', cached('owned', HOUR, ownedGames), { connected: false, games: [], failed: true }),
     safe('PlayStation and Switch games from IGDB', cached('igdb', 6 * HOUR, igdbSoon), []),
     safe('PS Plus games', cached('psplus', 24 * HOUR, psPlus), []),
-    safe('Trending and popular games from IGDB', cached('charts', 6 * HOUR, igdbCharts), { trending: [], popular: [], released: [] }),
+    safe('Trending and popular games from IGDB', cached('charts2', 6 * HOUR, igdbCharts), { trending: [], popular: [], released: [], recent: [] }),
   ]);
   const appids = [...new Set([...soon, ...sale].map((g) => g.appid))].sort((a, b) => a - b);
   const extra = problems.some((p) => p.includes('IGDB')) ? {} : await safe('Extra platforms from IGDB', cached('plat:' + appids.join(), 24 * HOUR, () => igdbPlatforms(appids)), {});
@@ -234,7 +238,7 @@ async function allData() {
   const upcoming = [...steamSoon, ...gpOnly, ...igdbList.filter((g) => !known.has(key(g.title)) && known.add(key(g.title))).map(mark)].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   // Use the version we already have when there is one, so a game keeps its price and one bookmark.
   const listed = new Map([...sale.map(mark), ...upcoming].map((g) => [key(g.title), g])), chart = (l) => l.map((g) => { const x = listed.get(key(g.title)); return x ? { ...x, date: x.date || g.date } : mark(g); });
-  const lists = { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), sale: sale.map(mark), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')) };
+  const lists = { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), recent: chart(charts.recent), sale: sale.map(mark), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')) };
   const ids = [...new Set(Object.values(lists).flat().map((g) => g.id))].sort();
   const shops = await safe('Store links from IGDB', cached('shops:' + ids.join(), 24 * HOUR, () => shopLinks(ids)), {});
   shopsNow = shops;
