@@ -157,13 +157,14 @@ async function openUp(box, href) {
     if (themes[id]) { layer.classList.add('themed'); for (const k in themes[id]) layer.style.setProperty('--' + k, themes[id][k]); } // the page's own colours from the start
     const s = item.sheet, size = Math.min(innerWidth * .84 / s.w, innerHeight * .66 / s.h), probe = { x: 0, y: 0, w: 1000 }, unit = kit.spot(probe, 1, s.y).x - kit.spot(probe, 0, s.y).x, w = size / unit * 1000, mid = kit.spot({ x: 0, y: 0, w }, 0, s.y), to = { x: innerWidth / 2 - mid.x, y: innerHeight * .5 - mid.y, w }, view = { x: from.left, y: from.top, w: from.width };
     const p1 = kit.spot(to, -s.w / 2, s.y + s.h / 2), p2 = kit.spot(to, s.w / 2, s.y - s.h / 2), wide = document.documentElement.clientWidth, tall = Math.min(innerHeight * .78, 720), A = { x: p1.x, y: p1.y, w: p2.x - p1.x, h: p2.y - p1.y }, B = { x: 0, y: 0, w: wide, h: tall };
-    let seats = null, frames = [];
+    let seats = null, frames = []; const cut = (o) => `polygon(${s.edge.map((q) => q[o] + '% ' + q[o + 1] + '%').join(',')})`; // the picture starts in the shape of the open case
     if (pic) { // draw everything once before anything moves, so nothing has to load halfway
       const a = fill(img, A), b = fill(img, { ...B, h: tall - 3 }); paper.append(img, film, shade); film.style.background = item.tint; Object.assign(paper.style, { width: wide + 'px', height: tall + 'px' }); Object.assign(img.style, { width: b.w + 'px', height: b.h + 'px' });
       // The frame and the picture in it grow together. Worked out step by step ahead of time, so the browser can play it smoothly even while the page loads.
       const steps = Array.from({ length: 41 }, (_, i) => { const t = i / 40, p = 1 - (1 - t) ** 3.2, m = (q) => mix(A[q], B[q], p), n = (q) => mix(a[q], b[q], p), sx = m('w') / wide, sy = m('h') / tall, k = n('w') / b.w;
         return [`translate(${m('x')}px,${m('y')}px) scale(${sx},${sy})`, `translate(${(n('x') - m('x')) / sx}px,${(n('y') - m('y')) / sy}px) scale(${k / sx},${k / sy})`, `translate(${n('x') - a.x * n('w') / a.w}px,${n('y') - a.y * n('w') / a.w}px) scale(${n('w') / a.w})`]; });
       frames = [paper, img, shell].map((n, i) => { n.style.transform = steps[0][i]; return [n, steps.map((x) => ({ transform: x[i] }))]; });
+      paper.style.clipPath = cut(0);
       item.show('case'); kit.stage(shell, item, { open: 1, view: to }); item.show('game'); kit.stage(game, item, { open: 1, view: to }); seats = item.seats.map((n) => kit.seatOf(to, n)); item.show('all');
     }
     kit.stage(canvas, item, { ...start, out: 0, view, ground: 1 }); canvasIn(box).style.visibility = 'hidden'; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
@@ -175,7 +176,7 @@ async function openUp(box, href) {
     let grown = null; layer.style.pointerEvents = 'none'; document.documentElement.classList.add('opening-now');
     if (whole) { // The picture leaves the case and grows into the top of the page, while the case fades off it.
       dim.style.opacity = paper.style.opacity = shell.style.opacity = game.style.opacity = 1; canvas.style.opacity = 0; const o = { duration: 620, fill: 'forwards' }, soft = { ...o, easing: 'ease-in-out' };
-      grown = Promise.all(frames.map(([n, k]) => n.animate(k, o).finished)); shell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }); film.animate([{ opacity: 1 }, { opacity: 0 }], soft); shade.animate([{ opacity: 0 }, { opacity: 1 }], soft);
+      grown = Promise.all(frames.map(([n, k]) => n.animate(k, o).finished)); paper.animate([{ clipPath: cut(0) }, { clipPath: cut(2) }], { duration: 300, easing: 'ease-out', fill: 'forwards' }); shell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }); film.animate([{ opacity: 1 }, { opacity: 0 }], soft); shade.animate([{ opacity: 0 }, { opacity: 1 }], soft);
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     }
     // The page loads underneath at the same time. Its words, cover, disc and cards sit above the growing picture and move in right away.
