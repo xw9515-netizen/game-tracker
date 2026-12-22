@@ -1,5 +1,6 @@
 // Draws games as physical copies. One shared 3D renderer paints every card, so a page of covers stays light.
 import * as T from 'three';
+import { stateOf } from './state.js';
 import { SERVICE } from './services.js';
 import { dress } from './skins.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -151,7 +152,7 @@ const dateOf = (g) => g.date ? new Date(g.date + 'T00:00:00Z').toLocaleDateStrin
 // ---- Paper labels: days to go, out now, or on sale ----
 const MONO = (z, b = 600) => `${b} ${z}px "IBM Plex Mono"`;
 const shortDay = (g, year) => g.date ? new Date(g.date + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) }).toUpperCase() : 'NO DATE YET';
-export const stateOf = (g) => { if (g.off) return { kind: 'sale', big: '-' + g.off + '%', word: 'OFF', now: g.now, was: g.was }; if (!g.date) return { kind: 'tba', big: 'SOON', word: 'NO DATE YET' }; const n = Math.round((new Date(g.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5); return n > 1 ? { kind: 'wait', big: String(n), word: 'DAYS TO GO' } : n === 1 ? { kind: 'wait', big: '1', word: 'DAY TO GO' } : n === 0 ? { kind: 'out', big: 'TODAY', word: 'IT IS OUT' } : { kind: 'out', big: 'OUT', word: 'NOW' }; };
+export { stateOf };
 const INK = '#26262b', RED = '#c3261d';
 const grain = (x, w, h, base) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 260; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1); } };
 const cut = (x, path) => { x.globalCompositeOperation = 'destination-in'; x.globalAlpha = 1; x.fillStyle = '#000'; x.beginPath(); path(); x.fill(); x.globalCompositeOperation = 'source-over'; };
@@ -267,6 +268,9 @@ const REAL = {
   'Switch 2': { w: 1.162, h: 1.9, d: .123, shell: { color: '#e4000f', opacity: .92 }, inside: '#7a0a12', band: .105, paper: '#e60012', ink: '#fff', spine: '#e60012' },
   PC: { w: 1.3, h: 1.83, d: .135, shell: { color: '#0b0c0f', opacity: 1 }, inside: '#17181c', band: .07, paper: '#0b0c0f', ink: '#fff', label: 'PC', spine: '#0b0c0f' },
 };
+// PS5 cases have a white band, PS4 cases a blue one. A game on both says both.
+const PS4 = { label: 'PS4', paper: '#0f4bbf', ink: '#fff' };
+const realOf = (p, g) => p !== 'PlayStation' ? REAL[p] : { ...REAL[p], ...(!g.ps?.length ? { label: 'PlayStation' } : g.ps.length > 1 ? { label: 'PS4 | PS5' } : g.ps[0] === 'PS4' ? PS4 : {}) };
 const DESK = ['PC', 'Mac', 'Linux'];
 export const soloOf = (g) => { const p = g.platforms || []; return !p.length ? (String(g.id)[0] === 's' ? 'PC' : null) : p.every((q) => DESK.includes(q)) ? 'PC' : p.length === 1 && REAL[p[0]] ? p[0] : null; };
 // The art decides the size. The box is cut so the whole cover fits, using the closest of these shapes when it is within 4%:
@@ -311,7 +315,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       return async (info) => { const shots = (await Promise.all((info.shots || []).slice(0, 6).map((q) => pic(q.small)))).filter(Boolean); const old = skin.map; skin.map = backArt(g, info, wide || img, shots, on, first.mine || [], m, tall, bg, cards); old.dispose(); };
     };
     if (['still', 'rise', 'side', 'open', 'flip', 'spread'].includes(kind)) {
-      const solo = soloOf({ ...g, platforms: first.all || g.platforms }), art = img || wide, k = { edge: EVEN, ...(solo ? { ...REAL[solo], ...(CARDS.includes(solo) ? SLIM : ONE) } : { ...sized({ d: D }, first.shape || shapeOf(img)), shell: { color: RIM, opacity: 1 }, inside: LINING }) }, { w: bw, h: bh, d: bd } = k, mine = first.mine || [], on = flow(first.all || g.platforms).map((q) => q.p), list = on.length ? on : ['PC'], discs = list.filter((p) => !CARDS.includes(p)), chips = list.filter((p) => CARDS.includes(p)), both = discs.length && chips.length;
+      const solo = soloOf({ ...g, platforms: first.all || g.platforms }), art = img || wide, k = { edge: EVEN, ...(solo ? { ...realOf(solo, g), ...(CARDS.includes(solo) ? SLIM : ONE) } : { ...sized({ d: D }, first.shape || shapeOf(img)), shell: { color: RIM, opacity: 1 }, inside: LINING }) }, { w: bw, h: bh, d: bd } = k, mine = first.mine || [], on = flow(first.all || g.platforms).map((q) => q.p), list = on.length ? on : ['PC'], discs = list.filter((p) => !CARDS.includes(p)), chips = list.filter((p) => CARDS.includes(p)), both = discs.length && chips.length;
       const shell = mat(new T.MeshPhysicalMaterial({ color: k.shell.color, roughness: .24, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8, transparent: k.shell.opacity < 1, opacity: k.shell.opacity })), inner = new T.Group(); inner.position.y = (bh - H) / 2; group.add(inner);
       const half2 = halves[[bw, bh, bd].map((v) => v.toFixed(3)).join('/')] ||= slab(bw, bh, bd / 2), look2 = solo && LOOK[solo][2];
       const print = solo ? realFront(art, g, k, look2, m, q) : sheet(Math.round(1000 * q), Math.round(1000 * q * (bh - .055) / (bw - .055)), (x, w, h) => { if (art) cover(x, art, 0, 0, w, h); else plain(x, g.title, 0, 0, w, h); });
@@ -403,7 +407,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       if (kind === 'open') { const door = new T.Group(), lid = new T.Group(), lining = flat(sheet(8, 8, (x, w, h) => { x.fillStyle = k.inside; x.fillRect(0, 0, w, h); }), bw - .055, bh - .055); lining.geometry = leaf(bw - .055, bh - .055); geos.push(lining.geometry); lid.add(mesh(half2, shell, 0, 0, bd / 4), ...faces(), lining); lining.rotation.y = Math.PI; lining.position.z = -.0012; lid.position.x = bw / 2; door.position.x = -bw / 2; door.add(lid); const ins = inside(.002, false); inner.add(mesh(half2, shell, 0, 0, -bd / 4), sp, door, ins);
         pose = (out) => { door.rotation.y = -out * 2.25; inner.position.x = out * .2; inner.scale.setScalar(1 - out * .08 - Math.sin(Math.min(1, Math.max(0, out)) * Math.PI) * .1); ins.visible = out > .01; }; }
       if (kind === 'flip') { whole(); inner.add(inside(-bd / 2 - .002, true)); pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
-      return { group, own, geos, pose, back, ...extra, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
+      return { group, own, geos, pose, back, ...extra, drawn: !!img, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
     }
     if (['band', 'split', 'fan', 'tabs', 'mould', 'cards', 'clear', 'sign', 'wave', 'melt', 'glow', 'crown', 'lamp', 'ink', 'rise', 'spill', 'hush', 'line', 'wake', 'slim', 'slimmer', 'flush', 'wide', 'snug', 'inset', 'match', 'pop', 'night', 'snow', 'jet'].includes(kind)) {
       const fam = families(g.platforms.length ? g.platforms : ['PC'], first), dark = '#20242c', every = [{ color: dark, on: fam.flatMap((f) => f.on) }];

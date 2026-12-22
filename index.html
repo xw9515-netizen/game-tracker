@@ -8,7 +8,7 @@
 /* No server here: lists come from files, and your games and setup stay in this browser. */
 window.noServer = true;
 (() => {
-  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'gamePass', 'services', 'price', 'esrb', 'url'];
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
   const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };
@@ -47,6 +47,7 @@ header button svg{width:22px;height:22px;flex:none}#who i{display:flex;align-ite
 .dots i::after{content:"";display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:0 50%;background:#fff}.dots [aria-current] i::after{transform:none}
 .lead.play .dots [aria-current] i::after{animation:fill 14s linear}
 .lead.play.hold .dots [aria-current] i::after{animation-play-state:paused}
+@media(hover:none){.lead.play .dots [aria-current] i::after{animation:none}} /* a bar that never stops keeps a phone's screen redrawing */
 @keyframes fill{from{transform:scaleX(0)}to{transform:none}}
 .lead::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(90deg,rgba(13,14,18,.86),rgba(13,14,18,.5) 32%,transparent 58%),linear-gradient(0deg,var(--bg) 6%,rgba(13,14,18,.82) 26%,rgba(13,14,18,.12) 62%,rgba(13,14,18,.6) 100%)}
 .lead .acts{margin-top:18px}.lead .acts .btn{margin:0}.lead .txt{position:relative;z-index:1;max-width:680px}
@@ -68,9 +69,12 @@ section.row{margin-top:60px}
 .box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .off{position:absolute;left:8px;bottom:14px;padding:4px 9px;border-radius:4px;background:#C6F24E;color:#0D0E12;font-size:15px;font-weight:700}
 .save{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(6px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center}
-/* the options menu: its button shows on hover with a mouse, always on touch */
+/* the options menu: its button shows on the cover on hover with a mouse */
 .opts{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(56px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center;z-index:1;opacity:0;transition:opacity .15s,background .15s}
-.card:hover .opts,.card:focus-within .opts,.opts[aria-expanded=true]{opacity:1}.opts:hover,.opts[aria-expanded=true]{background:#0D0E12}.opts path,.more path{stroke-width:3.6}@media(hover:none){.opts{opacity:1}}
+.card:hover .opts,.card:focus-within .opts,.opts[aria-expanded=true]{opacity:1}.opts:hover,.opts[aria-expanded=true]{background:#0D0E12}.opts path,.more path{stroke-width:3.6}@media(hover:none){.opts{opacity:1}
+/* on touch it leaves the cover: plain dots at the end of the title's first line */
+.shelf .card .opts{top:100%;bottom:auto;right:calc(-13px + var(--rr,0%));background:none;color:var(--soft)}.shelf .card .opts[aria-expanded=true]{color:#fff}.shelf .card .opts svg{width:20px;height:20px}
+.shelf .card:has(.opts) :is(h3,p){padding-right:26px}.shelf.bare .rail{padding-bottom:40px}}
 .btn.more{width:48px;padding:0;justify-content:center}.btn.more svg{margin:0;font-size:22px}
 .menu{position:fixed;inset:auto;margin:0;min-width:210px;padding:6px;border:1px solid #3A3E49;border-radius:14px;background:#24272F;color:#F3F4F6;box-shadow:0 14px 40px rgba(0,0,0,.6)}
 .menu button,.menu a{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border-radius:9px;color:inherit;font-size:15px;font-weight:600;text-align:left;text-decoration:none}.menu i{display:flex;justify-content:center;flex:none;width:20px;font-size:18px}.menu i svg{width:auto;height:1em}.menu .cap{margin:6px 14px 0;padding:12px 0 6px;border-top:1px solid #3A3E49;color:var(--soft);font-size:13px;font-weight:600}.menu{max-height:calc(100vh - 24px);overflow:auto}
@@ -112,6 +116,7 @@ dialog[open]{display:flex;align-items:center;justify-content:center}dialog img{m
 dialog button{position:absolute;width:52px;height:52px;border-radius:26px;background:rgba(40,42,50,.85);color:#fff;display:flex;align-items:center;justify-content:center}
 dialog .x{top:16px;right:16px}dialog .p{left:16px;bottom:16px}dialog .n{right:16px;bottom:16px}
 .logos{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:9px;font-size:18px;color:#E6E8EC}.logos svg,.btn svg{display:block;height:1em;flex:none}
+.which{display:inline-flex;align-items:center;gap:7px;font-weight:600}.which svg{font-size:18px}.lead .which,.facts .which{font-size:16px}.lead .which svg,.facts .which svg{font-size:22px}
 .lead .logos{font-size:22px;gap:14px;margin-top:12px;color:#fff}.facts .logos{font-size:22px;gap:10px 14px}
 .svc{display:flex;flex-wrap:wrap;gap:5px}.svc span{padding:3px 8px;border-radius:5px;background:rgba(13,14,18,.82);color:#fff;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
 .box .svc{position:absolute;left:8px;top:8px;right:8px;pointer-events:none}.lead .svc{margin-bottom:10px}.lead .svc span,.facts .svc span{background:#fff;color:#0D0E12;font-size:14px;line-height:20px;padding:3px 10px}.facts .svc{margin-top:5px}
@@ -206,8 +211,7 @@ body>header button{justify-content:center;gap:0;min-width:44px;font-size:16px;co
 body>header button span{max-width:0;overflow:hidden;opacity:0;transition:max-width .28s ease-out,margin .28s ease-out,opacity .2s}body>header button[aria-pressed=true] span{max-width:90px;margin-left:8px;opacity:1}
 /* behind it the page melts away: three blurs, each stronger and starting lower, then a soft tint so the labels stay readable */
 .haze{display:block;position:fixed;inset:auto 0 0;z-index:62;height:calc(var(--dock) + 44px);pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
-.haze i{position:absolute;inset:0;-webkit-backdrop-filter:blur(var(--b));backdrop-filter:blur(var(--b));-webkit-mask:linear-gradient(transparent var(--from),#000 var(--to));mask:linear-gradient(transparent var(--from),#000 var(--to))}
-.haze i:nth-child(1){--b:2px;--from:0%;--to:30%}.haze i:nth-child(2){--b:6px;--from:22%;--to:55%}.haze i:nth-child(3){--b:14px;--from:45%;--to:85%}
+.haze i{position:absolute;inset:0;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);-webkit-mask:linear-gradient(transparent,#000 60%);mask:linear-gradient(transparent,#000 60%)} /* one layer: each extra one is redrawn on every frame of a scroll */
 .haze::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent,color-mix(in oklab,var(--foot) 50%,transparent) 45%,color-mix(in oklab,var(--foot) 80%,transparent) 72%,var(--foot) calc(100% - 12px))}
 /* Safari colours its address bar from a solid strip at the very bottom of the page, so the blur ends in that same colour */
 :root{--foot:#1B1E29}.themed{--foot:var(--panel)}.foot{display:block;position:fixed;left:0;bottom:0;z-index:64;width:100%;height:12px;background-color:var(--foot);pointer-events:none}
@@ -215,7 +219,7 @@ body>header button span{max-width:0;overflow:hidden;opacity:0;transition:max-wid
 </style>
 </head>
 <body>
-<div class="haze" aria-hidden="true"><i></i><i></i><i></i></div><div class="foot" aria-hidden="true"></div>
+<div class="haze" aria-hidden="true"><i></i></div><div class="foot" aria-hidden="true"></div>
 <header><h1 class="sr">Game tracker</h1><button data-view="discover" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Discover</span></button><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
 <div id="quick" popover aria-label="Preferences" role="dialog"></div>
 <section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
@@ -237,7 +241,7 @@ const nice = (g, long) => g.date ? day(g).toLocaleDateString('en-US', { timeZone
 const inDays = (n) => n <= 0 ? 'out today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days';
 // Hidden games are left out of every list and kept under Hidden in My page. A game is either saved or hidden, never both: hiding a saved game takes it off the list.
 const isHidden = (id) => (setup.hidden || []).some((h) => h.id === id);
-const KEEP = ['id', 'title', 'date', 'dateText', 'poster', 'wide', 'platforms', 'esrb', 'url'];
+const KEEP = ['id', 'title', 'date', 'dateText', 'poster', 'wide', 'platforms', 'ps', 'esrb', 'url'];
 async function hide(g, on = true, kept) {
   const from = whole(g.id) || g, rest = (setup.hidden || []).filter((h) => h.id !== g.id);
   await saveSetup({ ...setup, hidden: on ? [Object.fromEntries(KEEP.filter((k) => from[k] != null).map((k) => [k, from[k]])), ...rest] : rest });
@@ -308,7 +312,8 @@ function tailor() {
 const servicesOf = (g) => (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !setup.services.length || setup.services.includes(x));
 // Shown only until the case is drawn, or when it cannot be. On the case itself they are stickers.
 const chips = (g) => { const l = (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : []; return l.length ? el('div', { class: 'svc' }, ...l.map((x) => el('span', {}, x))) : null; };
-const logos = (g, all) => el('div', { class: 'logos' }, ...g.platforms.filter((p) => LOGO[p] && (all || iHave(p))).map((p) => svgUse(...LOGO[p])));
+const psName = (g) => g.ps?.length ? g.ps.join(' and ') : 'PlayStation';
+const logos = (g, all) => el('div', { class: 'logos' }, ...g.platforms.filter((p) => LOGO[p] && (all || iHave(p))).map((p) => p === 'PlayStation' && g.ps?.length ? el('span', { class: 'which' }, svgUse(LOGO[p][0]), psName(g)) : svgUse(...LOGO[p])));
 // Shops that carry this game, the preferred console's first. Shops for consoles you don't own are left out, like everything else.
 const SHOPS = { Steam: ['steam', 'Steam', COMPUTER], Xbox: ['xbox', 'Xbox', ['Xbox', 'PC']], PlayStation: ['playstation', 'PlayStation Store', ['PlayStation']], Nintendo: ['nintendoswitch', 'Nintendo Store', ['Switch', 'Switch 2']], Epic: ['epic', 'Epic Games', COMPUTER], GOG: ['gog', 'GOG', COMPUTER] };
 function shops(g, more) {
@@ -335,7 +340,7 @@ function card(g, kind) {
       away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark())),
     el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
-    setup.badges === 'text' ? el('p', {}, [...g.platforms, ...servicesOf(g)].join(', ')) : null,
+    setup.badges === 'text' ? el('p', {}, [...g.platforms.map((p) => p === 'PlayStation' ? psName(g) : p), ...servicesOf(g)].join(', ')) : null,
     logos(g),
     kind !== 'owned' && g.owned ? el('p', {}, 'You own this') : null,
     away ? el('button', { class: 'unhide', 'aria-label': 'Unhide ' + g.title, onclick: () => hide(g, false) }, 'Unhide') : null));
@@ -412,13 +417,13 @@ function showSlide() {
 }
 let spent = 0, last = performance.now(), over = false, drag = null;
 setInterval(() => {
-  const t = performance.now(), dt = Math.min(t - last, 400); last = t;
+  const t = performance.now(), dt = Math.min(t - last, touch ? 1500 : 400); last = t;
   const box = $('#hero'), hold = over || document.hidden || box.contains(document.activeElement) && document.activeElement.matches(':focus-visible') || box.getBoundingClientRect().bottom < 120;
   box.classList.toggle('hold', hold);
   if (clip?.getAttribute('src')) { const run = playing && !document.hidden && box.getBoundingClientRect().bottom > 120; if (run && clip.paused) clip.play().catch(() => {}); else if (!run && !clip.paused) clip.pause(); }
   if (!playing || hold || box.hidden || slides.length < 2) return;
   if ((spent += dt) >= HOLD) go(at + 1);
-}, 200);
+}, touch ? 1000 : 200);
 // Only the text and controls hold the slide, so resting the mouse on the art does not freeze it.
 $('#hero').onpointermove = (e) => { over = e.pointerType === 'mouse' && !!e.target.closest('.acts, .ctl'); };
 $('#hero').onpointerleave = () => { over = false; };
@@ -628,7 +633,7 @@ addEventListener('hashchange', () => {
 const greeted = new Set();
 const watcher = new IntersectionObserver((list) => list.forEach((x) => {
   if (!x.isIntersecting) return; watcher.unobserve(x.target); greeted.add(x.target.id);
-  [...x.target.querySelectorAll('.card')].slice(0, 14).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(36px) scale(.96)' }, {}], { duration: 560, delay: i * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+  [...x.target.querySelectorAll('.card')].slice(0, touch ? 3 : 14).forEach((c, i) => c.animate([{ opacity: 0, transform: touch ? 'translateY(16px)' : 'translateY(36px) scale(.96)' }, {}], { duration: touch ? 300 : 560, delay: i * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
 }), { rootMargin: '0px 0px -6% 0px' });
 const greet = () => { if (!calm.matches) document.querySelectorAll('section.row').forEach((r) => { if (r.id === 'near' || !greeted.has(r.id)) watcher.observe(r); }); };
 let held = null;
@@ -642,10 +647,20 @@ $('#main').addEventListener('pointermove', (e) => {
 });
 $('#main').addEventListener('pointerleave', letGo);
 
+// The main page is kept while you look at a game, so going back does not build every card again.
+let shownMain = null, keptMain = null;
+const mainStamp = () => [data, setup, Object.keys(lib).join(), span()[0], new Date().toDateString()];
 function draw() {
+  if (shownMain) { keptMain = { stamp: shownMain, nodes: [...$('#main').children], rails: [...document.querySelectorAll('#main .rail')].map((r) => [r, r.scrollLeft]) }; shownMain = null; }
   themeFor(route.game && !find.trim() ? lookup(route.game) : null);
   if (route.game) return drawGame();
   document.title = 'Games'; view = route.view;
+  const plain = !find.trim() && !route.list && view === 'discover', now = plain && mainStamp();
+  if (plain && featured && keptMain?.stamp.every((x, i) => x === now[i])) {
+    drawHero(featured); document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
+    $('#main').replaceChildren(...keptMain.nodes); keptMain.rails.forEach(([r, x]) => { r.scrollLeft = x; }); shownMain = now; keptMain = null; return greet();
+  }
+  keptMain = plain ? null : keptMain;
   const fresh = new Map([...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const all = !!find.trim(), up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
@@ -673,7 +688,7 @@ function draw() {
   }
   if (q && !shown.length) out.push(el('p', { class: 'note pad', role: 'status' }, 'No match in these lists for “' + find.trim() + '”.'));
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', !q && b.dataset.view === view));
-  $('#main').replaceChildren(...out);
+  $('#main').replaceChildren(...out); if (plain) shownMain = now;
   document.querySelectorAll('.rail').forEach((r) => { r.scrollLeft = scroll[r.dataset.id] || 0; });
   greet();
 }
