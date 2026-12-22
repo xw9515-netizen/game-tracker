@@ -12,7 +12,7 @@ const same = (a, b) => JSON.stringify(plain(a || {})) === JSON.stringify(plain(b
 export async function connect(cloud) {
   while (!raw) await new Promise((r) => setTimeout(r, 100)); // the page's own data comes first
   let user = null, stop = null, turn = Promise.resolve(), trouble = false;
-  const redraw = () => { button(); if (route.setup && !find.trim()) draw(); };
+  const redraw = () => { button(); if (view === 'mine' && !route.game && !route.list && !find.trim()) draw(); fillQuick(); };
   const failed = () => { if (!trouble) { trouble = true; redraw(); } };
   const put = (change) => { if (user) cloud.put(user.uid, change).then(() => { if (trouble) { trouble = false; redraw(); } }, failed); };
 
@@ -35,9 +35,8 @@ export async function connect(cloud) {
   }
 
   function button() {
-    let b = $('#who'); if (!b) { b = el('button', { id: 'who' }); $('header').append(b); }
-    b.className = user ? 'in' : ''; b.replaceChildren(user ? el('i', { 'aria-hidden': 'true' }, (user.name || user.email || '?').trim()[0].toUpperCase()) : icon('M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500'), user ? 'Account' : 'Sign in');
-    b.onclick = user ? () => { location.hash = '#/setup'; setTimeout(() => $('#account')?.scrollIntoView({ block: 'center' }), 60); } : enter;
+    const old = $('#who').firstElementChild, face = user ? el('i', { 'aria-hidden': 'true' }, (user.name || user.email || '?').trim()[0].toUpperCase()) : icon('M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500');
+    old.replaceWith(face);
   }
   async function enter() {
     try { await cloud.signIn(); } catch (e) {
@@ -56,9 +55,7 @@ export async function connect(cloud) {
   window.account = {
     saved: (id) => put({ library: { [id]: lib[id] || cloud.DROP } }),
     setup: () => put({ setup }),
-    part: () => el('div', { class: 'switch', id: 'account' }, el('span', {}, el('strong', {}, user ? 'Signed in as ' + (user.name || user.email) : 'Keep your games on every device'),
-      el('small', { role: 'status' }, trouble ? 'Your account cannot be reached right now. Changes are kept on this device.' : user ? 'Your games and preferences are kept in your account.' : 'Sign in to save your games and preferences to your Google account.')),
-      el('button', { class: 'btn' + (user ? ' line' : ''), onclick: user ? leave : enter }, user ? 'Sign out' : 'Sign in with Google')),
+    user: () => user, trouble: () => trouble, enter, leave,
   };
   cloud.watch((u) => {
     stop?.(); stop = null; user = u; trouble = false; redraw();

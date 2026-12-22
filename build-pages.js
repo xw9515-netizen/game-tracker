@@ -32,7 +32,7 @@ window.noServer = true;
   write('api/games.json', JSON.stringify({ ...clean, igdb: d.igdb, updated: d.updated, problems: [], owned: { connected: false, failed: false, total: 0, games: [] } }));
   let ok = 0; const missed = [];
   for (const id of ids) { try { write(`api/game/${id}.json`, JSON.stringify(await get('/api/game/' + id))); ok++; } catch { missed.push(id); } }
-  const local = (s) => s.replace(/(["'])\/(boxes|shelf|skins|color|account)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
+  const local = (s) => s.replace(/(["'])\/(boxes|shelf|skins|color|account|services)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
   for (const f of ['boxes.js', 'shelf.js', 'skins.js', 'services.js', 'color.js', 'account.js', 'firebase-config.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')));
   write('logos.svg', fs.readFileSync(path.join(DIR, 'public', 'logos.svg')));
   write('index.html', local(fs.readFileSync(path.join(DIR, 'public', 'index.html'), 'utf8')).replace('</title>\n', '</title>\n' + SHIM));
