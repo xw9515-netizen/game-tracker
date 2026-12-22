@@ -16,7 +16,7 @@ h1,h2,h3,p{margin:0}
 header{position:relative;z-index:2;display:flex;gap:28px;align-items:center;padding:20px var(--pad);height:84px}
 header button{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-size:18px;font-weight:600;color:#D3D6DD;white-space:nowrap}header button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -2px #fff}
 header button svg{width:22px;height:22px;flex:none}#who i{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:50%;background:#fff;color:#0D0E12;font-style:normal;font-size:15px}#account .btn{margin:0;flex:none}
-.find{margin-left:auto;width:220px;min-width:0;min-height:44px;padding:0 16px 0 44px;border:0;border-radius:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E6E8EC' stroke-width='2.200' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 15px 50%/20px no-repeat rgba(66,70,82,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background-color .15s}.find:hover,.find:focus{background-color:rgba(84,89,103,.9)}.find::placeholder{color:#E6E8EC;opacity:1}
+.find{margin-left:auto;width:220px;min-width:0;min-height:44px;padding:0 16px 0 44px;border:0;border-radius:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E6E8EC' stroke-width='2.200' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 15px 50%/20px no-repeat rgba(62,66,78,.94);transition:background-color .15s}.find:hover,.find:focus{background-color:rgba(84,89,103,.9)}.find::placeholder{color:#E6E8EC;opacity:1}
 .lead{position:relative;margin-top:-84px;height:clamp(500px,46vw,680px);display:flex;align-items:flex-end;padding:0 var(--pad) 12px;overflow:hidden}
 .lead[hidden]{display:none}
 .lead .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}.lead .art.on{opacity:1}
@@ -25,10 +25,10 @@ header button svg{width:22px;height:22px;flex:none}#who i{display:flex;align-ite
 .ctl button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:22px}.ctl button:hover{background:rgba(255,255,255,.14)}
 .ctl .dots{display:flex}.ctl .dots button{width:36px;border-radius:0}.ctl .dots button:hover{background:none}
 .dots i{display:block;width:28px;height:4px;border-radius:2px;background:rgba(255,255,255,.4);overflow:hidden}.dots [aria-current] i{background:rgba(255,255,255,.4)}
-.dots i::after{content:"";display:block;height:100%;width:0;background:#fff}.dots [aria-current] i::after{width:100%}
+.dots i::after{content:"";display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:0 50%;background:#fff}.dots [aria-current] i::after{transform:none}
 .lead.play .dots [aria-current] i::after{animation:fill 14s linear}
 .lead.play.hold .dots [aria-current] i::after{animation-play-state:paused}
-@keyframes fill{from{width:0}to{width:100%}}
+@keyframes fill{from{transform:scaleX(0)}to{transform:none}}
 .lead::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(90deg,rgba(13,14,18,.86),rgba(13,14,18,.5) 32%,transparent 58%),linear-gradient(0deg,var(--bg) 6%,rgba(13,14,18,.82) 26%,rgba(13,14,18,.12) 62%,rgba(13,14,18,.6) 100%)}
 .lead .acts{margin-top:18px}.lead .acts .btn{margin:0}.lead .txt{position:relative;z-index:1;max-width:680px}
 .lead p{font-size:17px;line-height:1.5}
@@ -50,8 +50,8 @@ section.row{margin-top:60px}
 .off{position:absolute;left:8px;bottom:14px;padding:4px 9px;border-radius:4px;background:#C6F24E;color:#0D0E12;font-size:15px;font-weight:700}
 .save{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(6px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center}
 /* the options menu: its button shows on hover with a mouse, always on touch */
-.dots{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(56px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center;z-index:1;opacity:0;transition:opacity .15s,background .15s}
-.card:hover .dots,.card:focus-within .dots,.dots[aria-expanded=true]{opacity:1}.dots:hover,.dots[aria-expanded=true]{background:#0D0E12}.dots path,.more path{stroke-width:3.6}@media(hover:none){.dots{opacity:1}}
+.opts{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(56px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center;z-index:1;opacity:0;transition:opacity .15s,background .15s}
+.card:hover .opts,.card:focus-within .opts,.opts[aria-expanded=true]{opacity:1}.opts:hover,.opts[aria-expanded=true]{background:#0D0E12}.opts path,.more path{stroke-width:3.6}@media(hover:none){.opts{opacity:1}}
 .btn.more{width:48px;padding:0;justify-content:center}.btn.more svg{margin:0;font-size:22px}
 .menu{position:fixed;inset:auto;margin:0;min-width:210px;padding:6px;border:1px solid #3A3E49;border-radius:14px;background:#24272F;color:#F3F4F6;box-shadow:0 14px 40px rgba(0,0,0,.6)}
 .menu button,.menu a{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border-radius:9px;color:inherit;font-size:15px;font-weight:600;text-align:left;text-decoration:none}.menu i{display:flex;justify-content:center;flex:none;width:20px;font-size:18px}.menu i svg{width:auto;height:1em}.menu .cap{margin:6px 14px 0;padding:12px 0 6px;border-top:1px solid #3A3E49;color:var(--soft);font-size:13px;font-weight:600}.menu{max-height:calc(100vh - 24px);overflow:auto}
@@ -59,6 +59,7 @@ section.row{margin-top:60px}
 .menu svg{flex:none;width:20px;height:20px}
 .menu :is(button,a):is(:hover,:focus-visible){background:#3A3E49;outline:0}.menu :focus-visible{box-shadow:inset 0 0 0 2px #fff}
 .card.away .box{opacity:.45;transition:opacity .2s}.card.away:hover .box,.card.away:focus-within .box{opacity:1}
+/* the end of a shortened row */.rest{flex:none;align-self:center;display:flex;align-items:center;gap:6px;min-height:52px;padding:0 22px;border-radius:26px;background:#24272F;color:#fff;font-weight:600;white-space:nowrap;text-decoration:none}
 .unhide{min-height:44px;margin-top:8px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.38);font-size:15px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:50;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:6px 6px 6px 20px;border-radius:28px;background:#fff;color:#0D0E12;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5)}.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toast button{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:#0D0E12;color:#fff}.toast :focus-visible{outline-color:#0D0E12}
 .save[aria-pressed=true]{background:#fff;color:#0D0E12}.save[aria-pressed=true] path{fill:currentColor}
@@ -146,7 +147,7 @@ body{transition:background-color .6s}
 .box{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--up,0));transition:transform .25s ease-out,box-shadow .25s}
 .box.held{transition:transform .06s linear,box-shadow .25s;--up:-6px;box-shadow:0 24px 40px -14px #000}
 .box::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.34),transparent 55%)}.box.held::after{opacity:1}
-.lead .art.on{animation:drift 14s ease-out both}@keyframes drift{from{transform:scale(1.09)}to{transform:scale(1)}}
+.lead .art.on{animation:drift 14s ease-out both}@media(hover:none){.lead .art.on{animation:none}}@keyframes drift{from{transform:scale(1.09)}to{transform:scale(1)}}
 .lead .txt.in>*{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}.txt.in>:nth-child(2){animation-delay:.07s}.txt.in>:nth-child(3){animation-delay:.14s}.txt.in>:nth-child(4){animation-delay:.2s}.txt.in>:nth-child(5){animation-delay:.27s}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}}
 .pop svg{animation:pop .45s cubic-bezier(.3,1.8,.5,1)}@keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.3)}}
@@ -273,7 +274,7 @@ function card(g, kind) {
     el('div', { class: 'box', 'data-id': g.id, 'data-as': as },
       el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title }, g.title, picture(g, null, g.poster, g.wide)),
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
-      kind === 'owned' ? null : el('button', { class: 'dots', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),
+      kind === 'owned' ? null : el('button', { class: 'opts', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),
       away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark())),
     el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
@@ -314,13 +315,14 @@ function drawHero(list) {
   }
   showSlide();
 }
+const touch = matchMedia('(hover: none)').matches;
 // Each slide starts on the still art, then its real trailer fades in, muted.
 let clip = null, clipTimer = 0;
 const details = {}, detail = (id) => details[id] ||= fetch('/api/game/' + id).then((r) => { if (!r.ok) throw 0; return r.json(); }).catch((e) => { delete details[id]; throw e; });
 function dropClip() { clearTimeout(clipTimer); if (clip) { clip.pause(); clip.removeAttribute('src'); clip.load(); clip.remove(); clip = null; } }
 function startClip(g) {
   dropClip();
-  if (calm.matches || navigator.connection?.saveData) return;
+  if (calm.matches || touch || navigator.connection?.saveData) return; // on a phone, a looping video heats it up and uses data
   clipTimer = setTimeout(async () => {
     const d = await detail(g.id).catch(() => null), box = $('#hero');
     if (!d?.trailer || slides[at]?.id !== g.id || route.game || box.hidden || clip) return;
@@ -556,9 +558,9 @@ function draw() {
       shown.push([id, name]); continue;
     }
     shown.push([id, name]);
-    const wide = q;
+    const wide = q, few = touch && !q ? 16 : Infinity; // phones: the full list is one tap away
     out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, !q ? el('a', { href: '#/list/' + id }, name, arrow()) : name)),
-      el('div', { class: 'rail' + (wide ? ' open' : ''), 'data-id': id }, ...list.map((g) => card(g, id)))));
+      el('div', { class: 'rail' + (wide ? ' open' : ''), 'data-id': id }, ...list.slice(0, few).map((g) => card(g, id)), list.length > few ? el('a', { class: 'rest', href: '#/list/' + id }, 'See all ' + list.length, arrow()) : null)));
   }
   if (q && !shown.length) out.push(el('p', { class: 'note pad', role: 'status' }, 'No match in these lists for “' + find.trim() + '”.'));
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', !q && b.dataset.view === view));
