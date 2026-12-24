@@ -9,7 +9,7 @@ const SHIM = `<script>
 /* No server here: lists come from files, and your games and setup stay in this browser. */
 window.noServer = true;
 (() => {
-  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url'];
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
   const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };
@@ -32,10 +32,10 @@ window.noServer = true;
   write('api/games.json', JSON.stringify({ ...clean, igdb: d.igdb, updated: d.updated, problems: [], owned: { connected: false, failed: false, total: 0, games: [] } }));
   let ok = 0; const missed = [];
   for (const id of ids) { try { write(`api/game/${id}.json`, JSON.stringify(await get('/api/game/' + id))); ok++; } catch { missed.push(id); } }
-  const local = (s) => s.replace(/(["'])\/(boxes|state|shelf|skins|color|account|services|hype)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
+  const local = (s) => s.replace(/(["'])\/(boxes|state|shelf|lists|skins|color|account|services|hype)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
   // Saved case pictures are thrown away whenever the drawing code changes.
   const stamp = require('crypto').createHash('sha1').update(['boxes.js', 'skins.js', 'services.js', 'state.js', 'shelf.js'].map((f) => fs.readFileSync(path.join(DIR, 'public', f), 'utf8')).join('')).digest('hex').slice(0, 10);
-  for (const f of ['boxes.js', 'state.js', 'shelf.js', 'skins.js', 'services.js', 'color.js', 'hype.js', 'account.js', 'firebase-config.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')).replace('__BUILD__', stamp));
+  for (const f of ['boxes.js', 'state.js', 'shelf.js', 'lists.js', 'skins.js', 'services.js', 'color.js', 'hype.js', 'account.js', 'firebase-config.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')).replace('__BUILD__', stamp));
   write('logos.svg', fs.readFileSync(path.join(DIR, 'public', 'logos.svg')));
   write('index.html', local(fs.readFileSync(path.join(DIR, 'public', 'index.html'), 'utf8')).replace('</title>\n', '</title>\n' + SHIM));
   write('.nojekyll', '');

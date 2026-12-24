@@ -169,6 +169,16 @@ async function shopLinks(ids) {
   return out;
 }
 
+// The game's own title logo, for the spine of its case. The widest one wins, because a spine is one long line. White or coloured is chosen before black, and old logos come last.
+const wideLogo = (g) => { const l = (g?.artworks || []).filter((a) => [5, 6, 7, 13].includes(a.artwork_type) && a.width && a.height).map((a) => [Math.min(6, a.width / a.height) - ({ 6: .4, 13: 3 }[a.artwork_type] || 0), a.image_id]).sort((a, b) => b[0] - a[0])[0]; return l ? `https://images.igdb.com/igdb/image/upload/t_720p/${l[1]}.png` : null; };
+async function gameLogos(ids) {
+  const out = {}; if (!igdbReady()) return out;
+  const some = (c) => ids.filter((x) => x[0] === c).map((x) => x.slice(1)), parts = (l) => Array.from({ length: Math.ceil(l.length / 100) }, (_, i) => l.slice(i * 100, i * 100 + 100)), want = ['image_id', 'artwork_type', 'width', 'height'].map((f) => 'artworks.' + f), put = (id, g) => { const u = wideLogo(g); if (u) out[id] = u; };
+  for (const p of parts(some('i').map(Number))) for (const g of await igdb('games', `fields ${want.join()}; where id = (${p.join()}); limit 500;`)) put('i' + g.id, g);
+  for (const [c, source] of [['s', 1], ['x', 11]]) for (const p of parts(some(c))) for (const x of await igdb('external_games', `fields uid,${want.map((w) => 'game.' + w).join()}; where external_game_source = ${source} & uid = (${p.map((u) => `"${u}"`).join()}); limit 500;`)) put(c + x.uid, x.game);
+  return out;
+}
+
 /* ---------- PS Plus ---------- */
 async function psPlus() {
   const r = await fetch('https://www.playstation.com/en-us/ps-plus/games/', { signal: AbortSignal.timeout(20000), headers: { 'accept-language': 'en-US' } });
@@ -244,13 +254,16 @@ async function allData() {
   const ids = [...new Set(Object.values(lists).flat().map((g) => g.id))].sort();
   const shops = await safe('Store links from IGDB', cached('shops:' + ids.join(), 24 * HOUR, () => shopLinks(ids)), {});
   shopsNow = shops;
-  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {} }));
+  const titles = await safe('Title logos from IGDB', cached('logos:' + ids.join(), 24 * HOUR, () => gameLogos(ids)), {});
+  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || null }));
   return { ...lists, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
 }
 
 const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
 const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url'];
+const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own'];
+// Which lists a game is on, and which versions of it you have.
+const OWN = ['PS5', 'PS4', 'Xbox', 'Switch 2', 'Switch', 'PC'], tidy = (g) => ({ ...g, lists: Array.isArray(g.lists) ? g.lists.filter((x) => /^[a-z0-9]{4,12}$/.test(x)).slice(0, 30) : null, own: Array.isArray(g.own) ? OWN.filter((x) => g.own.includes(x)) : null });
 const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];
 const readSetup = () => { try { return JSON.parse(fs.readFileSync(SETUP, 'utf8')); } catch { return { consoles: [], services: [], chosen: false }; } };
 const readBody = async (req) => { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 400000) throw new Error('Too large'); } return JSON.parse(raw); };
@@ -265,7 +278,7 @@ http.createServer(async (req, res) => {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
       const b = await readBody(req), pick = (all, l) => all.filter((x) => Array.isArray(l) && l.includes(x));
       const next = { consoles: pick(ORDER, b.consoles), services: pick(SERVICES, b.services), titles: b.titles !== false, dates: b.dates !== false }; const how = (v) => ['sticker', 'text', 'off'].includes(v) ? v : 'sticker';
-      next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.hidden = (Array.isArray(b.hidden) ? b.hidden : []).filter((g) => /^[sxi][A-Za-z0-9]{1,20}$/.test(g?.id || '')).slice(0, 500).map((g) => Object.fromEntries(FIELDS.filter((f) => g[f] != null).map((f) => [f, g[f]]))); next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0;
+      next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.hidden = (Array.isArray(b.hidden) ? b.hidden : []).filter((g) => /^[sxi][A-Za-z0-9]{1,20}$/.test(g?.id || '')).slice(0, 500).map((g) => Object.fromEntries(FIELDS.filter((f) => g[f] != null).map((f) => [f, g[f]]))); next.lists = (Array.isArray(b.lists) ? b.lists : []).filter((l) => /^[a-z0-9]{4,12}$/.test(l?.id || '') && typeof l.name === 'string' && l.name.trim()).slice(0, 30).map((l) => ({ id: l.id, name: l.name.trim().slice(0, 40) })); next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0;
       fs.mkdirSync(path.dirname(SETUP), { recursive: true }); fs.writeFileSync(SETUP, JSON.stringify(next, null, 1));
       return send(res, 200, next);
     }
@@ -273,7 +286,7 @@ http.createServer(async (req, res) => {
     if (pathname === '/api/library' && req.method === 'POST') {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > 20000) return send(res, 413, { error: 'Too large' }); }
-      const { game, saved } = JSON.parse(raw), lib = readLib();
+      const asked = JSON.parse(raw), saved = asked.saved, game = tidy(asked.game || {}), lib = readLib();
       if (!/^[sxi][A-Za-z0-9]{1,20}$/.test(game?.id || '')) return send(res, 400, { error: 'Bad game' });
       if (saved) lib[game.id] = Object.fromEntries(FIELDS.filter((f) => game[f] != null).map((f) => [f, game[f]])); else delete lib[game.id];
       fs.mkdirSync(path.dirname(LIB), { recursive: true }); fs.writeFileSync(LIB + '.tmp', JSON.stringify(lib, null, 1)); fs.renameSync(LIB + '.tmp', LIB);
@@ -282,7 +295,7 @@ http.createServer(async (req, res) => {
     const one = pathname.match(/^\/api\/game\/(s\d{1,10}|x[A-Z0-9]{12}|i\d{1,9})$/);
     if (one) return send(res, 200, await cached('game:' + one[1], 6 * HOUR, () => gameDetail(one[1])));
     if (pathname === '/logos.svg') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'logos.svg')), 'image/svg+xml');
-    if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/hype.js', '/shelf.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
+    if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/hype.js', '/shelf.js', '/lists.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
     if (pathname === '/inside' || pathname === '/labels' || pathname === '/cases' || pathname === '/stickers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'inside.html')), 'text/html; charset=utf-8');
     if (pathname === '/platforms' || pathname === '/tabs' || pathname === '/blend' || pathname === '/glow') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'platforms.html')), 'text/html; charset=utf-8');
     if (pathname === '/covers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'covers.html')), 'text/html; charset=utf-8');
