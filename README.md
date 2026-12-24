@@ -14,6 +14,7 @@ The Steam store and Game Pass feeds are not officially documented for outside us
 - **Logos** (`public/logos.svg`): Simple Icons, plus the Switch 2 logo from Wikimedia Commons. All white, sized to look equal. Services are text chips on the cover.
 - **Released in the last …:** the most awaited games of the past 2 weeks, 1, 3 or 6 months, or year. The choice is remembered in the browser.
 - **My page:** your saved and hidden games, and a shelf with your consoles and subscriptions, saved in `data/setup.json`.
+- **Hype:** hold the cover of a game that is not out yet, then tap or hold for more, up to 10 per person. Counts start from IGDB's followers. Games are ranked only against others out the same week, and by genre on their own page. Without an account, what you give stays in your browser; signed in, it joins the shared total (needs the current `firestore.rules`).
 - **Options menu (the three dots on a game):** save it, hide it, or open its page in the stores that sell it. Hidden games are left out of every list and kept under Hidden in My page.
 - **Preferences**, a panel opened from My page, also holds your preferred platform, titles, dates, and whether news and platforms show as stickers, text or not at all.
 - **Cases:** drawn in 3D in the browser (`public/boxes.js`, `shelf.js`; sticker paper in `skins.js`, Game Pass and PS Plus logos in `services.js`), with three.js from jsDelivr. Final designs: http://localhost:4321/cases

@@ -9,5 +9,25 @@ service cloud.firestore {
         && request.resource.data.get('library', {}) is map
         && request.resource.data.get('setup', {}) is map;
     }
+
+    // Hype. Anyone can see each game's total. A signed-in person can give a game 0 to 10, and the total must move by exactly that much.
+    function gave(uid, game) { return exists(/databases/$(database)/documents/given/$(uid)) ? get(/databases/$(database)/documents/given/$(uid)).data.g.get(game, 0) : 0; }
+    function total(game) { return exists(/databases/$(database)/documents/hypes/$(game)) ? get(/databases/$(database)/documents/hypes/$(game)).data.n : 0; }
+    match /hypes/{game} {
+      allow read: if true;
+      allow create, update: if request.auth != null && game.matches('^[sxi][A-Za-z0-9]{1,20}$')
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n is int && request.resource.data.n >= 0
+        && getAfter(/databases/$(database)/documents/given/$(request.auth.uid)).data.last == game
+        && request.resource.data.n - total(game) == getAfter(/databases/$(database)/documents/given/$(request.auth.uid)).data.g[game] - gave(request.auth.uid, game);
+    }
+    match /given/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['g', 'last']) && request.resource.data.g is map && request.resource.data.last is string
+        && request.resource.data.last.matches('^[sxi][A-Za-z0-9]{1,20}$')
+        && request.resource.data.g.diff(resource == null ? {} : resource.data.g).affectedKeys().hasOnly([request.resource.data.last])
+        && request.resource.data.g[request.resource.data.last] is int && request.resource.data.g[request.resource.data.last] >= 0 && request.resource.data.g[request.resource.data.last] <= 10
+        && getAfter(/databases/$(database)/documents/hypes/$(request.resource.data.last)).data.n - total(request.resource.data.last) == request.resource.data.g[request.resource.data.last] - gave(uid, request.resource.data.last);
+    }
   }
 }

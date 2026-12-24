@@ -110,11 +110,11 @@ function igdbGame(g) {
   const date = exact.find((d) => d >= today) || null, loose = pool.find((d) => d.human && !/^[A-Z][a-z]{2} \d{1,2},/.test(d.human));
   return { id: 'i' + g.id, title: g.name, date, dateText: date ? '' : !loose || loose.human === 'TBD' ? 'To be announced' : loose.human,
     poster: igdbArt(g.cover, 'cover_big_2x'), hero: igdbArt(g.artworks?.[0] || g.screenshots?.[0], '1080p'), wide: igdbArt(g.screenshots?.[0], 'screenshot_big'),
-    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), esrb: igdbRating(g), url: g.url };
+    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), hypes: g.hypes || 0, genres: (g.genres || []).map((x) => x.name), esrb: igdbRating(g), url: g.url };
 }
 async function igdbSoon() {
   if (!igdbReady()) return [];
-  const now = Math.floor(Date.now() / 1000), fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,screenshots.image_id,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
+  const now = Math.floor(Date.now() / 1000), fields = 'fields ' + RATED + ',name,url,hypes,genres.name,platforms,cover.image_id,artworks.image_id,screenshots.image_id,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
   const dated = await igdb('games', `${fields} where platforms = (48,167,130,508) & release_dates.date > ${now} & first_release_date > ${now} & cover != null & hypes > 0; sort hypes desc; limit 150;`);
   const open = await igdb('games', `${fields} where platforms = (48,167,130,508) & first_release_date = null & cover != null & hypes > 5; sort hypes desc; limit 40;`);
   return [...dated, ...open].map(igdbGame);
@@ -136,8 +136,8 @@ async function igdbCharts() {
 }
 async function igdbPlatforms(appids) {
   if (!igdbReady() || !appids.length) return {};
-  const rows = await igdb('external_games', `fields uid,game.platforms,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
-  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
+  const rows = await igdb('external_games', `fields uid,game.platforms,game.hypes,game.genres.name,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
+  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), hypes: Math.max(out[x.uid]?.hypes || 0, x.game?.hypes || 0), genres: out[x.uid]?.genres?.length ? out[x.uid].genres : (x.game?.genres || []).map((y) => y.name), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
   return out;
 }
 async function igdbDetail(id) {
@@ -234,7 +234,7 @@ async function allData() {
   const pass = new Set(gpAll.map((g) => key(g.title))), coming = new Map(gpSoon.map((g) => [key(g.title), g])), mine = new Set(owned.ids || []);
   const onIgdb = new Map(igdbList.map((g) => [key(g.title), g]));
   const plus = new Set(plusList.map(key));
-  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, ps: psAll(g.ps, extra[g.appid]?.ps, onIgdb.get(k)?.ps), services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
+  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, hypes: Math.max(g.hypes || 0, extra[g.appid]?.hypes || 0, onIgdb.get(k)?.hypes || 0), genres: [g.genres, extra[g.appid]?.genres, onIgdb.get(k)?.genres].find((l) => l?.length) || [], ps: psAll(g.ps, extra[g.appid]?.ps, onIgdb.get(k)?.ps), services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
   const steamSoon = soon.map(mark), have = new Map(steamSoon.map((g) => [key(g.title), g]));
   const gpOnly = gpSoon.filter((g) => !have.has(key(g.title))).map(mark), known = new Set([...have.keys(), ...gpOnly.map((g) => key(g.title))]);
   const upcoming = [...steamSoon, ...gpOnly, ...igdbList.filter((g) => !known.has(key(g.title)) && known.add(key(g.title))).map(mark)].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -282,7 +282,7 @@ http.createServer(async (req, res) => {
     const one = pathname.match(/^\/api\/game\/(s\d{1,10}|x[A-Z0-9]{12}|i\d{1,9})$/);
     if (one) return send(res, 200, await cached('game:' + one[1], 6 * HOUR, () => gameDetail(one[1])));
     if (pathname === '/logos.svg') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'logos.svg')), 'image/svg+xml');
-    if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/shelf.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
+    if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/hype.js', '/shelf.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
     if (pathname === '/inside' || pathname === '/labels' || pathname === '/cases' || pathname === '/stickers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'inside.html')), 'text/html; charset=utf-8');
     if (pathname === '/platforms' || pathname === '/tabs' || pathname === '/blend' || pathname === '/glow') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'platforms.html')), 'text/html; charset=utf-8');
     if (pathname === '/covers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'covers.html')), 'text/html; charset=utf-8');

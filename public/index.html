@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Games</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;500;600;700&family=Anton&family=Archivo:wdth,wght@62.5,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;500;600;700&family=Anton&family=Archivo:wdth,wght@62.5,700&family=Tilt+Neon&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0D0E12;--ink:#F3F4F6;--soft:#A9AEB9;--pad:max(clamp(20px,4vw,56px),env(safe-area-inset-left),env(safe-area-inset-right));--card:clamp(150px,13.4vw,200px);--boxr:.59;--cw:146.9%;--cx:-21.9%;--cy:-2%}
 *{box-sizing:border-box}
@@ -49,7 +49,7 @@ section.row{margin-top:60px}
 .box a:focus-visible{outline-offset:-4px}
 .box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .off{position:absolute;left:8px;bottom:14px;padding:4px 9px;border-radius:4px;background:#C6F24E;color:#0D0E12;font-size:15px;font-weight:700}
-.save{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(6px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center}
+.save{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(6px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(92,97,112,.9);color:#fff;display:flex;align-items:center;justify-content:center}
 /* the options menu: its button shows on the cover on hover with a mouse */
 .opts{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(56px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(13,14,18,.72);color:#fff;display:flex;align-items:center;justify-content:center;z-index:1;opacity:0;transition:opacity .15s,background .15s}
 .card:hover .opts,.card:focus-within .opts,.opts[aria-expanded=true]{opacity:1}.opts:hover,.opts[aria-expanded=true]{background:#0D0E12}.opts path,.more path{stroke-width:3.6}@media(hover:none){.opts{opacity:1}
@@ -66,7 +66,7 @@ section.row{margin-top:60px}
 /* the end of a shortened row */.rest{flex:none;align-self:center;display:flex;align-items:center;gap:6px;min-height:52px;padding:0 22px;border-radius:26px;background:#24272F;color:#fff;font-weight:600;white-space:nowrap;text-decoration:none}
 .unhide{min-height:44px;margin-top:8px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.38);font-size:15px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:50;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:6px 6px 6px 20px;border-radius:28px;background:#fff;color:#0D0E12;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5)}.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toast button{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:#0D0E12;color:#fff}.toast :focus-visible{outline-color:#0D0E12}
-.save[aria-pressed=true]{background:#fff;color:#0D0E12}.save[aria-pressed=true] path{fill:currentColor}
+.save[aria-pressed=true]{background:#fff;color:#0D0E12}
 .card h3{margin-top:11px;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
 .card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}
 .note{padding:0 var(--pad);color:var(--soft);max-width:46em}.note.pad{margin-top:20px}
@@ -162,6 +162,24 @@ body{transition:background-color .6s}
 .opening{position:fixed;inset:0;z-index:60;overflow:hidden}.opening .dim{position:absolute;inset:0;background:var(--bg);opacity:0}.opening canvas{position:absolute;inset:0;width:100%;height:100%}
 .opening .sheet{position:absolute;left:0;top:0;overflow:hidden;isolation:isolate;transform-origin:0 0;will-change:transform}.opening .sheet img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;will-change:transform}.opening canvas{transform-origin:0 0;will-change:transform,opacity}.opening .film{position:absolute;inset:0 0 3px;mix-blend-mode:multiply}.opening .shade{position:absolute;inset:0 0 auto;opacity:0;background:linear-gradient(0deg,var(--bg),rgba(13,14,18,.86) 45%,rgba(13,14,18,.62))}.themed.opening .shade{background:linear-gradient(0deg,var(--bg),color-mix(in oklab,var(--bg) 84%,transparent) 45%,color-mix(in oklab,var(--bg) 50%,transparent))}.opening .shade{height:100%}.opening-now body{transition:none}.opening-now header,.opening-now .game>.back,.opening-now .intro,.opening-now .facts,.opening-now .game~section{position:relative;z-index:61}.opening-now .loose{z-index:62!important}
 .loose{position:absolute;left:0;top:0;z-index:5;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px;will-change:transform}.loose.round{border-radius:50%}.loose.held{cursor:grabbing}.loose canvas{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
+/* hype: a tab on top of the case, and the layer that opens around it while you hold. The purple melts into the page, with no edge at the bottom. */
+.rail:has(.hy){padding-top:38px}.all:has(.hy),.rail.open:has(.hy){row-gap:68px}.rail.open:has(.hy),.all:has(.hy){padding-top:26px}
+.box:has(.hy) a{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.hyping .box a{touch-action:none}
+.hy{position:absolute;z-index:1;left:50%;bottom:100%;translate:-50% 0;min-width:84px;height:34px;padding:5px 8px 0;border-radius:12px 12px 0 0;background:linear-gradient(rgba(122,54,214,.5),rgba(122,54,214,0) 92%);white-space:nowrap;color:#D3A0FF;transition:opacity .1s}.hy::after{content:"";position:absolute;inset:-6px 0 0}
+.hy span{display:inline-flex;align-items:center;justify-content:center;gap:4px;font:400 17px/21px 'Tilt Neon','Instrument Sans',sans-serif;text-shadow:0 0 9px #9327FF}.hy b,.hy em{font-weight:400;font-style:normal}.hy em{margin-left:5px;color:#fff}.hy small{margin-left:1px;font:500 14px/21px 'Instrument Sans',sans-serif;color:#D9CBEA;text-shadow:none}
+.hy svg{width:15px;height:15px;overflow:visible}.hy path,.hy-ic path{fill:none;stroke:currentColor;stroke-width:2}.hy.gave path{fill:currentColor}
+.hy .hy-ask{display:none;color:#F8F0FF}.hy.asks .hy-at{display:none}.hy.asks .hy-ask{display:inline-flex;animation:hy-in .22s ease-out}@keyframes hy-in{from{transform:translateY(70%);opacity:0}}
+.hyping .hy,.hyping .box :is(.save,.opts),.hyping .under{opacity:0!important;pointer-events:none}.under{transition:opacity .12s}
+.hy-layer{position:absolute;z-index:40;pointer-events:none}.hy-layer canvas{position:absolute;z-index:2}
+.hy-panel{position:absolute;z-index:1;width:max(calc(100% + 16px),166px);height:104px;padding:10px 13px 0;border-radius:15px 15px 0 0;background:linear-gradient(#3A1D66,#291546 62%,rgba(41,21,70,0));color:#F8F0FF;opacity:0;transform:translateY(60px);transition:transform .22s cubic-bezier(.3,1.35,.5,1),opacity .08s}.live .hy-panel{opacity:1;transform:none}
+.hy-panel p{display:flex;align-items:baseline;font:400 34px/1 'Tilt Neon','Instrument Sans',sans-serif;text-shadow:0 0 2px #fff,0 0 8px #C77DFF,0 0 20px #9327FF}.hy-panel b,.hy-panel i{display:inline-block;font-weight:400;font-style:normal}.hy-panel i{margin-left:auto}.hy-ic{margin-right:7px}.hy-ic svg{width:.72em;height:.72em;overflow:visible}
+.hy-two{display:flex;justify-content:space-between;margin:1px 0 8px;font-weight:500;color:#E6D5FF;white-space:nowrap}.hy-two small{font-size:15px;line-height:18px}
+.hy-tube{display:flex;gap:2px;height:9px}.hy-tube u{flex:1;border-radius:2px;background:#4A3470}.hy-tube u:first-child{border-radius:5px 2px 2px 5px}.hy-tube u:last-child{border-radius:2px 5px 5px 2px}.hy-tube .f{background:#F8F0FF;box-shadow:0 0 3px #C77DFF,0 0 9px #9327FF;animation:hy-zap .18s ease-out}@keyframes hy-zap{from{transform:scale(1.7,2.6)}}
+.hy-tube.over{animation:hy-over .34s linear}@keyframes hy-over{0%,40%,80%{transform:translateX(-2px)}20%,60%{transform:translateX(2px)}}.hy-panel .hit{animation:hy-hit .16s cubic-bezier(.2,.9,.3,1)}@keyframes hy-hit{from{transform:scale(1.35)}}
+.hy-acts{position:absolute;z-index:3;width:max(calc(100% + 8px),166px);opacity:0;visibility:hidden;transition:opacity .12s}.live .hy-acts{opacity:1;visibility:visible}.hy-acts p{min-height:38px;font-size:15px;line-height:19px;font-weight:500;color:#E6D5FF;text-align:center;text-wrap:balance}
+.hy-acts div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.hy-acts button{position:relative;min-height:44px;border-radius:22px;overflow:hidden;background:#2A2338;color:#fff;font-size:15px;font-weight:600;pointer-events:auto;touch-action:manipulation}.hy-acts button:disabled{color:#8F86A0}
+/* Done empties as the time runs out */
+.hy-done::before{content:"";position:absolute;inset:0;background:#7A36D6;transform-origin:0 50%}.count .hy-done::before{animation:hy-drain var(--stay) linear forwards}.hy-done span{position:relative}@keyframes hy-drain{to{transform:scaleX(0)}}
 /* section page */
 .page{padding:12px var(--pad) 0}.page h2.big{font-size:clamp(36px,5vw,64px);line-height:1.05;letter-spacing:-.035em;font-weight:700}.page h2.big:focus{outline:none}
 .page .sum{color:var(--soft);margin-top:6px}.page h3.month{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:36px 0 14px}
@@ -212,7 +230,7 @@ body>header button span{max-width:0;overflow:hidden;opacity:0;transition:max-wid
 <script>
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (k.startsWith('on')) n[k] = v; else n.setAttribute(k, v); } n.append(...kids.filter((x) => x != null && x !== false)); return n; };
-const mark = () => { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'; return t.content.firstChild; };
+const mark = (on) => icon(on ? 'M5 12.5l4.500 4.500L19 7.500' : 'M12 5v14M5 12h14'); // a plus adds a game, a tick means it is in your library
 const arrow = () => { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return t.content.firstChild; };
 let raw, data, lib = {}, find = '', view = 'discover';
 const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
@@ -234,7 +252,7 @@ function options(from, g, own) {
   if (from === shut.from && Date.now() - shut.at < 400) { shut.from = null; return; } // that same click just closed it
   const sell = shops(g), hidden = isHidden(g.id), pick = (icon, text, act) => el('button', { role: 'menuitem', onclick: () => { menu.hidePopover(); act(); } }, icon, text);
   const menu = el('div', { class: 'menu', popover: 'auto', role: 'menu', 'aria-label': 'Options for ' + g.title },
-    own ? null : pick(mark(), lib[g.id] ? 'Remove from my list' : 'Add to my list', () => save(g)),
+    own ? null : pick(mark(lib[g.id]), lib[g.id] ? 'Remove from my list' : 'Add to my list', () => save(g)),
     pick(hidden ? eye() : eyeOff(), hidden ? 'Unhide this game' : 'Hide this game', async () => { const kept = !!lib[g.id]; if (kept) { await save(g); if (lib[g.id]) return; } hide(g, !hidden, kept); }),
     ...(own || !sell.length ? [] : [el('div', { class: 'cap', role: 'presentation' }, 'Open in'), ...sell.map((x) => el('a', { role: 'menuitem', href: x.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open in ' + x.name, onclick: () => menu.hidePopover() }, el('i', {}, svgUse(x.icon)), x.name))]));
   document.body.append(menu); menu.showPopover(); from.setAttribute('aria-expanded', 'true');
@@ -312,13 +330,14 @@ function card(g, kind) {
   const as = caseFor(g, kind);
   const on = !!lib[g.id], line = kind === 'owned' ? (g.hours ? g.hours + ' hours played' : 'Not played yet') : null;
   const only = as || (g.platforms.length === 1 ? g.platforms[0] : ''), slim = /^Switch/.test(only); // Switch cases are narrower
-  const away = kind === 'hidden';
+  const away = kind === 'hidden', hot = !away && kind !== 'owned' && (g.date ? left(g) > 0 : kind !== 'sale' && kind !== 'popular'); // hype is for games that are not out yet
   return el('article', { class: away ? 'card away' : 'card', style: slim ? '--wide:.874;--shape:.612' : null },
     el('div', { class: 'box', 'data-id': g.id, 'data-as': as },
-      el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title }, g.title, picture(g, null, g.poster, g.wide)),
+      el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title, ontouchmove: hot ? (e) => { if (window.hyping) e.preventDefault(); } : null }, g.title, picture(g, null, g.poster, g.wide)),
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
       kind === 'owned' ? null : el('button', { class: 'opts', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),
-      away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark())),
+      hot ? el('button', { class: 'hy', 'data-hy': g.id }) : null,
+      away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark(on))),
     el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
     setup.badges === 'text' ? el('p', {}, [...g.platforms.map((p) => p === 'PlayStation' ? psName(g) : p), ...servicesOf(g)].join(', ')) : null,
@@ -546,6 +565,7 @@ function drawGame() {
   const fact = (k, v) => v && v.length ? el('div', {}, el('dt', {}, k), el('dd', {}, v)) : null;
   const store = { s: 'Steam', x: 'Xbox', i: 'IGDB' }[g.id[0]];
   const fill = (d) => facts.replaceChildren(...[
+    ...(() => { const h = window.hype?.says(g.id); return h ? [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, h.count.toLocaleString('en-US'), ...h.ranks.map((x) => el('div', {}, x))))] : []; })(),
     fact('Release', nice(g) === '' ? '' : g.date || g.dateText ? nice(g) : ''),
     g.off ? el('div', {}, el('dt', {}, 'Price on Steam'), el('dd', {}, g.now + ' ', el('s', { style: 'font-weight:400' }, g.was))) : !steamToo() && store !== 'IGDB' ? null : fact('Price', d.price || g.price || (store === 'IGDB' ? 'No price found' : 'Not announced')),
     (g.services || []).length ? el('div', {}, el('dt', {}, dated || !g.date ? 'Coming to' : 'Included with'), el('dd', {}, el('div', { class: 'svc' }, ...g.services.map((x) => el('span', {}, x))))) : null, el('div', {}, el('dt', {}, 'Platforms'), el('dd', {}, logos(g, true))),
@@ -661,7 +681,7 @@ function draw() {
     const list = q ? all.filter((g) => g.title.toLowerCase().includes(q) && !seen.has(g.id) && seen.add(g.id)) : all;
     if (!list.length && (q || id !== 'recent' || !data.recent.length)) {
       if (q || !['mine', 'owned'].includes(id) || (id === 'owned' && (data.owned.failed || data.owned.none))) continue;
-      out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, name)), el('p', { class: 'note' }, id === 'mine' ? 'Tap the bookmark on any game to keep it here.' : data.owned.connected ? 'Steam connected, but it shared no games. In Steam, set Game details to Public under Privacy Settings.' : 'Not connected yet. Follow the Steam steps in README.md to see the games you own and your hours played.')));
+      out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, name)), el('p', { class: 'note' }, id === 'mine' ? 'Tap the plus on any game to keep it here.' : data.owned.connected ? 'Steam connected, but it shared no games. In Steam, set Game details to Public under Privacy Settings.' : 'Not connected yet. Follow the Steam steps in README.md to see the games you own and your hours played.')));
       shown.push([id, name]); continue;
     }
     shown.push([id, name]);
@@ -685,6 +705,7 @@ Promise.all(['/api/games', '/api/library', '/api/setup'].map((u) => fetch(u).the
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>
 <script type="module" src="/shelf.js" onerror="document.documentElement.classList.remove('shelf')"></script>
+<script type="module" src="/hype.js"></script>
 <script type="module" src="/account.js"></script>
 </body>
 </html>
