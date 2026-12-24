@@ -8,7 +8,7 @@
 /* No server here: lists come from files, and your games and setup stay in this browser. */
 window.noServer = true;
 (() => {
-  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own'];
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'base', 'wished'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
   const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };
@@ -225,14 +225,29 @@ header>.am{font-size:31px;width:3.56em;padding:10px 0;margin-right:2px}
 header button .dial{width:28px;height:28px;transition:opacity .2s}header button[aria-pressed=false] .dial{opacity:.72}
 /* on the big picture: tap it to turn a game up */
 .lead>.am{display:none;position:absolute;z-index:2;left:var(--pad);top:calc(env(safe-area-inset-top) + 24px);font-size:33px}
-.amp .dial{transition:scale .18s}.amp:active .dial{scale:.93}.amp em{font:800 12px/1 var(--loud);font-style:normal;font-stretch:80%;letter-spacing:.12em;text-transform:uppercase;color:#D9B8FF}
-.lead .amp{position:absolute;z-index:2;right:var(--pad);bottom:78px;display:grid;justify-items:center;gap:7px;width:128px;transition:opacity .3s,visibility .3s}.lead .amp.off{opacity:0;visibility:hidden}.lead .amp .dial{width:104px;height:104px}.lead .amp .dial rect:not(.on){fill:rgba(251,245,255,.2)}
+.amp .dial{transition:scale .18s;cursor:pointer}.amp .dial:active{scale:.93}.amp em{font:800 12px/1 var(--loud);font-style:normal;font-stretch:80%;letter-spacing:.12em;text-transform:uppercase;color:#D9B8FF}
+.lead .amp{position:absolute;z-index:2;right:var(--pad);bottom:78px;display:grid;grid-template:"d d d" auto "l e m" 36px / 36px 1fr 36px;justify-items:center;align-items:center;gap:6px 0;width:156px;transition:opacity .3s,visibility .3s}.lead .amp.off{opacity:0;visibility:hidden}.lead .amp .dial{grid-area:d;width:104px;height:104px}.lead .amp .less{grid-area:l}.lead .amp em{grid-area:e}.lead .amp .more{grid-area:m}.lead .amp .st{background:rgba(8,7,11,.5)}.lead .amp .dial rect:not(.on){fill:rgba(251,245,255,.2)}
 .lead .amp::before{content:"";position:absolute;z-index:-1;left:50%;top:52px;width:230px;height:230px;translate:-50% -50%;background:radial-gradient(closest-side,rgba(8,7,11,.62),rgba(8,7,11,0))}
 .lead .glow{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(60% 70% at 88% 74%,rgba(194,123,255,.5),rgba(138,28,255,0) 70%);opacity:0;transition:opacity .4s}.lead.max .glow{opacity:1}
 /* beside a game's own buttons */
-.btn[data-keep]{padding-left:16px}.btn[data-keep] svg{margin-right:5px}.btn.amp{gap:9px;padding:0 18px 0 10px}.btn.amp .dial{width:32px;height:32px;margin:0}.btn.amp em{font:inherit;letter-spacing:inherit;color:inherit}
+.btn[data-keep]{padding-left:16px}.btn[data-keep] svg{margin-right:5px}/* hype goes both ways: a minus and a plus beside every dial */
+.amp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.amp .st{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color:inherit;background:color-mix(in oklab,currentColor 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,currentColor 32%,transparent);transition:opacity .2s,scale .15s,background-color .2s}
+.amp .st::after{content:"";position:absolute;inset:-6px}.amp .st svg{width:16px;height:16px;margin:0}.amp .st:active{scale:.86}.amp .st[aria-disabled=true]{opacity:.32}.amp .st:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(hover:hover){.amp .st:not([aria-disabled=true]):hover{background:color-mix(in oklab,currentColor 22%,transparent)}}
+.facts dd small{display:block;margin-top:4px;color:var(--soft);font-size:13px;font-weight:400;line-height:1.35}
+/* On a game's page hype is a bar of its own: always volt purple, whatever colours the page took from the cover. Ten cells light as you give, and at ten it goes white-hot. */
+.amp.bar{position:relative;display:flex;align-items:center;gap:10px;flex:0 1 400px;min-height:48px;padding:0 7px;border-radius:12px;overflow:hidden;background:var(--volt);color:#fff;box-shadow:0 0 0 1px rgba(194,123,255,.55),0 8px 26px -6px rgba(147,39,255,.8);font:800 14px/1 var(--loud);font-stretch:88%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .3s,color .3s,box-shadow .3s}
+.amp.bar .what{display:flex;align-items:center;gap:6px}.amp.bar .bolt{flex:none;width:17px;height:19px;fill:currentColor}
+.amp.bar .cells{flex:1 1 120px;display:flex;gap:3px;min-width:64px;height:14px}.amp.bar .cells i{flex:1;border-radius:2px;background:rgba(8,7,11,.36);transition:background-color .2s}.amp.bar .cells i.on{background:#FBF5FF}
+.amp.bar em{min-width:38px;text-align:right;font:inherit;letter-spacing:inherit;color:inherit;font-variant-numeric:tabular-nums}
+.amp.bar .st{width:34px;height:34px;background:rgba(8,7,11,.28);box-shadow:none}.amp.bar .st:focus-visible{outline-color:#FBF5FF}.amp.bar.max .st:focus-visible{outline-color:#5A0FC0}.amp.bar .more{background:#FBF5FF;color:#6A12D9}
+.amp.bar.max{background:#FBF5FF;color:#5A0FC0;box-shadow:0 0 0 1px #fff,0 8px 30px -4px rgba(194,123,255,.95)}.amp.bar.max .cells i.on{background:var(--volt)}.amp.bar.max .st{background:rgba(147,39,255,.16)}
+.amp.bar::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 36%,rgba(255,255,255,.6) 50%,transparent 64%);translate:-101% 0;pointer-events:none}.amp.bar.zap::before{animation:zap .5s ease-out}@keyframes zap{from{translate:-101% 0}to{translate:101% 0}}@media(prefers-reduced-motion:no-preference){.amp.bar:not(.zap)::before{animation:zap .6s .7s ease-out both}}
+@media(hover:hover){.amp.bar:not(.max):hover{background:#A03DFF}.amp.bar .less:not([aria-disabled=true]):hover{background:rgba(8,7,11,.44)}.amp.bar .more:not([aria-disabled=true]):hover{background:#fff}.amp.bar.max .less:not([aria-disabled=true]):hover{background:rgba(147,39,255,.28)}}
+.lead .amp .more{background:var(--volt);color:#fff;box-shadow:0 0 0 1px rgba(194,123,255,.55),0 4px 16px -2px rgba(147,39,255,.9)}
 @media(max-width:600px){header>.am{display:none}.lead>.am{display:inline-flex}header button .dial{width:30px;height:30px}
-.lead .amp{top:calc(env(safe-area-inset-top) + 10px);bottom:auto;right:calc(var(--pad) - 12px);width:92px;gap:4px}.lead .amp .dial{width:68px;height:68px}.lead .amp em{font-size:11px}.lead .amp::before{top:34px;width:150px;height:150px}
+.lead .amp{top:calc(env(safe-area-inset-top) + 10px);bottom:auto;right:calc(var(--pad) - 8px);width:124px;gap:2px 0}.game .acts #keep{flex:1 1 auto;justify-content:center}.game .acts .amp.bar{order:3;flex:1 0 100%;min-height:56px;padding:0 8px}.game .acts .amp.bar .st{width:40px;height:40px}.lead .amp .dial{width:68px;height:68px}.lead .amp em{font-size:11px}.lead .amp::before{top:34px;width:150px;height:150px}
 .lead .glow{background:radial-gradient(90% 60% at 84% 10%,rgba(194,123,255,.5),rgba(138,28,255,0) 70%)}}
 /* section page */
 .page{padding:12px var(--pad) 0}.page h2.big{font:900 clamp(32px,5vw,62px)/1 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance}.page h2.big:focus{outline:none}
@@ -352,20 +367,43 @@ let stepping = 0;
 function tune(move) {
   document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move); });
   document.querySelectorAll('[data-vol]').forEach((b) => {
-    const g = whole(b.dataset.vol), lv = g ? volume(g) : null, on = lv != null || (!!g && hypeable(g)); b.classList.toggle('off', !on); b.disabled = !on; if (!on) return;
-    const em = b.querySelector('em'), says = !lv ? 'Hype' : lv >= 10 ? 'Max' : 'Hype ' + lv + '/10'; if (lv == null) { em.textContent = says; return; }
-    setDial(b.querySelector('.dial'), lv); em.textContent = says;
-    b.setAttribute('aria-label', (lv >= 10 ? 'Max volume' : 'You gave ' + lv + ' of 10 hype') + ' for ' + g.title + (lv >= 10 ? '.' : '. Tap to add one.'));
+    const g = whole(b.dataset.vol), lv = g ? volume(g) : null, on = lv != null || (!!g && hypeable(g)); b.classList.toggle('off', !on); if (!on) return;
+    const n = lv || 0, set = live(g); // on its release day a game is at ten for everyone, and stays there
+    const bar = b.classList.contains('bar'); if (bar) { b.querySelectorAll('.cells i').forEach((c, i) => c.classList.toggle('on', i < n)); b.classList.toggle('max', n >= 10); } else setDial(b.querySelector('.dial'), n);
+    b.querySelector('em').textContent = n >= 10 ? 'Max' : bar || n ? n + '/10' : 'Hype'; // the bar says Hype itself
+    b.querySelector('.less').setAttribute('aria-disabled', set || n <= 0); b.querySelector('.more').setAttribute('aria-disabled', set || n >= 10);
+    b.setAttribute('aria-label', 'Your hype for ' + g.title + ': ' + n + ' of 10');
   });
   const g = slides[at]; $('#hero').classList.toggle('max', !!g && volume(g) >= 10);
 }
-// One tap on a dial gives one hype, up to ten from you. At ten it only shakes its head.
-function turnUp(g, b) {
-  const gave = window.hype?.give?.(g.id, 1);
-  if (gave == null) { if (volume(g) >= 10) { toast(live(g) ? 'It’s live. Max volume.' : 'You gave all 10.'); if (!calm.matches) b.querySelector('.dial').animate([{ translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }); } return; }
-  toast(gave >= 10 ? 'Max volume.' : 'Hype ' + gave + '/10', () => window.hype.give(g.id, -1));
-  document.querySelectorAll('.am').forEach((w) => { if (w.offsetParent) pump(w); });
-  if (gave >= 10 && !calm.matches) { navigator.vibrate?.(40); b.querySelector('.dial').animate([{ scale: 1.32 }, { scale: 1 }], { duration: 460, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
+// Hype goes both ways wherever it can be given: the dial adds one, and a minus and a plus sit beside it. Holding either keeps going.
+const stepper = (cls, id) => { const bar = cls === 'amp bar'; return el('div', { class: cls, role: 'group', ...(id ? { 'data-vol': id } : {}) }, bar ? null : dial(),
+  el('button', { class: 'st less', type: 'button', 'data-by': '-1', 'aria-label': 'Remove one hype' }, icon('M5 12h14')),
+  ...(bar ? [el('span', { class: 'what' }, built('<svg class="bolt" viewBox="1 0 22 24" aria-hidden="true"><path d="' + BOLT + '"/></svg>'), 'Hype'), el('span', { class: 'cells', 'aria-hidden': 'true' }, ...Array.from({ length: 10 }, () => el('i')))] : []),
+  el('em', { role: 'status' }, 'Hype'),
+  el('button', { class: 'st more', type: 'button', 'data-by': '1', 'aria-label': 'Add one hype' }, icon('M12 5v14M5 12h14'))); };
+// One step up or down, at most ten from you. At ten it only shakes its head. Answers whether anything changed.
+function step(g, b, by) {
+  const gave = window.hype?.give?.(g.id, by), bar = b.classList.contains('bar'), face = b.querySelector(bar ? '.cells' : '.dial');
+  if (gave == null) { if (by > 0 && volume(g) >= 10) { toast(live(g) ? 'It’s live. Max volume.' : 'You gave all 10.'); if (!calm.matches) face.animate([{ translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }); } return false; }
+  if (by > 0) document.querySelectorAll('.am').forEach((w) => { if (w.offsetParent) pump(w); });
+  if (calm.matches) return true;
+  if (bar && by > 0) { // the new cell strikes, the bolt jumps, and a flash crosses the bar
+    b.querySelectorAll('.cells i')[gave - 1]?.animate([{ scale: '1 2.3' }, { scale: '1 1' }], { duration: 360, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+    b.querySelector('.bolt').animate([{ scale: 1.6, rotate: '-16deg' }, { scale: 1, rotate: '0deg' }], { duration: 400, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+    b.classList.remove('zap'); void b.offsetWidth; b.classList.add('zap');
+  }
+  if (gave >= 10) { navigator.vibrate?.(40); if (!bar) face.animate([{ scale: 1.32 }, { scale: 1 }], { duration: 460, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
+  return true;
+}
+function wire(b) {
+  let hold = 0, held = false;
+  const by = (e) => +(e.target.closest('.st')?.dataset.by || 1), game = () => (b.classList.contains('off') ? null : whole(b.dataset.vol));
+  b.onclick = (e) => { if (held) { held = false; return; } const g = game(); if (g) step(g, b, by(e)); }; // a tap anywhere else on it adds one, as the dial always did
+  b.onpointerdown = (e) => { clearTimeout(hold); held = false; if (!e.target.closest('.st')) return; const n = by(e), again = () => { const g = game(); held = true; if (g && step(g, b, n)) hold = setTimeout(again, 150); }; hold = setTimeout(again, 450); };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = () => { clearTimeout(hold); setTimeout(() => { held = false; }, 0); };
+  b.oncontextmenu = (e) => e.preventDefault();
+  return b;
 }
 addEventListener('hype', () => { tune(true); if (route.game) refill?.(); });
 let refill = null, sized = 0;
@@ -429,7 +467,7 @@ function put(game, saved) {
   });
 }
 // Every button that shows whether this game is kept.
-const ADD = 'Add to my library', keepKids = (on) => [mark(on), on ? 'Amped' : 'Amp it'], tapKeep = (g) => lib[g.id] && window.lists ? window.lists.sheet(g) : save(g);
+const ADD = 'Add to my library', keepKids = (on) => [mark(on), on ? 'In library' : 'Add to library'], tapKeep = (g) => lib[g.id] && window.lists ? window.lists.sheet(g) : save(g);
 const saveName = (g) => lib[g.id] ? (window.lists ? 'Lists and version of ' : 'Remove ') + g.title : 'Save ' + g.title;
 function marks(id) {
   const on = !!lib[id];
@@ -440,7 +478,7 @@ async function save(g) {
   const saved = !lib[g.id];
   if (!await put({ ...(whole(g.id) || g), lists: g.lists || [], own: g.own || [] }, saved)) return;
   if (saved && isHidden(g.id)) return hide(g, false); // saving a hidden game brings it back
-  if (saved && window.lists) toast('In your library. Turn it up.', () => window.lists.sheet(g), 'Lists');
+  if (saved && window.lists) toast('Added to your library.', () => window.lists.sheet(g), 'Lists');
   if (route.game) return marks(g.id);
   const hero = document.activeElement?.closest('#hero'), row = document.activeElement?.closest('section')?.id;
   draw();
@@ -532,7 +570,7 @@ function drawHero(list) {
     box.replaceChildren(...list.map((g) => { const i = picture(g, 'art', null, g.wide); const n = i || el('img', { class: 'art', alt: '' }); n.removeAttribute('src'); n.onerror = () => { n.onerror = null; if (g.wide) n.src = g.wide; }; return n; }),
       el('i', { class: 'glow', 'aria-hidden': 'true' }), wordmark(),
       el('div', { class: 'txt', role: 'group', 'aria-roledescription': 'slide' }),
-      el('button', { class: 'amp off', disabled: '' }, dial(), el('em')),
+      wire(stepper('amp off')),
       many ? el('div', { class: 'ctl' },
         el('button', { class: 'step', 'aria-label': 'Previous game', onclick: () => go(at - 1) }, icon('M15 5l-7 7 7 7')),
         el('div', { class: 'dots' }, ...list.map((g, i) => el('button', { 'aria-label': 'Show ' + g.title, onclick: () => go(i) }, el('i')))),
@@ -574,7 +612,7 @@ function showSlide() {
   const txt = box.querySelector('.txt'), moved = txt.dataset.id !== g.id; txt.dataset.id = g.id; txt.setAttribute('aria-label', at + 1 + ' of ' + slides.length);
   txt.replaceChildren(...[chips(g), el('p', { class: g.off ? 'eye deal' : 'eye' }, label), el('h2', { 'data-loud': g.id }, g.title), g.off ? null : el('p', {}, nice(g, true)), price, logos(g),
     el('div', { class: 'acts' }, el('a', { class: 'btn', href: '#/game/' + g.id }, 'See the game'), el('button', { class: 'btn line', 'data-keep': g.id, 'data-on': !!lib[g.id], 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(!!lib[g.id])))].filter(Boolean));
-  const amp = box.querySelector('.amp'), lv = volume(g); amp.dataset.vol = g.id; amp.onclick = () => turnUp(g, amp); tune();
+  const amp = box.querySelector('.amp'), lv = volume(g); amp.dataset.vol = g.id; tune();
   if (moved) { txt.classList.remove('in'); void txt.offsetWidth; txt.classList.add('in'); spent = 0; startClip(g);
     // the dial climbs to the game's volume, one step at a time
     const d = amp.querySelector('.dial'), run = ++stepping; if (lv && !calm.matches) { setDial(d, 0); for (let k = 1; k <= lv; k++) setTimeout(() => { if (run === stepping && amp.dataset.vol === g.id) setDial(d, Math.min(k, volume(g) ?? k)); }, 260 + k * 60); amp.querySelector('em').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
@@ -734,7 +772,8 @@ function drawGame() {
   const fact = (k, v) => v && v.length ? el('div', {}, el('dt', {}, k), el('dd', {}, v)) : null;
   const store = { s: 'Steam', x: 'Xbox', i: 'IGDB' }[g.id[0]];
   let known = {}; const fill = (d = known) => facts.replaceChildren(...[
-    ...(() => { const h = window.hype?.says(g.id); return h ? [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, h.count.toLocaleString('en-US'), ...h.ranks.map((x) => el('div', {}, x))))] : []; })(),
+    ...(() => { const h = window.hype?.says(g.id); if (!h) return []; const n = (x) => x.toLocaleString('en-US'), src = h.wished ? 'Steam wishlists and IGDB' : 'IGDB', from = h.start && h.here ? n(h.start) + ' from ' + src + ', ' + n(h.here) + ' given here' : h.start ? 'From ' + src : h.here ? 'All given here' : '';
+      return [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, n(h.count), ...h.ranks.map((x) => el('div', {}, x)), from ? el('small', {}, from) : null))]; })(),
     fact('Release', nice(g) === '' ? '' : g.date || g.dateText ? nice(g) : ''),
     g.off ? el('div', {}, el('dt', {}, 'Price on Steam'), el('dd', {}, g.now + ' ', el('s', { style: 'font-weight:400' }, g.was))) : !steamToo() && store !== 'IGDB' ? null : fact('Price', d.price || g.price || (store === 'IGDB' ? 'No price found' : 'Not announced')),
     (g.services || []).length ? el('div', {}, el('dt', {}, dated || !g.date ? 'Coming to' : 'Included with'), el('dd', {}, el('div', { class: 'svc' }, ...g.services.map((x) => el('span', {}, x))))) : null, el('div', {}, el('dt', {}, 'Platforms'), el('dd', {}, logos(g, true))),
@@ -743,7 +782,7 @@ function drawGame() {
   const sell = (more) => { const l = shops(g, more); sellers.hidden = !l.length && store !== 'IGDB'; sellers.replaceChildren(el('p', {}, l.length ? 'Open in' : 'No store page found yet'), ...(l.length ? l : [{ name: 'See it on IGDB', url: g.url }]).map((x) => el('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.icon ? svgUse(x.icon) : null, x.name))); };
   fill(); sell(); refill = () => { if (facts.isConnected) fill(); };
   const near = dated ? data.upcoming.filter((x) => x.id !== g.id && x.date && left(x) >= 0).sort((a, b) => Math.abs(day(a) - day(g)) - Math.abs(day(b) - day(g))).slice(0, 8).sort((a, b) => a.date.localeCompare(b.date)) : [];
-  const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = hypeable(g) || volume(g) != null ? el('button', { class: 'btn line amp', 'data-vol': g.id, onclick: () => turnUp(g, amp) }, dial(), el('em', {}, 'Hype')) : null;
+  const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = hypeable(g) || volume(g) != null ? wire(stepper('amp bar', g.id)) : null;
   $('#main').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
     el('div', { class: 'intro' }, el('div', { class: 'cover', 'data-id': g.id, 'data-as': openAs[g.id] || caseFor(g) }, picture(g, 'c', g.poster, g.wide)),
       el('div', {}, el('p', { class: 'when eye' }, g.off ? g.off + '% off. Still loud.' : dated ? countdown(g) : g.date ? 'Out now' : mineToo ? 'In your Steam library' : 'No date. Still loud.'), title, about,

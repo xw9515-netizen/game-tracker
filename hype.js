@@ -1,5 +1,5 @@
 // Hype: hold the cover of a game that is not out yet. Glowing bolts slam onto the case and are collected into a count, up to 10 per person.
-// Counts start from the people following a game on IGDB, plus the hype given here. Games are only ranked against others out the same week or in the same genre.
+// Counts start from a baseline the server works out from Steam wishlists and IGDB (see baseline() in server.js), plus the hype given here. Games are only ranked against others out the same week or in the same genre.
 // The dials show what you gave a game, 0 to 10, and its title gets louder with it.
 /* global raw, lib, el, toast, everywhere, left, calm */
 const MAX = 10, WAIT = 240, KEY = 'game-tracker-hype', TAU = Math.PI * 2, SHAPE = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
@@ -16,7 +16,9 @@ const GENRE = { 'Role-playing (RPG)': 'RPGs', Shooter: 'shooters', Simulator: 's
 function pools() { // worked out once, until a count changes
   if (book?.raw === raw && book.lib === lib) return book; // saving a game makes a new library, so that is noticed too
   book = { raw, lib, base: new Map(), weeks: new Map(), genres: new Map(), of: new Map() };
-  for (const g of [...Object.values(lib), ...everywhere(raw)]) book.base.set(g.id, Math.max(g.hypes || 0, book.base.get(g.id) || 0));
+  // Where a game starts. Today's lists know best; a saved copy only speaks for a game that has left them.
+  for (const g of Object.values(lib)) book.base.set(g.id, g.base ?? g.hypes ?? 0);
+  const fresh = new Set(); for (const g of everywhere(raw)) { const n = g.base ?? g.hypes ?? 0; book.base.set(g.id, fresh.has(g.id) ? Math.max(n, book.base.get(g.id)) : n); fresh.add(g.id); }
   const add = (m, k, id) => m.set(k, [...(m.get(k) || []), id]);
   // Every game that is not out yet can be hyped: the ones on the way, and anything you saved that has a date still to come.
   for (const g of [...raw.upcoming, ...Object.values(lib).filter((x) => x.date)]) { if (book.of.has(g.id) || (g.date && left(g) <= 0)) continue; book.of.set(g.id, g); if (g.date) add(book.weeks, week(g.date), g.id); for (const n of g.genres || []) add(book.genres, n, g.id); }
@@ -39,7 +41,8 @@ const inWeek = (id, mine = count(id)) => { const b = pools(), g = b.of.get(id); 
 function says(id) { // for the game's own page: every ranking it does well in
   const b = pools(), g = b.of.get(id); if (!g) return null;
   const n = count(id), out = [[inWeek(id), 'in its release week'], ...(g.genres || []).map((x) => [shown(b.genres.get(x), id, n), 'in ' + (GENRE[x] || x.toLowerCase() + ' games')]).sort((a, c) => a[0] - c[0])].filter((x) => x[0]);
-  return { count: n, ranks: out.slice(0, 4).map(([p, where]) => '#' + p + ' ' + where) };
+  const from = Math.min(n, b.base.get(id) || 0);
+  return { count: n, start: from, here: n - from, wished: !!g.wished, ranks: out.slice(0, 4).map(([p, where]) => '#' + p + ' ' + where) };
 }
 
 /* ---------- The tab on top of each case ---------- */
