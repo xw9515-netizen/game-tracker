@@ -82,14 +82,16 @@ function scan() {
 /* ---------- In hype mode the case shows without its stickers ---------- */
 // Called with no second word while the finger is still going down, so the picture is ready in time.
 let plain = null;
+// The drawing with stickers and the one without melt into each other.
+const melt = (box) => { const c = box.querySelector('canvas'); if (!c?.width || calm.matches) return; const g = c.cloneNode(); g.getContext('2d').drawImage(c, 0, 0); c.after(g); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove()); };
 window.plainCase = (box, on) => {
-  if (on === false) { if (plain?.box === box) { plain.on = false; if (plain.up) { plain.up = false; if (box.isConnected && box.classList.contains('real')) reuse(box); } } return; }
+  if (on === false) { if (plain?.box === box) { plain.on = false; if (plain.up) { plain.up = false; if (box.isConnected && box.classList.contains('real')) { melt(box); reuse(box); } } } return; }
   if (!box.classList.contains('real')) return;
   if (plain?.box !== box || plain.key !== keyOf(box)) {
     const me = plain = { box, key: keyOf(box), on: false, up: false, pic: null };
     me.wait = (async () => { if (!await need() || gone()) return; if (on === undefined) await rest(100); if (plain !== me || (!me.on && !box.matches(':active') && on === undefined)) { if (plain === me && !me.on) plain = null; return; }
       const item = await make(box, false, 'still', true); if (!item) return; if (plain !== me) return kit.free(item); me.item = item; me.show(); })().catch((e) => console.error(e));
-    me.show = () => { if (!me.on || me.up || !me.item && !me.pic || !box.isConnected) return; me.up = true; const c = canvasIn(box);
+    me.show = () => { if (!me.on || me.up || !me.item && !me.pic || !box.isConnected) return; me.up = true; melt(box); const c = canvasIn(box);
       if (me.pic) { c.width = me.pic.width; c.height = me.pic.height; c.getContext('2d').drawImage(me.pic, 0, 0); return; }
       kit.paint(c, me.item, REST); me.pic = document.createElement('canvas'); me.pic.width = c.width; me.pic.height = c.height; me.pic.getContext('2d').drawImage(c, 0, 0); kit.free(me.item); me.item = null; };
   }
