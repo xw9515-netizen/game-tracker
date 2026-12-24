@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const BG = '#0D0E12', FONT = '"Instrument Sans",system-ui,sans-serif', FAR = 30;
+const BG = '#08070B', FONT = '"Instrument Sans",system-ui,sans-serif', FAR = 30;
 // Real case sizes, in decimetres. `top` is the coloured block at the head of the spine and `ink` what is printed on it.
 const K = {
   PS5: { w: 1.35, h: 1.7, d: .085, shell: '#1449c9', band: .105, paper: '#f3f4f6', ink: '#0b0b0d', mark: 'playstation', word: 'PS5' },
@@ -109,7 +109,7 @@ function model(g) {
     m = { users: 0, ready: null }; models.set(key, m);
     m.ready = (async () => {
       const own = owned(g), many = own.length > 1, [cover, hero, title] = await Promise.all([load(g.poster).then((i) => i || load(g.wide)), load(g.hero), load(g.logo)]);
-      const img = cover || paint(300, 450, (x) => { x.fillStyle = '#2B2E37'; x.fillRect(0, 0, 300, 450); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText(fit(x, g.title, 260, 30, 16), 150, 220); });
+      const img = cover || paint(300, 450, (x) => { x.fillStyle = '#2A2533'; x.fillRect(0, 0, 300, 450); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText(fit(x, g.title, 260, 30, 16), 150, 220); });
       const k = many ? { w: 1.35, h: Math.min(2, Math.max(1.6, 1.35 * img.height / img.width)), d: .085, shell: '#6d727d', paper: '#20232b', ink: '#fff' } : K[own[0]], ids = [...new Set(own.map((o) => K[o].mark))];
       const side = await Promise.all(ids.map(async (i) => [i, await mark(i, k.ink)])), pills = many ? await Promise.all(ids.map(async (i) => [i, await mark(i, '#fff')])) : [], tone = hue(img);
       let logo = null; try { logo = title && oneLine(title); } catch { /* the plain name is used */ }
@@ -138,7 +138,7 @@ function stage() {
   scene = new T.Scene(); const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .8;
   cam = new T.PerspectiveCamera(17, 1, 1, 60); sun = new T.DirectionalLight('#fff3e2', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, 1024); sun.shadow.bias = -.0004; sun.shadow.normalBias = .015; sun.shadow.radius = 5; scene.add(sun, sun.target);
   spot = texture(paint(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,255,255,${(1 - i / 10) ** 2})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }));
-  veilMap = texture(paint(4, 128, (x) => { const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(13,14,18,.92)'); g.addColorStop(.88, 'rgba(13,14,18,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); }));
+  veilMap = texture(paint(4, 128, (x) => { const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(8,7,11,.92)'); g.addColorStop(.88, 'rgba(8,7,11,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); }));
 }
 // Draws one group into one canvas. The renderer is as big as the largest canvas, so its size rarely changes.
 function shoot(group, canvas, wide, high, u) {
@@ -178,7 +178,7 @@ class Row {
     this.more = el('button', { class: 'ls-more', 'aria-label': 'Options for ' + l.name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => rowMenu(e.currentTarget, this) }, dots());
     this.canvas = el('canvas', { 'aria-hidden': 'true' }); this.track = el('div', { class: 'ls-track' });
     this.scroll = el('div', { class: 'ls-scroll', onscroll: () => { const x = this.scroll.scrollLeft / this.u; if (x === this.off || !this.scroll.isConnected) return; this.off = x; this.fill(); go(this); } }, this.track);
-    this.note = el('p', { class: 'ls-note' }, l.id === 'all' ? 'Tap the plus on any game to keep it here.' : 'Nothing here yet. Tap the tick on a game to add it.');
+    this.note = el('p', { class: 'ls-note' }, l.id === 'all' ? 'Quiet in here. Fix that: tap the plus on any game.' : 'Nothing here yet. Tap the tick on a game to add it.');
     this.view = el('div', { class: 'ls-view', onclick: (e) => { const b = e.target.closest('[data-of]'); if (this.id !== open) toggle(this.id); else if (b) sheet(about(b.dataset.of), this); } }, this.canvas, this.scroll, this.note);
     this.node = el('div', { class: 'ls-row', 'data-list': l.id }, el('div', { class: 'ls-head' }, el('h2', {}, this.head), this.more), this.view);
     this.group = new T.Group(); scene.add(this.group);
@@ -315,7 +315,7 @@ class Peek {
   async show(g) { const key = this.key = keyOf(g), m = model(g); try { await m.ready; } catch { return drop(m); } if (this.key !== key || this.dead) return drop(m);
     if (this.m) { const a = this.m.k, b = m.k; this.morph.multiply(new T.Vector3(a.w / b.w, a.h / b.h, a.d / b.d)); this.group.remove(this.body); drop(this.m); this.turn += .9; } this.m = m; this.body = build(m); this.group.add(this.body); go(this); }
   step(e) { if (!this.m || this.dead) return false; const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w) return true; let on = ease(this, 'turn', this.to, e * .8); on = ease(this, 'rise', 1, e) || on; for (const a of ['x', 'y', 'z']) on = ease(this.morph, a, 1, e) || on;
-    const u = h / 2.24, W = w / u; this.body.position.set(W / 2, -2.12 - (1 - this.rise) * .5, 0); this.body.rotation.y = this.turn; this.body.scale.copy(this.morph); R.setClearColor('#1E2027', 1); shoot(this.group, this.canvas, w, h, u); R.setClearColor(BG, 1); this.canvas.style.opacity = this.rise; return on; }
+    const u = h / 2.24, W = w / u; this.body.position.set(W / 2, -2.12 - (1 - this.rise) * .5, 0); this.body.rotation.y = this.turn; this.body.scale.copy(this.morph); R.setClearColor('#1A1622', 1); shoot(this.group, this.canvas, w, h, u); R.setClearColor(BG, 1); this.canvas.style.opacity = this.rise; return on; }
   end() { this.dead = true; scene.remove(this.group); drop(this.m); }
 }
 // Whatever changes inside, the sheet grows or shrinks to fit instead of jumping.
