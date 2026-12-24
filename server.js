@@ -295,6 +295,8 @@ http.createServer(async (req, res) => {
     const one = pathname.match(/^\/api\/game\/(s\d{1,10}|x[A-Z0-9]{12}|i\d{1,9})$/);
     if (one) return send(res, 200, await cached('game:' + one[1], 6 * HOUR, () => gameDetail(one[1])));
     if (pathname === '/logos.svg') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'logos.svg')), 'image/svg+xml');
+    const mark = { '/favicon.svg': 'image/svg+xml', '/icon-180.png': 'image/png', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json' }[pathname]; // the app's icon and name
+    if (mark) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), mark);
     if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/hype.js', '/shelf.js', '/lists.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
     if (pathname === '/inside' || pathname === '/labels' || pathname === '/cases' || pathname === '/stickers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'inside.html')), 'text/html; charset=utf-8');
     if (pathname === '/platforms' || pathname === '/tabs' || pathname === '/blend' || pathname === '/glow') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'platforms.html')), 'text/html; charset=utf-8');

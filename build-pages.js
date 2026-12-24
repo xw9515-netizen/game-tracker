@@ -37,6 +37,7 @@ window.noServer = true;
   const stamp = require('crypto').createHash('sha1').update(['boxes.js', 'skins.js', 'services.js', 'state.js', 'shelf.js'].map((f) => fs.readFileSync(path.join(DIR, 'public', f), 'utf8')).join('')).digest('hex').slice(0, 10);
   for (const f of ['boxes.js', 'state.js', 'shelf.js', 'lists.js', 'skins.js', 'services.js', 'color.js', 'hype.js', 'account.js', 'firebase-config.js']) write(f, local(fs.readFileSync(path.join(DIR, 'public', f), 'utf8')).replace('__BUILD__', stamp));
   write('logos.svg', fs.readFileSync(path.join(DIR, 'public', 'logos.svg')));
+  for (const f of ['favicon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest']) write(f, fs.readFileSync(path.join(DIR, 'public', f)));
   write('index.html', local(fs.readFileSync(path.join(DIR, 'public', 'index.html'), 'utf8')).replace('</title>\n', '</title>\n' + SHIM));
   write('.nojekyll', '');
   console.log(`${ids.size} games, ${ok} game pages, ${missed.length} missing`, missed.slice(0, 10).join(' '));

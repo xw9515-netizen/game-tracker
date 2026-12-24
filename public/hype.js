@@ -1,5 +1,6 @@
 // Hype: hold the cover of a game that is not out yet. Glowing bolts slam onto the case and are collected into a count, up to 10 per person.
 // Counts start from the people following a game on IGDB, plus the hype given here. Games are only ranked against others out the same week or in the same genre.
+// Every game also has a volume from 0 to 10, shown as a meter on its case and as the dial on the big picture.
 /* global raw, lib, el, toast, everywhere, left, calm */
 const MAX = 10, WAIT = 240, KEY = 'game-tracker-hype', TAU = Math.PI * 2, SHAPE = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v) => Math.max(0, Math.min(1, v));
@@ -21,6 +22,13 @@ function pools() { // worked out once, until a count changes
   return book;
 }
 const count = (id) => Math.max(0, (pools().base.get(id) || 0) + (totals[id] || 0) - (sent[id] || 0) + given(id));
+// Volume: one step each time other people's hype doubles, up to three more as the date gets close, and one for every hype you gave. Null for a game that is out.
+const NEAR = [[7, 3], [30, 2], [90, 1]];
+function level(id) {
+  if (typeof raw !== 'object' || !raw) return null; const g = pools().of.get(id); if (!g) return null;
+  const days = g.date ? left(g) : Infinity, close = (NEAR.find((x) => days <= x[0]) || [0, 0])[1];
+  return Math.min(MAX, Math.floor(Math.log2(count(id) - given(id) + 1)) + close + given(id));
+}
 const place = (list, id, mine) => 1 + list.filter((x) => x !== id && count(x) > mine).length;
 // A place is only worth showing among a few games, and near the top.
 const shown = (list, id, mine) => { if (!mine || !list || list.length < 3) return 0; const n = place(list, id, mine); return n <= 10 ? n : 0; };
@@ -33,14 +41,24 @@ function says(id) { // for the game's own page: every ranking it does well in
 
 /* ---------- The tab on top of each case ---------- */
 const bolt = () => { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SHAPE + '"/></svg>'; return t.content.firstChild; };
+const meter = () => el('i', { class: 'vol' }, ...Array.from({ length: MAX }, (_, i) => el('i', { style: '--i:' + i })));
 function tab(b) {
-  const id = b.dataset.hy, n = count(id), r = inWeek(id), key = [n, r, given(id) > 0].join(); if (b.dataset.at === key) return; b.dataset.at = key;
-  b.setAttribute('aria-label', (n === 1 ? '1 hype' : n + ' hypes') + (r ? ', number ' + r + ' in its release week' : '') + '. Press Enter to add one.'); b.classList.toggle('gave', given(id) > 0);
+  const id = b.dataset.hy, n = count(id), r = inWeek(id), lv = level(id) || 0, key = [n, r, given(id) > 0, lv].join(); if (b.dataset.at === key) return; b.dataset.at = key;
+  b.setAttribute('aria-label', (n === 1 ? '1 hype' : n + ' hypes') + ', volume ' + lv + ' of ' + MAX + (r ? ', number ' + r + ' in its release week' : '') + '. Press Enter to add one.'); b.classList.toggle('gave', given(id) > 0);
   b.classList.toggle('long', n > 99);
-  b.replaceChildren(el('span', { class: 'hy-at' }, bolt(), el('b', {}, n ? n.toLocaleString('en-US') : 'Hype'), r ? el('em', {}, '#' + r) : null, r ? el('small', {}, 'release week') : null), el('span', { class: 'hy-ask' }, 'Hold to hype'));
+  // The meter is kept and only its steps change, so a new level lights up one step after the other.
+  if (!b.firstChild) b.append(el('span', { class: 'hy-at' }), el('span', { class: 'hy-ask' }, 'Hold to hype'), meter());
+  b.firstChild.replaceChildren(...[bolt(), el('b', {}, n ? n.toLocaleString('en-US') : 'Hype'), r ? el('em', {}, '#' + r) : null, r ? el('small', {}, 'release week') : null].filter(Boolean));
+  [...b.lastChild.children].forEach((e, i) => e.classList.toggle('on', i < lv)); b.lastChild.classList.toggle('max', lv >= MAX);
 }
 const tabs = () => { if (raw) document.querySelectorAll('#main .hy').forEach(tab); };
-const changed = () => { book = null; tabs(); };
+const changed = () => { book = null; tabs(); dispatchEvent(new Event('hype')); };
+// From a dial: one tap gives one hype, and undoing takes it back. Answers what you have given now, or null when nothing changed.
+function give(id, by) {
+  if (open || down || typeof raw !== 'object' || !raw || !pools().of.has(id)) return null;
+  const n = Math.max(0, Math.min(MAX, given(id) + by)); if (n === given(id)) return null;
+  if (n) store.mine[id] = n; else delete store.mine[id]; store.dirty[id] = 1; keep(); changed(); push(); return n;
+}
 
 /* ---------- Glow is painted once into small pictures, then stamped. Live blur would heat up a phone. ---------- */
 let art = null;
@@ -97,7 +115,7 @@ function begin() { // the numbers grow out of the tab, and the buttons take the 
   if (t) panel.style.setProperty('--tab', `${t.top - U}px ${L + panel.offsetWidth - t.right}px ${U + panel.offsetHeight - t.bottom}px ${t.left - L}px`);
   void layer.offsetWidth; layer.classList.add('live'); box.parentElement.classList.add('hyping'); window.plainCase?.(box, true);
 }
-const share = () => { mineAt.textContent = n + ' of ' + MAX; undo.disabled = !n; };
+const share = () => { mineAt.textContent = 'You ' + n + '/' + MAX; undo.disabled = !n; };
 const say = (t) => { if (tip.textContent === t) return; tip.textContent = t; if (!still() && t) tip.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' }); };
 // Bolts still on the case shrink away one after the other, and the layer goes only when everything has faded.
 const fizz = () => { stars.filter((q) => q.go === undefined && q.t >= T).forEach((q, i) => ghosts.push({ x: q.x, y: q.y, r: q.r, a: q.a, t: -i * .025 })); stars = []; };
@@ -235,4 +253,5 @@ function join(c) {
     } catch (e) { console.warn('Shared hype is not available yet:', e.code || e); }
   });
 }
-window.hype = { says, join, flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } } };
+window.hype = { says, level, give, join, flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } } };
+dispatchEvent(new Event('hype')); // the dials were drawn before this file arrived
