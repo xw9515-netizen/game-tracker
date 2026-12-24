@@ -168,6 +168,8 @@ body{transition:background-color .6s}
 .hy{position:absolute;z-index:1;left:50%;bottom:100%;translate:-50% 0;min-width:84px;height:34px;padding:5px 8px 0;border-radius:12px 12px 0 0;background:linear-gradient(rgba(122,54,214,.5),rgba(122,54,214,0) 92%);white-space:nowrap;color:#D3A0FF;transition:opacity .16s .12s}.hyping .hy{transition:opacity .08s}.hy::after{content:"";position:absolute;inset:-6px 0 0}
 .hy span{display:inline-flex;align-items:center;justify-content:center;gap:4px;font:400 17px/21px 'Tilt Neon','Instrument Sans',sans-serif;text-shadow:0 0 9px #9327FF}.hy b,.hy em{font-weight:400;font-style:normal}.hy em{margin-left:5px;color:#fff}.hy small{margin-left:1px;font:500 14px/21px 'Instrument Sans',sans-serif;color:#D9CBEA;text-shadow:none}
 .hy svg{width:15px;height:15px;overflow:visible}.hy path,.hy-ic path{fill:none;stroke:currentColor;stroke-width:2}.hy.gave path{fill:currentColor}
+/* on a narrow case the words go, so a tab is never wider than its case plus a sliver and cannot touch the next one */
+.box:has(.hy){container-type:inline-size}.hy{max-width:calc(100% + 16px)}@container (max-width:153px){.hy small{display:none}}@container (max-width:163px){.hy.long small{display:none}}
 .hy .hy-ask{display:none;color:#F8F0FF}.hy.asks .hy-at{display:none}.hy.asks .hy-ask{display:inline-flex;animation:hy-in .22s ease-out}@keyframes hy-in{from{transform:translateY(70%);opacity:0}}
 .hyping .hy,.hyping .box :is(.save,.opts),.hyping .under{opacity:0!important;pointer-events:none}.under{transition:opacity .18s}.box:has(.hy) :is(.save,.opts){transition:opacity .18s,background .15s}
 .hy-layer{position:absolute;z-index:40;pointer-events:none}.hy-layer canvas{position:absolute;z-index:2}

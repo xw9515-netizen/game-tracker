@@ -36,6 +36,7 @@ const bolt = () => { const t = document.createElement('template'); t.innerHTML =
 function tab(b) {
   const id = b.dataset.hy, n = count(id), r = inWeek(id), key = [n, r, given(id) > 0].join(); if (b.dataset.at === key) return; b.dataset.at = key;
   b.setAttribute('aria-label', (n === 1 ? '1 hype' : n + ' hypes') + (r ? ', number ' + r + ' in its release week' : '') + '. Press Enter to add one.'); b.classList.toggle('gave', given(id) > 0);
+  b.classList.toggle('long', n > 99);
   b.replaceChildren(el('span', { class: 'hy-at' }, bolt(), el('b', {}, n ? n.toLocaleString('en-US') : 'Hype'), r ? el('em', {}, '#' + r) : null, r ? el('small', {}, 'release week') : null), el('span', { class: 'hy-ask' }, 'Hold to hype'));
 }
 const tabs = () => { if (raw) document.querySelectorAll('#main .hy').forEach(tab); };
