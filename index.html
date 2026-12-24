@@ -8,7 +8,7 @@
 /* No server here: lists come from files, and your games and setup stay in this browser. */
 window.noServer = true;
 (() => {
-  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url'];
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
   const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };
@@ -111,10 +111,10 @@ section.row{margin-top:60px}
 .trailer{display:block;width:100%;max-width:1100px;aspect-ratio:16/9;border-radius:10px;background:#000}
 .shots{display:flex;gap:14px;overflow-x:auto;margin:0 calc(var(--pad)*-1);padding:4px var(--pad) 12px;scrollbar-width:none}
 .shots button{flex:none;width:min(420px,78vw);aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#1D1F26}.shots img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
-dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:100vw;height:100dvh}dialog::backdrop{background:rgba(5,6,8,.94)}
-dialog[open]{display:flex;align-items:center;justify-content:center}dialog img{max-width:94vw;max-height:84dvh;border-radius:8px}
-dialog button{position:absolute;width:52px;height:52px;border-radius:26px;background:rgba(40,42,50,.85);color:#fff;display:flex;align-items:center;justify-content:center}
-dialog .x{top:16px;right:16px}dialog .p{left:16px;bottom:16px}dialog .n{right:16px;bottom:16px}
+#zoom{border:0;padding:0;background:none;max-width:none;max-height:none;width:100vw;height:100dvh}#zoom::backdrop{background:rgba(5,6,8,.94)}
+#zoom[open]{display:flex;align-items:center;justify-content:center}#zoom img{max-width:94vw;max-height:84dvh;border-radius:8px}
+#zoom button{position:absolute;width:52px;height:52px;border-radius:26px;background:rgba(40,42,50,.85);color:#fff;display:flex;align-items:center;justify-content:center}
+#zoom .x{top:16px;right:16px}#zoom .p{left:16px;bottom:16px}#zoom .n{right:16px;bottom:16px}
 .logos{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:9px;font-size:18px;color:#E6E8EC}.logos svg,.btn svg{display:block;height:1em;flex:none}
 .which{display:inline-flex;align-items:center;gap:7px;font-weight:600}.which svg{font-size:18px}.lead .which,.facts .which{font-size:16px}.lead .which svg,.facts .which svg{font-size:22px}
 .lead .logos{font-size:22px;gap:14px;margin-top:12px;color:#fff}.facts .logos{font-size:22px;gap:10px 14px}
@@ -163,7 +163,7 @@ body{transition:background-color .6s}
 .themed .facts{background:var(--panel);border-radius:14px;padding:24px 26px}.themed .facts .svc span{background:var(--second);color:var(--on2)}
 .themed .find{background-color:color-mix(in oklab,var(--accent) 24%,var(--bg))}.themed .find:is(:hover,:focus){background-color:color-mix(in oklab,var(--accent) 34%,var(--bg))}
 .themed .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .save[aria-pressed=true]{background:var(--accent);color:var(--on)}.themed .trailer{accent-color:var(--accent)}
-.themed dialog button{background:var(--panel);color:var(--accent)}
+.themed #zoom button{background:var(--panel);color:var(--accent)}
 .game .btn,.facts{transition:background-color .6s,color .3s,box-shadow .3s,transform .15s}
 /* covers as real boxes; shelf.js draws them, and without it the flat covers stay */
 .shelf{--card:clamp(158px,14.4vw,216px)}
@@ -224,6 +224,24 @@ body{transition:background-color .6s}
 ::view-transition-group(poster){animation-duration:.42s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 @media(hover:hover){.shots button:hover img{transform:scale(1.05)}}
 @media(max-width:760px){.intro{grid-template-columns:1fr;gap:22px}.intro .cover{width:min(56vw,230px)}.game{padding-top:92px}}
+/* My page: lists of real cases, and the sheet for one game */
+#lists{display:block;margin-top:20px}.ls-row{padding-top:22px}.ls-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 calc(var(--pad) - 12px) 0 var(--pad)}.ls-head h2{min-width:0;font-size:clamp(20px,1.8vw,25px);line-height:44px;font-weight:600;letter-spacing:-.02em}
+.ls-name{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;color:inherit;font:inherit;letter-spacing:inherit;text-align:left}.ls-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ls-name svg{flex:none;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.ls-name[aria-expanded=true] svg{transform:rotate(90deg)}.ls-name small{color:var(--soft);font-size:16px;font-weight:500;letter-spacing:0}
+.ls-more{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:22px;color:var(--soft)}
+.ls-view{position:relative;overflow:hidden;min-height:0;cursor:pointer}.ls-view canvas{position:absolute;left:0;top:0;width:100%;opacity:0;transition:opacity .35s}.ls-row.ready canvas{opacity:1}
+.ls-scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.ls-scroll::-webkit-scrollbar{display:none}.ls-track{position:relative;height:100%}.ls-track button{position:absolute;bottom:auto;top:var(--floor);translate:0 -100%;border-radius:8px}.ls-track button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.ls-note{position:absolute;left:var(--pad);right:var(--pad);top:4px;color:var(--soft);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}.none .ls-note{opacity:1;visibility:visible}.none canvas{opacity:0!important}
+.ls-make{padding:22px var(--pad) 0}.ls-new{display:flex;align-items:center;gap:10px;min-height:48px;color:var(--ink);font-weight:600;font-size:17px}.ls-form{display:flex;align-items:center;gap:8px}.ls-row>.ls-form{padding:0 var(--pad)}.ls-form input{flex:1;min-width:0;height:48px;padding:0 18px;border:0;border-radius:24px;background:#343843;color:#fff;font:500 17px 'Instrument Sans',system-ui,sans-serif}.ls-form .btn{margin:0;padding:0 18px}
+.ls-sheet{position:fixed;inset:0;margin:auto;width:430px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:26px;background:#1E2027;color:#F3F4F6;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7);opacity:0;transform:translateY(28px);transition:opacity .24s,transform .3s cubic-bezier(.2,.9,.3,1)}.ls-sheet.on{opacity:1;transform:none}
+.ls-sheet::backdrop{background:rgba(5,6,9,.66);opacity:0;transition:opacity .28s}.ls-sheet.on::backdrop{opacity:1}
+.ls-body{max-height:inherit;overflow:auto;overscroll-behavior:contain;padding:18px 22px 22px}.ls-body>canvas{display:block;width:100%;height:210px;opacity:0;touch-action:pan-y;cursor:grab}.ls-body h2{margin-top:14px;font-size:23px;line-height:1.2;letter-spacing:-.025em;text-wrap:balance}.ls-body>p{margin-top:4px;color:#B4B9C4}.ls-body h3{margin:20px 0 9px;font-size:16px;font-weight:600}
+.ls-x{position:absolute;right:12px;top:12px;z-index:2;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:22px;background:#2B2E37}
+.ls-pick{display:flex;flex-wrap:wrap;gap:8px}.ls-pick button{display:flex;align-items:center;gap:9px;min-height:46px;padding:0 16px;border-radius:23px;background:#343843;color:#fff;font-weight:600;transition:background-color .2s,color .2s}.ls-pick [aria-pressed=true]{background:#fff;color:#0D0E12}.ls-pick svg{height:1em;font-size:18px;flex:none}
+.ls-check{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;font-weight:500;font-size:17px;text-align:left}.ls-check span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ls-check i{display:flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:14px;box-shadow:inset 0 0 0 2px #7C8290;color:#0D0E12;transition:background-color .2s,box-shadow .2s}.ls-check i svg{width:18px;height:18px;opacity:0;transform:scale(.4);transition:opacity .18s,transform .22s cubic-bezier(.2,1.6,.4,1)}.ls-check[aria-checked=true] i{background:#fff;box-shadow:inset 0 0 0 2px #fff}.ls-check[aria-checked=true] i svg{opacity:1;transform:none}
+.ls-body .ls-make{padding:2px 0 0}.ls-body>.btn{width:100%;margin-top:16px;justify-content:center}
+@media(max-width:600px){.ls-sheet{inset:auto 0 0;width:auto;max-width:none;max-height:92dvh;border-radius:26px 26px 0 0;transform:translateY(100%);opacity:1}.ls-body{padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+/* menus and Preferences ease in and out */
+.menu,#quick{transition:opacity .18s,transform .22s cubic-bezier(.2,.8,.2,1),overlay .22s allow-discrete,display .22s allow-discrete;opacity:0;transform:translateY(8px)}.menu:popover-open,#quick:popover-open{opacity:1;transform:none}@starting-style{.menu:popover-open,#quick:popover-open{opacity:0;transform:translateY(8px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}.box{transform:none}}
 .haze,.foot{display:none}
 /* on phones the nav sits at the bottom, within reach of a thumb; --lift raises it above the keyboard */
@@ -268,7 +286,7 @@ const KEEP = ['id', 'title', 'date', 'dateText', 'poster', 'wide', 'platforms', 
 async function hide(g, on = true, kept) {
   const from = whole(g.id) || g, rest = (setup.hidden || []).filter((h) => h.id !== g.id);
   await saveSetup({ ...setup, hidden: on ? [Object.fromEntries(KEEP.filter((k) => from[k] != null).map((k) => [k, from[k]])), ...rest] : rest });
-  if (isHidden(g.id) === on) toast(on ? 'Hidden: ' + g.title : g.title + ' is back', on ? () => kept ? save(g) : hide(g, false) : null);
+  if (isHidden(g.id) === on) toast(on ? 'Hidden: ' + g.title : g.title + ' is back', on ? () => kept ? save(kept) : hide(g, false) : null);
 }
 // The options menu. On a game's own page, saving and the store already have buttons, so it only offers hiding.
 let shut = {};
@@ -276,9 +294,12 @@ function options(from, g, own) {
   if (from === shut.from && Date.now() - shut.at < 400) { shut.from = null; return; } // that same click just closed it
   const sell = shops(g), hidden = isHidden(g.id), pick = (icon, text, act) => el('button', { role: 'menuitem', onclick: () => { menu.hidePopover(); act(); } }, icon, text);
   const menu = el('div', { class: 'menu', popover: 'auto', role: 'menu', 'aria-label': 'Options for ' + g.title },
-    own ? null : pick(mark(lib[g.id]), lib[g.id] ? 'Remove from my list' : 'Add to my list', () => save(g)),
-    pick(hidden ? eye() : eyeOff(), hidden ? 'Unhide this game' : 'Hide this game', async () => { const kept = !!lib[g.id]; if (kept) { await save(g); if (lib[g.id]) return; } hide(g, !hidden, kept); }),
+    own ? null : pick(mark(lib[g.id]), lib[g.id] ? 'Remove from my library' : ADD, () => save(g)), lib[g.id] && window.lists ? pick(icon('M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8'), 'Lists and version', () => window.lists.sheet(g)) : null,
+    pick(hidden ? eye() : eyeOff(), hidden ? 'Unhide this game' : 'Hide this game', async () => { const kept = lib[g.id]; if (kept) { await save(g); if (lib[g.id]) return; } hide(g, !hidden, kept); }),
     ...(own || !sell.length ? [] : [el('div', { class: 'cap', role: 'presentation' }, 'Open in'), ...sell.map((x) => el('a', { role: 'menuitem', href: x.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open in ' + x.name, onclick: () => menu.hidePopover() }, el('i', {}, svgUse(x.icon)), x.name))]));
+  popUp(menu, from);
+}
+function popUp(menu, from) {
   document.body.append(menu); menu.showPopover(); from.setAttribute('aria-expanded', 'true');
   const b = from.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.left = Math.max(12, Math.min(innerWidth - w - 12, b.left)) + 'px';
@@ -286,24 +307,43 @@ function options(from, g, own) {
   const items = [...menu.querySelectorAll('[role=menuitem]')], away = () => menu.matches(':popover-open') && menu.hidePopover(); items[0].focus({ preventScroll: true });
   menu.onkeydown = (e) => { const i = items.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }[e.key]; if (e.key === 'Tab') away(); if (to == null) return; e.preventDefault(); items.at(to % items.length).focus(); };
   addEventListener('scroll', away, { capture: true, passive: true }); addEventListener('resize', away);
-  menu.addEventListener('toggle', (e) => { if (e.newState !== 'closed') return; removeEventListener('scroll', away, { capture: true }); removeEventListener('resize', away); from.setAttribute('aria-expanded', 'false'); menu.remove(); });
+  menu.addEventListener('toggle', (e) => { if (e.newState !== 'closed') return; removeEventListener('scroll', away, { capture: true }); removeEventListener('resize', away); from.setAttribute('aria-expanded', 'false'); setTimeout(() => menu.remove(), 220); });
   menu.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') shut = { from: from.matches(':active, :hover') ? from : null, at: Date.now() }; });
 }
 let toastEnd;
-function toast(text, undo) {
-  document.querySelector('.toast')?.remove(); clearTimeout(toastEnd);
-  const t = el('div', { class: 'toast', role: 'status' }, el('span', { style: undo ? null : 'padding:11px 14px 11px 0' }, text), undo ? el('button', { onclick: () => { t.remove(); undo(); } }, 'Undo') : null);
-  document.body.append(t); const end = () => { toastEnd = setTimeout(() => t.matches(':hover,:focus-within') ? end() : t.remove(), undo ? 7000 : 3500); }; end();
+const leave = (n) => { if (!n || n.leaving) return; n.leaving = true; if (calm.matches) return n.remove(); n.animate([{}, { opacity: 0, transform: 'translateY(16px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(() => n.remove(), () => n.remove()); };
+function toast(text, undo, name = 'Undo') {
+  document.querySelectorAll('.toast').forEach(leave); clearTimeout(toastEnd);
+  const t = el('div', { class: 'toast', role: 'status' }, el('span', { style: undo ? null : 'padding:11px 14px 11px 0' }, text), undo ? el('button', { onclick: () => { leave(t); undo(); } }, name) : null);
+  document.body.append(t); const end = () => { toastEnd = setTimeout(() => t.matches(':hover,:focus-within') ? end() : leave(t), undo ? 7000 : 3500); }; end();
   if (!calm.matches) t.animate([{ opacity: 0, transform: 'translateY(16px)' }, {}], { duration: 220, easing: 'ease-out' });
+}
+// Keeps a game, or lets it go. The page changes at once; several changes in a row are sent one after the other.
+let sending = Promise.resolve(), waiting = 0; const touched = new Set();
+function put(game, saved) {
+  lib = { ...lib }; if (saved) lib[game.id] = game; else delete lib[game.id];
+  tailor(); waiting++; touched.add(game.id);
+  return sending = sending.then(async () => {
+    const r = await fetch('/api/library', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game, saved }) }).catch(() => null), ok = !!r?.ok; waiting--;
+    if (!ok) alert('That did not save. Check your connection, then try again.');
+    if (!waiting) { const now = ok ? await r.json() : await fetch('/api/library').then((x) => x.json()).catch(() => null); if (now && !waiting) { lib = now; tailor(); if (ok) touched.forEach((id) => window.account?.saved(id)); touched.clear(); } }
+    return ok;
+  });
+}
+// Every button that shows whether this game is kept.
+const KEPT = 'In my library', ADD = 'Add to my library', tapKeep = (g) => lib[g.id] && window.lists ? window.lists.sheet(g) : save(g);
+const saveName = (g) => lib[g.id] ? (window.lists ? 'Lists and version of ' : 'Remove ') + g.title : 'Save ' + g.title;
+function marks(id) {
+  const on = !!lib[id];
+  document.querySelectorAll(`[data-save="${id}"]`).forEach((b) => { if (b.getAttribute('aria-pressed') === String(on)) return; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', saveName(whole(id) || { id, title: '' })); b.replaceChildren(mark(on)); });
+  document.querySelectorAll(`[data-keep="${id}"]`).forEach((b) => { b.textContent = on ? KEPT : ADD; });
 }
 async function save(g) {
   const saved = !lib[g.id];
-  const r = await fetch('/api/library', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: whole(g.id) || g, saved }) }).catch(() => null);
-  if (!r || !r.ok) { alert('That did not save. Check that the server is still running, then try again.'); return; }
-  lib = await r.json(); window.account?.saved(g.id);
+  if (!await put({ ...(whole(g.id) || g), lists: g.lists || [], own: g.own || [] }, saved)) return;
   if (saved && isHidden(g.id)) return hide(g, false); // saving a hidden game brings it back
-  tailor();
-  if (route.game) { const b = $('#keep'); if (b) b.textContent = lib[g.id] ? 'Remove from my list' : 'Add to my list'; return; }
+  if (saved && window.lists) toast('Added to My library', () => window.lists.sheet(g), 'Lists');
+  if (route.game) return marks(g.id);
   const hero = document.activeElement?.closest('#hero'), row = document.activeElement?.closest('section')?.id;
   draw();
   const b = hero ? null : document.querySelector(`#${row || 'main'} [data-save="${g.id}"]`);
@@ -361,7 +401,7 @@ function card(g, kind) {
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
       kind === 'owned' ? null : el('button', { class: 'opts', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),
       hot ? el('button', { class: 'hy', 'data-hy': g.id }) : null,
-      away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': (on ? 'Remove ' : 'Save ') + g.title, onclick: () => save(g) }, mark(on))),
+      away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': saveName(g), onclick: () => tapKeep(g) }, mark(on))),
     el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
     setup.badges === 'text' ? el('p', {}, [...g.platforms.map((p) => p === 'PlayStation' ? psName(g) : p), ...servicesOf(g)].join(', ')) : null,
@@ -427,12 +467,12 @@ function showSlide() {
   const box = $('#hero'), g = slides[at], arts = box.querySelectorAll('.art');
   [at, (at + 1) % slides.length].forEach((i) => { if (!arts[i].getAttribute('src')) arts[i].src = slides[i].hero; }); // load the next picture early
   arts.forEach((n, i) => n.classList.toggle('on', i === at));
-  const label = g.off ? 'Top deal on Steam' : (lib[g.id] ? 'On your list, ' : g.rank != null ? (steamToo() ? 'Most wanted on Steam, ' : 'Most wanted, ') : 'Coming soon, ') + inDays(left(g));
+  const label = g.off ? 'Top deal on Steam' : (lib[g.id] ? 'In your library, ' : g.rank != null ? (steamToo() ? 'Most wanted on Steam, ' : 'Most wanted, ') : 'Coming soon, ') + inDays(left(g));
   const price = g.off ? el('p', {}, el('strong', {}, g.now), ' ', el('s', {}, g.was), ', ' + g.off + '% off') : steamToo() ? el('p', {}, g.price || 'Price not announced') : null;
   const refocus = document.activeElement?.closest('#hero .txt');
   const txt = box.querySelector('.txt'), moved = txt.dataset.id !== g.id; txt.dataset.id = g.id; txt.setAttribute('aria-label', at + 1 + ' of ' + slides.length);
   txt.replaceChildren(...[chips(g), el('p', {}, label), el('h2', {}, g.title), g.off ? null : el('p', {}, nice(g, true)), price, logos(g),
-    el('div', { class: 'acts' }, el('a', { class: 'btn', href: '#/game/' + g.id }, 'See the game'), el('button', { class: 'btn line', onclick: () => save(g) }, lib[g.id] ? 'Remove from my list' : 'Add to my list'))].filter(Boolean));
+    el('div', { class: 'acts' }, el('a', { class: 'btn', href: '#/game/' + g.id }, 'See the game'), el('button', { class: 'btn line', 'data-keep': g.id, onclick: () => tapKeep(g) }, lib[g.id] ? KEPT : ADD))].filter(Boolean));
   if (moved) { txt.classList.remove('in'); void txt.offsetWidth; txt.classList.add('in'); spent = 0; startClip(g); } else txt.classList.remove('in');
   if (refocus) txt.querySelector('button').focus({ preventScroll: true });
   box.querySelectorAll('.dots button').forEach((b, i) => { if (i === at) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
@@ -460,13 +500,13 @@ const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]
 let route = parse();
 const lookup = (id) => [...everywhere(data), ...data.saved, ...data.hidden].find((g) => g.id === id);
 const backButton = (home) => el('button', { class: 'back', onclick: () => { if (cameFrom) history.back(); else location.hash = home; } }, icon('M15 5l-7 7 7 7'), 'Back');
-async function saveSetup(next, focus) {
+async function saveSetup(next, focus, quiet) {
   const r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(() => null);
   if (!r || !r.ok) { alert('That did not save. Check that the server is still running, then try again.'); return; }
-  setup = await r.json(); window.account?.setup(); tailor(); showTitles(); featured = null; draw(); fillQuick(); if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
+  setup = await r.json(); window.account?.setup(); tailor(); if (quiet) return; showTitles(); featured = null; draw(); fillQuick(); if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
 }
 let saving = Promise.resolve();
-const change = (next, focus) => (saving = saving.then(() => saveSetup({ ...setup, ...next(setup) }, focus)));
+const change = (next, focus, quiet) => (saving = saving.then(() => saveSetup({ ...setup, ...next(setup) }, focus, quiet)));
 const flip = (kind, name, focus) => change((s) => ({ [kind]: s[kind].includes(name) ? s[kind].filter((x) => x !== name) : [...s[kind], name] }), focus);
 const showTitles = () => document.documentElement.classList.toggle('bare', setup.titles === false);
 /* ---------- My page: who you are, your shelf, and the quick panel ---------- */
@@ -522,7 +562,7 @@ let opener = null;
 document.addEventListener('click', (e) => { opener = e.target.closest?.('[popovertarget=quick]') || opener; }, true);
 quick.addEventListener('beforetoggle', (e) => { if (e.newState === 'open' && !data) e.preventDefault(); });
 quick.addEventListener('toggle', (e) => {
-  if (e.newState !== 'open') { quick.replaceChildren(); return; }
+  if (e.newState !== 'open') { setTimeout(() => { if (!quick.matches(':popover-open')) quick.replaceChildren(); }, 260); return; }
   fillQuick(); const r = opener?.isConnected ? opener.getBoundingClientRect() : { right: innerWidth, bottom: 80 };
   quick.style.left = Math.max(12, Math.min(innerWidth - quick.offsetWidth - 12, r.right - quick.offsetWidth)) + 'px'; quick.style.top = Math.max(12, Math.min(innerHeight - quick.offsetHeight - 12, r.bottom + 10)) + 'px';
   quick.scrollTop = 0; quick.querySelector('.shut').focus({ preventScroll: true });
@@ -603,7 +643,7 @@ function drawGame() {
     el('div', { class: 'intro' }, el('div', { class: 'cover', 'data-id': g.id, 'data-as': openAs[g.id] || caseFor(g) }, picture(g, 'c', g.poster, g.wide)),
       el('div', {}, el('p', { class: 'when' }, g.off ? g.off + '% off right now' : dated ? 'Out ' + inDays(left(g)).replace('out ', '') : g.date ? 'Out now' : mineToo ? 'In your Steam library' : 'No release date yet'), title, about,
         el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
-          el('button', { class: 'btn' + (mineToo ? ' line' : ''), id: 'keep', onclick: () => save(g) }, lib[g.id] ? 'Remove from my list' : 'Add to my list'),
+          el('button', { class: 'btn' + (mineToo ? ' line' : ''), id: 'keep', 'data-keep': g.id, onclick: () => tapKeep(g) }, lib[g.id] ? KEPT : ADD),
           mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
     facts, more),
     ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
@@ -690,7 +730,7 @@ function draw() {
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const all = !!find.trim(), up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
   const sales = data.sale, on = (...p) => [...dated, ...undated].filter((g) => p.some((x) => g.platforms.includes(x)));
-  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to PlayStation', on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'Saved', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
+  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to PlayStation', on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'My library', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
   const q = find.trim().toLowerCase(), scroll = {}, page = !q && route.list && every.find((x) => x[0] === route.list);
   if (page) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view)); return drawList(...page); }
   document.querySelectorAll('.rail').forEach((r) => { scroll[r.dataset.id] = r.scrollLeft; });
@@ -701,6 +741,7 @@ function draw() {
   if (!q && view === 'mine') { document.title = 'My page'; out.push(meTop()); }
   const shown = [];
   for (const [id, name, all] of secs) {
+    if (!q && id === 'mine' && !window.noLists) { out.push(window.lists ? window.lists.node() : el('div', { style: 'min-height:420px' })); continue; }
     if (!q && id === 'owned') out.push(shelfPart());
     const list = q ? all.filter((g) => g.title.toLowerCase().includes(q) && !seen.has(g.id) && seen.add(g.id)) : all;
     if (!list.length && (q || id !== 'recent' || !data.recent.length)) {
@@ -729,6 +770,7 @@ Promise.all(['/api/games', '/api/library', '/api/setup'].map((u) => fetch(u).the
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>
 <script type="module" src="./shelf.js" onerror="document.documentElement.classList.remove('shelf')"></script>
+<script type="module" src="./lists.js" onerror="window.noLists=true;if(window.data)draw()"></script>
 <script type="module" src="./hype.js"></script>
 <script type="module" src="./account.js"></script>
 </body>

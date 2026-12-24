@@ -20,14 +20,17 @@ export async function connect(cloud) {
   async function take(uid, found) {
     if (user?.uid !== uid) return;
     const first = linked() !== uid, theirs = found?.library || {};
+    // Lists made on this device before signing in are added to the account's own.
+    const added = first && found?.setup ? (setup.lists || []).filter((l) => !(found.setup.lists || []).some((t) => t.id === l.id)) : [];
+    if (added.length) found = { ...found, setup: { ...found.setup, lists: [...(found.setup.lists || []), ...added] } };
     if (first || !found) {
       const extra = Object.fromEntries(Object.entries(lib).filter(([id]) => !theirs[id]));
-      const change = { ...(Object.keys(extra).length ? { library: extra } : {}), ...(found?.setup ? {} : { setup }) };
+      const change = { ...(Object.keys(extra).length ? { library: extra } : {}), ...(!found?.setup ? { setup } : added.length ? { setup: found.setup } : {}) };
       if (Object.keys(change).length) await cloud.put(uid, change);
       linked(uid);
     }
     let changed = false;
-    for (const [id, game] of Object.entries(theirs)) if (!lib[id]) { lib = await post('/api/library', { game: { ...game, id }, saved: true }); changed = true; }
+    for (const [id, game] of Object.entries(theirs)) if (!lib[id] || !same({ l: lib[id].lists, o: lib[id].own }, { l: game.lists, o: game.own })) { lib = await post('/api/library', { game: { ...game, id }, saved: true }); changed = true; }
     if (!first && found) for (const id of Object.keys(lib)) if (!theirs[id]) { lib = await post('/api/library', { game: { id }, saved: false }); changed = true; }
     if (found?.setup && !same(found.setup, setup)) { setup = await post('/api/setup', found.setup); changed = true; }
     trouble = false;
