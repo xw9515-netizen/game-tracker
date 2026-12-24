@@ -59,10 +59,14 @@ const jag = (x, a, b, w) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 
 const num = el('b'), pos = el('i'), mineAt = el('small'), where = el('small', {}, 'release week'), sign = el('span', { class: 'hy-ic' }, bolt()), tube = el('div', { class: 'hy-tube' }, ...Array.from({ length: MAX }, () => el('u'))), cells = [...tube.children];
 const panel = el('div', { class: 'hy-panel' }, el('p', {}, sign, num, pos), el('div', { class: 'hy-two' }, mineAt, where), tube);
 const tip = el('p', { role: 'status' }), undo = el('button', { onclick: () => reset() }, 'Reset'), done = el('button', { class: 'hy-done', onclick: () => finish(0) }, el('span', {}, 'Done')), acts = el('div', { class: 'hy-acts' }, tip, el('div', {}, undo, done));
-const canvas = el('canvas', { 'aria-hidden': 'true' }), layer = el('div', { class: 'hy-layer', role: 'group', 'aria-label': 'Hype', hidden: '' }, canvas, panel, acts), f = canvas.getContext('2d');
+// While a finger is down: a ring around it that fills until hype starts pouring, and two buttons beside it to slide onto and let go.
+const RING = 650, ringOf = () => { const t = document.createElement('template'); t.innerHTML = '<svg class="hy-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100"/></svg>'; return t.content.firstChild; };
+const slides = { reset: el('b', {}, 'Reset'), done: el('b', {}, 'Done') }, orbit = el('div', { class: 'hy-orbit', 'aria-hidden': 'true' }, ringOf(), slides.reset, slides.done);
+const canvas = el('canvas', { 'aria-hidden': 'true' }), layer = el('div', { class: 'hy-layer', role: 'group', 'aria-label': 'Hype', hidden: '' }, canvas, panel, acts, orbit), f = canvas.getContext('2d');
 document.body.append(layer);
 const SPOT = [[.8, -.8], [-.9, -.42], [.94, .2], [-.74, .84], [.2, -.95], [-.96, .22], [.76, .78], [-.6, -.9], [.98, -.34], [.02, .5]], T = .12, OVER = 180;
 let box = null, id = '', w = 0, h = 0, X0 = 0, n = 0, got = 0, base = 0, open = false, on = false, down = false, keys = false, wait = 0, press = 0, ending = 0, held = 0, at = null, block = 0, was = 0;
+let over = '', bye = false, near = 0, spot = null; // over: the button the finger is on, spot: where it went down
 let raf = 0, last = 0, heat = 0, sc = 1, vs = 0, px = 0, vx = 0, py = 0, vy = 0, squash = false, stars = [], bits = [], rings = [], arcs = [], arcT = 0;
 const still = () => calm.matches;
 // Points are measured from the middle of the case.
@@ -94,27 +98,37 @@ function step() {
   if (n >= MAX) { wait = 0; return collect(); }
   n++; held++; record(); share(); const [u, v] = SPOT[n - 1], d = Math.hypot(u, v), b = n === MAX;
   stars.push({ i: n - 1, x: u * w * .48, y: v * h * .48, dx: u / d, dy: v / d, r: b ? 25 : 13 + n * 7 % 4, a: rnd(-.3, .3), t: 0, big: b }); navigator.vibrate?.(b ? 40 : 12); run();
-  wait = setTimeout(step, n >= MAX ? 480 : held === 1 ? 420 : Math.max(100, 240 - held * 16));
+  wait = setTimeout(step, n >= MAX ? 480 : held === 1 ? RING : Math.max(100, 240 - held * 16));
 }
 const collect = () => { const l = stars.filter((q) => q.go === undefined && q.leave === undefined); l.forEach((q, i) => { q.leave = i * .07; }); run(); };
+function showOrbit() { // beside the finger, a little above it, and always on the screen
+  if (!spot || !on) return; const wide = document.documentElement.clientWidth, x = Math.max(82, Math.min(wide - 82, spot[0])), y = Math.max(86, spot[1]);
+  orbit.style.left = spot[0] - layer.getBoundingClientRect().left + 'px'; orbit.style.top = spot[1] - layer.getBoundingClientRect().top + 'px';
+  orbit.style.setProperty('--x', x - spot[0] + 'px'); orbit.style.setProperty('--y', y - spot[1] + 'px'); orbit.classList.add('on');
+}
+function slide(x, y) { // the finger moved while holding
+  let to = ''; for (const k in slides) { const b = slides[k].getBoundingClientRect(); if (orbit.classList.contains('on') && x > b.left - 10 && x < b.right + 10 && y > b.top - 12 && y < b.bottom + 12) to = k; }
+  if (to === over) return; over = to; for (const k in slides) slides[k].classList.toggle('over', k === over); orbit.classList.toggle('picked', !!over); clearTimeout(wait); wait = 0;
+  if (over) { navigator.vibrate?.(15); say(over === 'reset' ? 'Let go to reset' : 'Let go to finish'); } else { say('Keep holding for more'); if (n < MAX) wait = setTimeout(step, 260); }
+}
 function start(b, key) {
   if (down) return; if (open && b !== box) finish(0, true); if (!open) { clearTimeout(ending); if (!stars.length) seat(b); }
-  down = true; keys = !!key; held = 0; clearTimeout(ending); layer.classList.remove('count'); ready();
-  const go = () => { if (!open) { seat(b); begin(); } if (n >= MAX) { wait = 0; say('You gave all ' + MAX); kick(130, 0, 0); return run(); } on = true; window.hyping = true; say(key ? '' : 'Keep holding for more'); step(); };
+  down = true; keys = !!key; held = 0; over = ''; bye = false; clearTimeout(ending); clearTimeout(near); layer.classList.remove('count'); ready();
+  const go = () => { if (!open) { seat(b); begin(); } if (n >= MAX) { wait = 0; say('You gave all ' + MAX); kick(130, 0, 0); return run(); } on = true; window.hyping = true; if (!key) { if (layer.classList.contains('tapping')) near = setTimeout(showOrbit, 200); else { say('Keep holding for more'); showOrbit(); } } step(); };
   window.plainCase?.(b); // get the case without stickers ready while the finger is still down
   if (open || key) { squash = !still(); return go(); }
   press = setTimeout(() => { squash = !still(); run(); }, 90); wait = setTimeout(go, WAIT); // a tap or a scroll never gets this far
 }
 function stop() {
-  if (!down) return; down = squash = false; clearTimeout(wait); clearTimeout(press); wait = 0; window.hyping = false;
-  if (open) { block = performance.now(); if (on) { on = false; say(n >= MAX ? 'You gave all ' + MAX : 'Tap to add 1, or hold for more'); if (stars.length) collect(); } if (!stars.length) finish(); } else if (!raf) layer.hidden = true;
+  if (!down) return; down = squash = false; clearTimeout(wait); clearTimeout(press); clearTimeout(near); wait = 0; window.hyping = false; orbit.classList.remove('on', 'picked'); const pick = over; over = ''; for (const k in slides) slides[k].classList.remove('over');
+  if (open) { block = performance.now(); layer.classList.add('tapping'); if (on) { on = false; if (pick === 'reset') return reset(); if (pick === 'done') bye = true; say(bye ? '' : n >= MAX ? 'You gave all ' + MAX : 'Tap to add 1, or hold for more'); if (stars.length) collect(); } if (!stars.length) finish(bye ? 0 : undefined); } else if (!raf) layer.hidden = true;
   run();
 }
 function finish(ms = keys ? 8000 : still() ? 6000 : STAY, now) {
   clearTimeout(ending); if (!open || on) return; layer.style.setProperty('--stay', ms + 'ms'); if (ms) again(layer, 'count');
   const end = () => {
     if (layer.contains(document.activeElement)) box.querySelector('.hy')?.focus({ preventScroll: true });
-    stars = []; open = false; layer.classList.remove('live', 'count'); box.parentElement?.classList.remove('hyping'); window.plainCase?.(box, false); changed();
+    stars = []; open = false; layer.classList.remove('live', 'count', 'tapping'); box.parentElement?.classList.remove('hyping'); window.plainCase?.(box, false); changed();
     const b = box.isConnected && box.querySelector('.hy'); if (b && !now) { const p = local(b); flash(p[0], p[1], 80, .3); spray(p[0], p[1], 10, 260); run(); }
     if (store.dirty[id]) { push(); if (window.account && !window.account.user() && n && !told) { told = true; toast('Sign in to make your hype count'); } }
   };
@@ -149,7 +163,7 @@ function scene(dt) {
       if (q.leave !== undefined) { moving = true; if (q.t >= T + .07) q.go = -.02 - q.leave; }
     } else { moving = true; q.go += dt; if (q.go < 0) { stamp(f, art.tube, q.x, q.y, q.r * (1 + .12 * Math.sin(q.go * 60)), q.a); continue; }
       const L = .28, to = local(sign), mx = q.x + (q.x < 0 ? -1 : 1) * 46, my = q.y + (q.y > to[1] ? 16 : -10), pt = (t) => { const u = clamp(t / L), e = u * u * (2.3 * u - 1.3), z = 1 - e; return [z * z * q.x + 2 * z * e * mx + e * e * to[0], z * z * q.y + 2 * z * e * my + e * e * to[1]]; }, p = pt(q.go);
-      if (q.go >= L) { stars.splice(i, 1); ring(to[0], to[1], 26, .2, 3); flash(to[0], to[1], 34, .18); spray(to[0], to[1], 6, 240); land(); if (!stars.length && !on) { if (n >= MAX || held > 2) { ring(to[0], to[1], 150, .42, 6); spray(to[0], to[1], 20, 440); } if (!down) finish(); } continue; }
+      if (q.go >= L) { stars.splice(i, 1); ring(to[0], to[1], 26, .2, 3); flash(to[0], to[1], 34, .18); spray(to[0], to[1], 6, 240); land(); if (!stars.length && !on) { if (n >= MAX || held > 2) { ring(to[0], to[1], 150, .42, 6); spray(to[0], to[1], 20, 440); } if (!down) finish(bye ? 450 : undefined); } continue; }
       const pts = []; for (let j = 0; j <= 10; j++) pts.push(pt(q.go - j * .012)); if (q.go > .1) beam(f, pts, q.r * .8); stamp(f, art.hot, p[0], p[1], q.r * (1 - .35 * clamp(q.go / L)), q.a + q.go * 14); } }
   f.globalCompositeOperation = 'lighter';
   for (let i = rings.length; i--;) { const q = rings[i]; q.t += dt; const e = q.t / q.l; if (e >= 1) { rings.splice(i, 1); continue; } if (q.flash) { stamp(f, art.halo, q.x, q.y, q.r, 0, .8 * (1 - e) ** 1.6); continue; } const o = 1 - (1 - e) ** 3; f.beginPath(); f.arc(q.x, q.y, q.r * o, 0, TAU); f.strokeStyle = `rgba(147,39,255,${.6 * (1 - e)})`; f.lineWidth = q.w * 2.4 * (1 - e); f.stroke(); f.strokeStyle = `rgba(240,220,255,${1 - e})`; f.lineWidth = q.w * .7 * (1 - e); f.stroke(); }
@@ -169,9 +183,9 @@ const run = () => { if (!raf && art) { last = performance.now() - 16; raf = requ
 
 /* ---------- Tap opens the game, hold gives hype ---------- */
 const main = document.getElementById('main'), coverOf = (e) => { const b = e.target.closest?.('.box'); return b?.querySelector('.hy') && e.target.closest('.box a') ? b : null; };
-main.addEventListener('pointerdown', (e) => { const b = coverOf(e); if (!b || e.button || !e.isPrimary || document.documentElement.classList.contains('opening-now')) return; at = [e.clientX, e.clientY]; start(b); });
-addEventListener('pointermove', (e) => { if (at && down && !on && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) { at = null; stop(); } }, { passive: true });
-for (const x of ['pointerup', 'pointercancel', 'blur']) addEventListener(x, () => { at = null; if (!keys) stop(); });
+main.addEventListener('pointerdown', (e) => { const b = coverOf(e); if (!b || e.button || !e.isPrimary || document.documentElement.classList.contains('opening-now')) return; at = spot = [e.clientX, e.clientY]; start(b); });
+addEventListener('pointermove', (e) => { if (on && !keys) slide(e.clientX, e.clientY); if (at && down && !on && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) { at = null; stop(); } }, { passive: true });
+for (const x of ['pointerup', 'pointercancel', 'blur']) addEventListener(x, () => { at = null; if (x !== 'pointerup') over = ''; if (!keys) stop(); });
 document.addEventListener('pointerdown', (e) => { if (open && !on && !layer.contains(e.target) && !box.contains(e.target)) finish(0); }, true);
 // Lifting the finger after a hold, and every tap in hype mode, must not open the game page.
 main.addEventListener('click', (e) => { const b = e.target.closest?.('.box'); if (b && b === box && e.target.closest('a') && (open || performance.now() - block < 400)) { e.preventDefault(); e.stopPropagation(); } }, true);
