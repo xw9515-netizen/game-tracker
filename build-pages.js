@@ -9,7 +9,7 @@ const SHIM = `<script>
 /* No server here: lists come from files, and your games and setup stay in this browser. */
 window.noServer = true;
 (() => {
-  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own'];
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'base', 'wished'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
   const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };

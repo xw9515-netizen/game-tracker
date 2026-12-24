@@ -137,8 +137,35 @@ async function igdbCharts() {
 async function igdbPlatforms(appids) {
   if (!igdbReady() || !appids.length) return {};
   const rows = await igdb('external_games', `fields uid,game.platforms,game.hypes,game.genres.name,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
-  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), hypes: Math.max(out[x.uid]?.hypes || 0, x.game?.hypes || 0), genres: out[x.uid]?.genres?.length ? out[x.uid].genres : (x.game?.genres || []).map((y) => y.name), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
+  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), hypes: Math.max(out[x.uid]?.hypes || 0, x.game?.hypes || 0), gid: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.id : out[x.uid].gid, genres: out[x.uid]?.genres?.length ? out[x.uid].genres : (x.game?.genres || []).map((y) => y.name), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
   return out;
+}
+// How wanted a game is on IGDB (want: people who marked it "want to play") and on Steam (wish: its place among the most wishlisted, as IGDB copies that chart).
+async function igdbWanted(ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 200) for (let off = 0; ; off += 500) {
+    const rows = await igdb('popularity_primitives', `fields game_id,popularity_type,value; where game_id = (${ids.slice(i, i + 200).join(',')}) & popularity_type = (2,10); limit 500; offset ${off};`);
+    for (const r of rows) { const o = out[r.game_id] ||= {}, k = r.popularity_type === 2 ? 'want' : 'wish'; o[k] = Math.max(o[k] || 0, r.value); }
+    if (rows.length < 500) break;
+  }
+  return out;
+}
+// The hype a game starts with, before anyone here adds theirs. It blends three public signals, each first read as "as wanted as a game
+// with this many follows": the people following it on IGDB, the people who want to play it there, and its place among Steam's most wishlisted.
+// Steam counts for half on a computer-only game and for less on one that is also on consoles; a game Steam does not chart leaves it out.
+// No console store publishes numbers like these, so a console game leans on IGDB alone.
+function baseline(pool, gid, wanted) {
+  const of = (g) => wanted[gid(g)] || {}, up = (a, b) => a - b;
+  const follows = pool.map((g) => g.hypes || 0).sort(up), want = pool.map((g) => of(g).want).filter(Boolean).sort(up);
+  // Steam's own top hundred come first, in their order; the rest follow by IGDB's copy of the same chart.
+  const wish = (g) => (g.rank != null ? 1 - g.rank / 1000 : of(g).wish || null), wishes = pool.map(wish).filter(Boolean).sort(up);
+  const share = (l, x) => (l.length < 2 ? 1 : (l.filter((v) => v < x).length + (l.filter((v) => v === x).length - 1) / 2) / (l.length - 1)); // where x stands in a list, 0 to 1
+  const at = (p) => { const i = p * (follows.length - 1), lo = Math.floor(i); return follows[lo] + (follows[Math.min(lo + 1, follows.length - 1)] - follows[lo]) * (i - lo); }; // the follows of the game standing there
+  return new Map(pool.map((g) => {
+    const w = of(g).want, s = wish(g), known = w ? (g.hypes || 0) * 0.6 + at(share(want, w)) * 0.4 : g.hypes || 0;
+    const steam = !s ? 0 : g.platforms.some((p) => !['PC', 'Mac', 'Linux'].includes(p)) ? 0.3 : 0.5;
+    return [g.id, { n: Math.round(known * (1 - steam) + (s ? at(share(wishes, s)) : 0) * steam), wished: !!s }];
+  }));
 }
 async function igdbDetail(id) {
   if (!igdbReady()) return {};
@@ -255,7 +282,11 @@ async function allData() {
   const shops = await safe('Store links from IGDB', cached('shops:' + ids.join(), 24 * HOUR, () => shopLinks(ids)), {});
   shopsNow = shops;
   const titles = await safe('Title logos from IGDB', cached('logos:' + ids.join(), 24 * HOUR, () => gameLogos(ids)), {});
-  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || null }));
+  // Every game on the way gets a starting hype, see baseline().
+  const gid = (g) => (g.id[0] === 'i' ? +g.id.slice(1) : extra[g.appid]?.gid || +(onIgdb.get(key(g.title))?.id.slice(1) || 0) || null), gids = [...new Set(upcoming.map(gid).filter(Boolean))].sort((a, b) => a - b);
+  const wanted = gids.length && !problems.some((p) => p.includes('IGDB')) ? await safe('Popularity from IGDB', cached('wanted:' + gids.join(), 6 * HOUR, () => igdbWanted(gids)), {}) : {};
+  const start = baseline(upcoming, gid, wanted), from = (g) => { const b = start.get(g.id); return b ? { base: b.n, ...(b.wished ? { wished: true } : {}) } : {}; };
+  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || null, ...from(g) }));
   return { ...lists, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
 }
 
