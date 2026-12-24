@@ -172,13 +172,13 @@ body{transition:background-color .6s}
 /* hype: a line of numbers over a ten-step meter on top of the case, and the layer that opens around it while you hold */
 .rail:has(.hy){padding-top:38px}.all:has(.hy),.rail.open:has(.hy){row-gap:68px}.rail.open:has(.hy),.all:has(.hy){padding-top:26px}.rail.open:has(.hy){overflow:visible}
 .box:has(.hy) a{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.hyping .box a{touch-action:none}
-.hy{position:absolute;z-index:1;left:0;right:0;bottom:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;height:34px;padding:0 1px 7px;text-align:left;white-space:nowrap;color:var(--glow);transition:opacity .16s .12s}.hyping .hy{transition:opacity .08s}.hy::after{content:"";position:absolute;inset:-6px 0 0}
-.hy span{display:flex;align-items:center;gap:5px;min-width:0;font:800 15px/17px var(--loud);font-stretch:92%;color:#FBF5FF}.hy b,.hy em{font-weight:800;font-style:normal}.hy em{margin-left:auto}.hy small{font:700 10.5px/17px var(--loud);font-stretch:80%;letter-spacing:.08em;text-transform:uppercase;color:#BBA8D6}
+.hy{position:absolute;z-index:1;left:0;right:0;bottom:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-height:34px;padding:0 1px 7px;text-align:left;white-space:nowrap;color:var(--glow);transition:opacity .16s .12s}.hyping .hy{transition:opacity .08s}.hy::after{content:"";position:absolute;inset:-6px 0 0}
+.hy span{display:flex;align-items:center;gap:5px;min-width:0;font:800 15px/17px var(--loud);font-stretch:92%;color:#FBF5FF}.hy b{font-weight:800}.hy-rank{display:block;overflow:hidden;font:700 10px/12px var(--loud);font-stretch:80%;letter-spacing:.07em;text-transform:uppercase;color:#BBA8D6}.hy-rank b{color:#FBF5FF}.hy-rank[hidden]{display:none}
 .hy svg{flex:none;width:13px;height:14px;overflow:visible;color:var(--glow)}.hy path,.hy-ic path{fill:none;stroke:currentColor;stroke-width:2}.hy.gave path{fill:currentColor}
-/* on a narrow case the words go, so the line never runs past its case */
-.box:has(.hy){container-type:inline-size}@container (max-width:150px){.hy small{display:none}}@container (max-width:176px){.hy.long small{display:none}}
+/* what a place means is always written out; on a narrow case the words are set tighter, so the line never runs past its case */
+.box:has(.hy){container-type:inline-size}@container (max-width:150px){.hy-rank{font-stretch:68%;letter-spacing:.03em}}
 .hy .hy-ask{display:none;font-size:12.5px;font-stretch:84%;letter-spacing:.06em;text-transform:uppercase}.hy.asks .hy-at{display:none}.hy.asks .hy-ask{display:flex;animation:hy-in .22s ease-out}
-.vol{display:flex;gap:3px;width:100%}.vol i{flex:1;height:5px;border-radius:2px;background:var(--dim);transition:background-color .22s calc(var(--i)*26ms)}.vol i.on{background:var(--lit)}.vol.max i.on{background:#FBF5FF}@keyframes hy-in{from{transform:translateY(70%);opacity:0}}
+@keyframes hy-in{from{transform:translateY(70%);opacity:0}}
 .hyping .hy,.hyping .box :is(.save,.opts),.hyping .under{opacity:0!important;pointer-events:none}.under{transition:opacity .18s}.box:has(.hy) :is(.save,.opts){transition:opacity .18s,background .15s}
 .hy-layer{position:absolute;z-index:40;pointer-events:none}.hy-layer canvas{position:absolute;z-index:2}
 .hy-panel{position:absolute;z-index:1;width:max(calc(100% + 16px),166px);height:104px;padding:10px 13px 0;border-radius:15px 15px 0 0;background:linear-gradient(#3A1D66,#291546 62%,rgba(41,21,70,0));color:#FBF5FF;opacity:0;clip-path:inset(var(--tab,60px 20% 10px) round 12px);transition:clip-path .26s cubic-bezier(.4,0,.2,1),opacity .14s .14s}.live .hy-panel{opacity:1;clip-path:inset(-24px -24px 0 round 15px);transition:clip-path .3s cubic-bezier(.2,.9,.25,1),opacity .06s}.hy-panel>*{transition:transform .26s cubic-bezier(.4,0,.2,1),opacity .16s}.hy-panel>p{transform:translateY(46px) scale(.5);transform-origin:50% 0}.hy-panel>div{opacity:0}.live .hy-panel>*{opacity:1;transform:none;transition:transform .3s cubic-bezier(.2,1.1,.3,1),opacity .2s .08s}
@@ -186,13 +186,17 @@ body{transition:background-color .6s}
 .hy-two{display:flex;justify-content:space-between;margin:1px 0 8px;font-weight:500;color:#E6D5FF;white-space:nowrap}.hy-two small{font:700 11.5px/18px var(--loud);font-stretch:82%;letter-spacing:.08em;text-transform:uppercase}
 .hy-tube{display:flex;gap:3px;height:7px}.hy-tube u{flex:1;border-radius:2px;background:#4A3470;box-shadow:0 0 0 transparent;transition:background-color .16s,box-shadow .16s;transition-delay:calc((9 - var(--i))*30ms)}.hy-tube .f{transition:none;background:#FBF5FF;box-shadow:0 0 3px #C27BFF,0 0 9px #9327FF;animation:hy-zap .18s ease-out}@keyframes hy-zap{from{transform:scale(1.7,2.6)}}
 .hy-tube.over{animation:hy-over .34s linear}@keyframes hy-over{0%,40%,80%{transform:translateX(-2px)}20%,60%{transform:translateX(2px)}}.hy-panel .hit{animation:hy-hit .16s cubic-bezier(.2,.9,.3,1)}@keyframes hy-hit{from{transform:scale(1.35)}}
-.hy-acts{position:absolute;z-index:3;width:max(calc(100% + 8px),166px);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .18s,transform .22s ease-in,visibility 0s .22s}.live .hy-acts{opacity:1;visibility:visible;transform:none;transition:opacity .18s .05s,transform .26s cubic-bezier(.2,1.1,.3,1)}.hy-acts div{visibility:hidden;opacity:0;transform:translateY(-10px) scale(.94);transition:opacity .18s,transform .2s,visibility 0s .2s}.tapping.live .hy-acts div{visibility:visible;opacity:1;transform:none;transition:opacity .16s,transform .28s cubic-bezier(.2,1.3,.4,1)}.hy-acts p{min-height:38px;font-size:15px;line-height:19px;font-weight:500;color:#E6D5FF;text-align:center;text-wrap:balance}
-.hy-acts div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.hy-acts button{position:relative;min-height:44px;border-radius:12px;overflow:hidden;background:#2A2533;color:#fff;font:800 13px/1 var(--loud);font-stretch:86%;letter-spacing:.06em;text-transform:uppercase;pointer-events:auto;touch-action:manipulation;transition:color .2s,transform .14s ease-out}.hy-acts button:active{transform:scale(.95)}.hy-acts button:disabled{color:#8F86A0}
-/* while the finger is down: the ring fills around it, and the two buttons sit just above to slide onto */
-.hy-orbit{position:absolute;z-index:4;width:0;height:0;visibility:hidden;transition:visibility 0s .22s}.hy-orbit.on{visibility:visible;transition:none}
-.hy-ring{position:absolute;left:-48px;top:-48px;width:96px;height:96px;transform:rotate(-90deg) scale(1.25);opacity:0;transition:opacity .18s,transform .2s ease-out}.on .hy-ring{opacity:1;transform:rotate(-90deg)}.hy-ring circle{fill:none;stroke:rgba(20,10,38,.7);stroke-width:7}.hy-ring circle+circle{stroke:#FBF5FF;stroke-width:5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset 0s .22s}.on .hy-ring circle+circle{stroke-dashoffset:0;transition:stroke-dashoffset .65s linear}.picked .hy-ring{opacity:.3}
-.hy-orbit b{position:absolute;top:calc(var(--y) - 78px);width:72px;height:48px;border-radius:12px;background:#2A2533;box-shadow:0 0 0 2px rgba(248,240,255,.55),0 6px 18px rgba(0,0,0,.5);color:#fff;font:800 13px/48px var(--loud);font-stretch:86%;letter-spacing:.06em;text-transform:uppercase;text-align:center;transform:scale(.6);opacity:0;transition:transform .2s ease-out,background-color .14s,color .14s,opacity .18s}.hy-orbit b.over{transform:scale(1.4);background:#FBF5FF;color:#1E1038}.hy-orbit b:nth-of-type(1){left:calc(var(--x) - 78px)}.hy-orbit b:nth-of-type(2){left:calc(var(--x) + 6px)}.hy-orbit.on b{transform:none;opacity:1}.hy-orbit.on b.over{transform:scale(1.18);background:#FBF5FF;color:#1E1038}
-.hy-acts .hy-done{background:#9327FF}
+.hy-acts{position:absolute;z-index:3;width:max(calc(100% + 8px),166px);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .18s,transform .22s ease-in,visibility 0s .22s}.live .hy-acts{opacity:1;visibility:visible;transform:none;transition:opacity .18s .05s,transform .26s cubic-bezier(.2,1.1,.3,1)}.hy-acts p{min-height:38px;font-size:15px;line-height:19px;font-weight:500;color:#E6D5FF;text-align:center;text-wrap:balance}
+/* hype mode has five round buttons: the bolt sits under the finger and the other four fan out in an arc above it. They stay when the finger lifts. */
+.hy-pad{position:absolute;z-index:4;width:0;height:0;visibility:hidden;transition:visibility 0s .24s}.live .hy-pad.on{visibility:visible;transition:left .26s cubic-bezier(.2,1.1,.3,1),top .26s cubic-bezier(.2,1.1,.3,1)}
+.hy-pad button{position:absolute;left:-25px;top:-25px;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#2A2533;color:#FBF5FF;box-shadow:0 0 0 1.5px rgba(251,245,255,.5),0 6px 18px rgba(0,0,0,.55);pointer-events:auto;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;translate:calc(var(--dx)*.3) calc(var(--dy)*.3);scale:.4;opacity:0;transition:translate .2s ease-in,scale .2s ease-in,opacity .16s,background-color .14s,color .14s,box-shadow .14s}
+.live .hy-pad.on button{translate:var(--dx) var(--dy);scale:1;opacity:1;transition:translate .34s cubic-bezier(.2,1.25,.35,1) calc(var(--i)*26ms),scale .34s cubic-bezier(.2,1.4,.4,1) calc(var(--i)*26ms),opacity .14s calc(var(--i)*26ms),background-color .14s,color .14s,box-shadow .14s}
+.hy-pad svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.hy-pad .hy-hold{left:-29px;top:-29px;width:58px;height:58px}.hy-pad .hy-hold svg{width:27px;height:27px;fill:var(--lit);stroke:none;transition:fill .14s}.hy-pad .hy-done{background:#9327FF}
+.hy-pad button[aria-disabled=true]{color:#7E7690;box-shadow:0 0 0 1.5px rgba(251,245,255,.16),0 6px 18px rgba(0,0,0,.55)}.hy-pad .hy-hold[aria-disabled=true] svg{fill:#5A5366}
+.live .hy-pad.on button.over:not([aria-disabled=true]){scale:1.2;background:#FBF5FF;color:#1E1038;transition-delay:0s}.hy-pad .hy-hold.over:not([aria-disabled=true]) svg{fill:#9327FF}
+.hy-pad button:focus-visible{outline:2px solid #FBF5FF;outline-offset:3px}
+h2[data-loud]>span{display:block;white-space:nowrap}
 /* Amp'd. The word gets louder as you read it: each letter is wider and heavier than the last, and the pixel bolt is its apostrophe. */
 .am{display:inline-flex;align-items:baseline;flex:none;font:900 1em/.8 var(--loud);text-transform:uppercase;text-decoration:none;white-space:nowrap;color:#FBF5FF}.am span{display:inline-block;transition:font-variation-settings .4s cubic-bezier(.3,1.5,.5,1)}
 .am svg{flex:none;align-self:flex-start;width:auto;height:.6em;margin:0 .012em 0 .03em;fill:var(--lit)}
@@ -295,54 +299,60 @@ function pump(w) {
 }
 const dial = () => built('<svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true">' + Array.from({ length: 10 }, (_, i) => `<rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(${-135 + i * 30})"/>`).join('') + '<path transform="translate(-15.6 -15.6) scale(1.3)" d="' + BOLT + '"/></svg>');
 const setDial = (d, n) => { d.querySelectorAll('rect').forEach((r, i) => r.classList.toggle('on', i < n)); d.classList.toggle('max', n >= 10); };
-// A game's volume, 0 to 10, or null when it has none. More hype and a closer date make it louder (see hype.js), and on its release day it is at ten.
-const volume = (g) => g.date && !g.off && left(g) === 0 ? 10 : window.hype?.level?.(g.id) ?? null;
+// A dial shows what you gave a game, 0 to 10, and nothing (null) for a game that cannot be hyped. On its release day a game is at ten for everyone.
+const live = (g) => !!g.date && !g.off && left(g) === 0;
+const volume = (g) => live(g) ? 10 : window.hype?.mine?.(g.id) ?? null;
+// How loud a title speaks, 0 to 1: a little for a close date and a crowd, and the rest for what you gave (see hype.js).
+const tone = (g) => live(g) ? 1 : window.hype?.tone?.(g.id) ?? .5;
 // Only a game that is not out yet can be hyped. Known here too, so a dial has its place before hype.js arrives.
-const hypeable = (g) => !g.off && !(g.date && left(g) <= 0) && !!raw?.upcoming.some((x) => x.id === g.id);
+const hypeable = (g) => !g.off && !(g.date && left(g) <= 0) && (!!raw?.upcoming.some((x) => x.id === g.id) || (!!g.date && !!lib[g.id]));
 const countdown = (g) => { const n = left(g); return n > 1 ? n + ' days. Getting louder.' : n === 1 ? 'Tomorrow. Almost max.' : n === 0 ? 'It’s live. Max volume.' : 'Out now.'; };
-// A big title speaks at its game's volume: wider and bolder as the level climbs. A long name is narrowed, then made smaller, before it gets a line too many.
-function loud(h, lv, move) {
-  const t = h.firstChild; if (t?.nodeType !== 3) return;
-  const n = lv == null ? 6 : lv, heavy = 400 + n * 50, most = h.clientWidth < 520 ? 3 : 2, was = h.style.fontVariationSettings, r = document.createRange();
-  // It fits when it has no line too many and no word is cut in two.
-  const fits = () => {
-    const line = parseFloat(getComputedStyle(h).lineHeight) || 40; if (Math.round(h.offsetHeight / line) > most) return false;
-    for (const m of t.data.matchAll(/\S+/g)) { r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); const q = r.getClientRects(); if (q.length > 1 && q[q.length - 1].top - q[0].top > line / 2) return false; }
-    return true;
-  };
-  let wide = 50 + n * 6.5, fit = 1; const set = () => { h.style.fontVariationSettings = `'wdth' ${wide},'wght' ${heavy}`; h.style.setProperty('--fit', fit); };
-  h.style.transition = 'none'; set();
-  while (!fits() && wide > 50) { wide = Math.max(50, wide - 6.5); set(); }
-  while (!fits() && fit > .6) { fit = Math.round((fit - .06) * 100) / 100; set(); }
-  const to = h.style.fontVariationSettings;
-  if (move && was && was !== to && !calm.matches) h.style.fontVariationSettings = was; // it swells from where it was
+// A big title speaks at its game's tone: wider and bolder as it climbs. Its lines are set once, for the loudest it can get, so turning it up never moves what is below it.
+let anybody = false;
+function loud(h, t, move) {
+  const say = h.dataset.say ?? (h.dataset.say = h.textContent), room = h.parentElement.clientWidth, most = room < 520 ? 3 : 2, key = [say, room, anybody].join('|'), was = h.style.fontVariationSettings;
+  if (h.dataset.key !== key) {
+    h.dataset.key = key; h.style.transition = 'none'; h.textContent = say; const text = h.firstChild, r = document.createRange(), tall = () => parseFloat(getComputedStyle(h).lineHeight) || 40;
+    const rows = () => { const l = tall(), out = []; let top = null; for (const m of say.matchAll(/\S+/g)) { r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); const q = r.getClientRects(); if (!q.length || q[q.length - 1].top - q[0].top > l / 2) return null; if (top === null || q[0].top - top > l / 2) { out.push(m[0]); top = q[0].top; } else out[out.length - 1] += ' ' + m[0]; } return out; };
+    // It fits when it has no line too many and no word is cut in two. At its loudest it is narrowed a little, then made smaller, then narrowed all the way.
+    const fits = () => Math.round(h.offsetHeight / tall()) <= most && !!rows();
+    let wide = 115, fit = 1; const set = () => { h.style.fontVariationSettings = `'wdth' ${wide},'wght' 900`; h.style.setProperty('--fit', fit); };
+    set(); while (!fits() && wide > 82) { wide = Math.max(82, wide - 5.500); set(); }
+    while (!fits() && fit > .72) { fit = Math.round((fit - .07) * 100) / 100; set(); }
+    while (!fits() && wide > 50) { wide = Math.max(50, wide - 8); set(); }
+    while (!fits() && fit > .58) { fit = Math.round((fit - .07) * 100) / 100; set(); }
+    const l = fits() ? rows() : null; if (l) h.replaceChildren(...l.flatMap((x, i) => [...(i ? [' '] : []), el('span', {}, x)])); // a name that still does not fit keeps wrapping as it likes
+    h.dataset.wide = wide;
+  }
+  const wide = +h.dataset.wide, to = `'wdth' ${Math.round((50 + (wide - 50) * t) * 10) / 10},'wght' ${Math.round(400 + 500 * t)}`;
+  h.style.transition = 'none'; h.style.fontVariationSettings = move && was && !calm.matches ? was : to; // it swells from where it was
   void h.offsetWidth; h.style.transition = ''; h.style.fontVariationSettings = to;
 }
-// Every dial, its label and every big title follow their game's volume.
+// Every big title follows its game's tone, and every dial and its label what you gave.
 let stepping = 0;
 function tune(move) {
-  document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, volume(g), move); });
+  document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move); });
   document.querySelectorAll('[data-vol]').forEach((b) => {
     const g = whole(b.dataset.vol), lv = g ? volume(g) : null, on = lv != null || (!!g && hypeable(g)); b.classList.toggle('off', !on); b.disabled = !on; if (!on) return;
-    const em = b.querySelector('em'), says = lv == null ? 'Hype' : lv >= 10 ? 'Max' : 'Hype ' + lv + '/10'; if (lv == null) { em.textContent = says; return; }
+    const em = b.querySelector('em'), says = !lv ? 'Hype' : lv >= 10 ? 'Max' : 'Hype ' + lv + '/10'; if (lv == null) { em.textContent = says; return; }
     setDial(b.querySelector('.dial'), lv); em.textContent = says;
-    b.setAttribute('aria-label', (lv >= 10 ? 'Max volume' : 'Hype ' + lv + ' of 10') + ' for ' + g.title + '. Tap to turn it up.');
+    b.setAttribute('aria-label', (lv >= 10 ? 'Max volume' : 'You gave ' + lv + ' of 10 hype') + ' for ' + g.title + (lv >= 10 ? '.' : '. Tap to add one.'));
   });
   const g = slides[at]; $('#hero').classList.toggle('max', !!g && volume(g) >= 10);
 }
-// One tap on a dial gives one hype.
+// One tap on a dial gives one hype, up to ten from you. At ten it only shakes its head.
 function turnUp(g, b) {
-  const gave = window.hype?.give?.(g.id, 1), lv = volume(g);
-  if (gave == null) { if (lv >= 10) toast('Max volume.'); return; }
-  toast(lv >= 10 ? 'Max volume.' : 'Hype ' + lv + '/10', () => window.hype.give(g.id, -1));
+  const gave = window.hype?.give?.(g.id, 1);
+  if (gave == null) { if (volume(g) >= 10) { toast(live(g) ? 'It’s live. Max volume.' : 'You gave all 10.'); if (!calm.matches) b.querySelector('.dial').animate([{ translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }); } return; }
+  toast(gave >= 10 ? 'Max volume.' : 'Hype ' + gave + '/10', () => window.hype.give(g.id, -1));
   document.querySelectorAll('.am').forEach((w) => { if (w.offsetParent) pump(w); });
-  if (lv >= 10 && !calm.matches) { navigator.vibrate?.(40); b.querySelector('.dial').animate([{ scale: 1.32 }, { scale: 1 }], { duration: 460, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
+  if (gave >= 10 && !calm.matches) { navigator.vibrate?.(40); b.querySelector('.dial').animate([{ scale: 1.32 }, { scale: 1 }], { duration: 460, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
 }
 addEventListener('hype', () => { tune(true); if (route.game) refill?.(); });
 let refill = null, sized = 0;
 addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => tune(), 160); });
 // The titles are measured again once their font has arrived.
-document.fonts?.load('800 40px Anybody').then(() => { if (data) tune(); }, () => {});
+document.fonts?.load('800 40px Anybody').then(() => { anybody = true; if (data) tune(); }, () => {});
 let raw, data, lib = {}, find = '', view = 'discover';
 const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 const day = (g) => new Date(g.date + 'T00:00:00Z');
