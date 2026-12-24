@@ -108,17 +108,13 @@ const GLOSS = [[0, '#000'], [.07, '#000'], [.12, '#4a4d55'], [.15, '#6d7078'], [
 const MIRROR = [[0, '#8d939d'], [.06, '#c9ced6'], [.1, '#e7b9c4'], [.125, '#f1e2b0'], [.15, '#bfe8c8'], [.175, '#b5d4f3'], [.2, '#d3c1ee'], [.25, '#7d838d'], [.4, '#aeb4bd'], [.5, '#8d939d'], [.56, '#c9ced6'], [.6, '#e7b9c4'], [.625, '#f1e2b0'], [.65, '#bfe8c8'], [.675, '#b5d4f3'], [.7, '#d3c1ee'], [.75, '#7d838d'], [.9, '#aeb4bd'], [1, '#8d939d']];
 // Game cards, measured from Nintendo's own drawing: dark grey for Switch, red for Switch 2.
 const CARD = { Switch: { body: '#3b3e41', dark: '#1c1e20', code: 'LA-H-' }, 'Switch 2': { body: '#ea1420', dark: '#a50710', code: 'LB-' } };
-// A game on both consoles gets one card, split by a slash: Switch on the left, Switch 2 on the right.
+// A game on both consoles gets one red card, with both logos in the banner and a slash between them.
 const BOTH = 'Switch and Switch 2', oneCard = (l) => l.length > 1 ? [BOTH] : l;
-const splitFace = (art, m) => sheet(590, 850, (x) => { const at = (y) => 295 + (122 - Math.min(y, 192)) * .43;
-  CARDS.forEach((p, i) => { const k = CARD[p], rr = (l, t, w, h, q, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(l, t, w, h, q); x.fill(); }, half = () => { x.beginPath(); x.moveTo(i ? 590 : 0, 0); x.lineTo(at(0), 0); x.lineTo(at(192), 192); x.lineTo(at(192), 850); x.lineTo(i ? 590 : 0, 850); x.clip(); };
-    x.save(); half(); rr(0, 0, 590, 850, 62, k.body); rr(200, 38, 190, 40, 8, k.dark); rr(37, 45, 516, 728, 26, k.dark); x.beginPath(); x.roundRect(45, 52, 500, 714, 20); x.clip(); x.fillStyle = i ? '#e60012' : '#4b4f54'; x.fillRect(45, 52, 500, 140); const mark = m[LOOK[p][2]], z = i ? 80 : 88; stamp(x, mark, (i ? 430 : 164) - mark.w * z / 48, 126 - z / 2, z); x.restore(); });
-  x.save(); x.beginPath(); x.roundRect(45, 52, 500, 714, 20); x.clip(); x.strokeStyle = '#fff'; x.lineWidth = 7; x.beginPath(); x.moveTo(at(40), 40); x.lineTo(at(192), 192); x.stroke(); cover(x, art, 45, 192, 500, 574, art ? keep(art, 500 / 574) : .3); x.restore();
-  x.fillStyle = CARD.Switch.dark; x.beginPath(); x.moveTo(236, 780); x.lineTo(354, 780); x.lineTo(295, 822); x.closePath(); x.fill(); });
-const cardFace = (art, g, p, m) => p === BOTH ? splitFace(art, m) : sheet(590, 850, (x) => { const k = CARD[p], rr = (l, t, w, h, r, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(l, t, w, h, r); x.fill(); };
+CARD[BOTH] = CARD['Switch 2'];
+const cardFace = (art, g, p, m) => sheet(590, 850, (x) => { const k = CARD[p], rr = (l, t, w, h, r, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(l, t, w, h, r); x.fill(); };
   rr(200, 38, 190, 40, 8, k.dark); rr(37, 45, 516, 728, 26, k.dark); x.save(); x.beginPath(); x.roundRect(45, 52, 500, 714, 20); x.clip(); x.fillStyle = '#e60012'; x.fillRect(45, 52, 500, 140); cover(x, art, 45, 192, 500, 574, art ? keep(art, 500 / 574) : .3); // a slim banner, so a 3:4 cover shows almost whole
-  x.fillStyle = '#fff'; x.textBaseline = 'middle'; const mark = m[LOOK[p][2]];
-  const z = 96; stamp(x, mark, 295 - mark.w * z / 48, 126 - z / 2, z); x.restore(); // only the logo, no words
+  x.fillStyle = '#fff'; const logo = (q, cx, z) => { const mark = m[LOOK[q][2]]; stamp(x, mark, cx - mark.w * z / 48, 126 - z / 2, z); };
+  if (p === BOTH) { logo('Switch', 170, 84); logo('Switch 2', 418, 84); x.strokeStyle = '#fff'; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(290, 80); x.lineTo(250, 172); x.stroke(); } else logo(p, 295, 96); x.restore(); // only the logo, no words
   x.fillStyle = k.dark; x.beginPath(); x.moveTo(236, 780); x.lineTo(354, 780); x.lineTo(295, 822); x.closePath(); x.fill(); });
 
 const insertArt = (g, on, mine, m, h = 1524, bg = '#121845') => sheet(1000, Math.round(h), (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = bg === '#c9cdd4' ? '#17181c' : '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; const one = on.length < 2 ? 90 : 0, { l, z } = fitText(x, g.title, w - 130, 2, 94, 56); l.forEach((q, i) => x.fillText(q, w / 2, h - 490 + one + (i - (l.length - 1) / 2) * z * 1.08));
@@ -336,12 +332,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         const groove = mat(new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .5, depthWrite: false }));
         still.add(ring(.168, .226, mat(new T.MeshBasicMaterial({ map: wedges(MIRROR), toneMapped: false })), .0004), ring(.226, .574, mat(new T.MeshBasicMaterial({ map: wedges(GLOSS), blending: T.AdditiveBlending, transparent: true, opacity: .75, depthWrite: false, toneMapped: false })), .0012));
         q.add(edge, print, ring(.074, .168, clear, .0002), ring(.574, R, clear, .0002), ring(.128, .132, groove, .0008), ring(.074, .078, groove, .0008), ring(R - .003, R, groove, .0008), still); q.userData.turn = (a) => { q.rotation.z = a; still.rotation.z = -a; }; return q; };
-      // One card, also for a game on both Switch consoles: then its two halves are two pieces that meet at the slash.
-      const makeCard = (these = chips) => { const c = new T.Group(), [p] = oneCard(these), a = .295, b = .425, e = .062, up = .052, low = -.03;
-        const piece = (color, left, right) => { const f = new T.Shape(); if (left) { f.moveTo(-a + e, -b); } else f.moveTo(low, -b); if (right) { f.lineTo(a - e, -b); f.quadraticCurveTo(a, -b, a, -b + e); f.lineTo(a, b - e); f.quadraticCurveTo(a, b, a - e, b); } else { f.lineTo(low, -b); f.lineTo(up, b); } if (left) { f.lineTo(-a + e, b); f.quadraticCurveTo(-a, b, -a, b - e); f.lineTo(-a, -b + e); f.quadraticCurveTo(-a, -b, -a + e, -b); } else { f.lineTo(up, b); f.lineTo(low, -b); }
-          const geo = new T.ExtrudeGeometry(f, { depth: .036, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelOffset: -.008, bevelSegments: 3, curveSegments: 10 }); geo.translate(0, 0, -.018); geos.push(geo); c.add(mesh(geo, mat(new T.MeshPhysicalMaterial({ color, roughness: .48, clearcoat: .25, clearcoatRoughness: .4 })))); };
-        if (p === BOTH) { piece(CARD.Switch.body, true, false); piece(CARD['Switch 2'].body, false, true); } else piece(CARD[p].body, true, true);
-        const face = flat(cardFace(art, g, p, m), .59, .85, { transparent: true }); face.position.z = .0268; c.add(face); return c; };
+      const makeCard = (these = chips) => { const c = new T.Group(), [p] = oneCard(these), f = new T.Shape(), a = .295, b = .425, e = .062; f.moveTo(-a + e, -b); f.lineTo(a - e, -b); f.quadraticCurveTo(a, -b, a, -b + e); f.lineTo(a, b - e); f.quadraticCurveTo(a, b, a - e, b); f.lineTo(-a + e, b); f.quadraticCurveTo(-a, b, -a, b - e); f.lineTo(-a, -b + e); f.quadraticCurveTo(-a, -b, -a + e, -b);
+          const geo = new T.ExtrudeGeometry(f, { depth: .036, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelOffset: -.008, bevelSegments: 3, curveSegments: 10 }); geo.translate(0, 0, -.018); geos.push(geo);
+          const face = flat(cardFace(art, g, p, m), .59, .85, { transparent: true }); face.position.z = .0268; c.add(mesh(geo, mat(new T.MeshPhysicalMaterial({ color: CARD[p].body, roughness: .48, clearcoat: .25, clearcoatRoughness: .4 }))), face); return c; };
       // Clear cases show the pale tray inside through the plastic.
       const tray = () => { if (solo !== 'Switch') return []; const geo = slab(bw - .05, bh - .05, bd - .03, ROUND - .025, .01); geos.push(geo); return [mesh(geo, mat(new T.MeshStandardMaterial({ color: '#b9c0ca', roughness: .7 })), 0, 0, 0, false)]; };
       const whole = () => inner.add(...tray(), mesh(half2, shell, 0, 0, bd / 4), mesh(half2, shell, 0, 0, -bd / 4), ...faces(), sp);
