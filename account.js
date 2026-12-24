@@ -45,9 +45,9 @@ export async function connect(cloud) {
     }
   }
   async function leave() {
-    const uid = user.uid; await turn;
+    const uid = user.uid; await turn; await Promise.race([window.hype?.flush(), new Promise((r) => setTimeout(r, 4000))]);
     try { await cloud.signOut(); } catch { alert('Your latest changes have not reached your account yet. Check your connection, then sign out again.'); return; }
-    linked(''); // On the public site the browser may be shared, so nothing of this person's stays behind.
+    window.hype?.forget(); linked(''); // On the public site the browser may be shared, so nothing of this person's stays behind.
     if (window.noServer) { ['game-tracker-library', 'game-tracker-setup'].forEach((k) => localStorage.removeItem(k)); }
     location.reload(); return uid;
   }
@@ -78,6 +78,15 @@ async function firebase() {
     // Only settled answers from the server count, not this browser's own copy or changes still on their way.
     listen: (uid, cb, fail) => F.onSnapshot(at(uid), { includeMetadataChanges: true }, (s) => { if (!s.metadata.fromCache && !s.metadata.hasPendingWrites) cb(s.exists() ? s.data() : null); }, fail),
     put: (uid, change) => F.setDoc(at(uid), change, { merge: true }),
+    // Hype: one shared total per game, and one private record per person of what they gave. Both change together, and the rules check that they match.
+    hype: {
+      totals: async () => Object.fromEntries((await F.getDocs(F.collection(db, 'hypes'))).docs.map((d) => [d.id, d.data().n])),
+      mine: async (uid) => (await F.getDoc(F.doc(db, 'given', uid))).data()?.g || {},
+      give: (uid, id, n) => F.runTransaction(db, async (t) => {
+        const mine = F.doc(db, 'given', uid), all = F.doc(db, 'hypes', id), a = await t.get(mine), b = await t.get(all), old = a.data()?.g?.[id] || 0;
+        if (old === n) return; t.set(all, { n: (b.data()?.n || 0) + n - old }); t.set(mine, { g: { [id]: n }, last: id }, { merge: true });
+      }),
+    },
   };
 }
-if (config) firebase().then(connect).catch((e) => console.warn('Sign-in is not available:', e));
+if (config) firebase().then((cloud) => { const c = connect(cloud); window.hype?.join(cloud); return c; }).catch((e) => console.warn('Sign-in is not available:', e));

@@ -22,7 +22,7 @@ function reuse(box) {
   const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); return true;
 }
 /* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
-const BUILD = '7932590ec2', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const BUILD = 'c2a71cc87a', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
 const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
 // Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
 const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : ''].join('|')); };
@@ -35,8 +35,8 @@ function store(name, pic) { if (!keeps) return; pic.toBlob(async (b) => { try { 
 // Games on sale, on the way, or out in the last 60 days also get a small sticker in the top corner.
 const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'wait' || (s === 'out' && Date.now() - new Date(g.date + 'T00:00:00') < 60 * 864e5); };
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
-const make = (box, back, kind = 'still') => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as] } : found;
-  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
+const make = (box, back, kind = 'still', plain) => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as] } : found;
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
 async function work() {
   if (busy > (touch ? 0 : 1)) return; busy++; // two at a time, because most of the wait is for pictures
   while (queue.length) {
@@ -78,6 +78,23 @@ function scan() {
     eye.observe(box);
   });
 }
+
+/* ---------- In hype mode the case shows without its stickers ---------- */
+// Called with no second word while the finger is still going down, so the picture is ready in time.
+let plain = null;
+window.plainCase = (box, on) => {
+  if (on === false) { if (plain?.box === box) { plain.on = false; if (plain.up) { plain.up = false; if (box.isConnected && box.classList.contains('real')) reuse(box); } } return; }
+  if (!box.classList.contains('real')) return;
+  if (plain?.box !== box || plain.key !== keyOf(box)) {
+    const me = plain = { box, key: keyOf(box), on: false, up: false, pic: null };
+    me.wait = (async () => { if (!await need() || gone()) return; if (on === undefined) await rest(100); if (plain !== me || (!me.on && !box.matches(':active') && on === undefined)) { if (plain === me && !me.on) plain = null; return; }
+      const item = await make(box, false, 'still', true); if (!item) return; if (plain !== me) return kit.free(item); me.item = item; me.show(); })().catch((e) => console.error(e));
+    me.show = () => { if (!me.on || me.up || !me.item && !me.pic || !box.isConnected) return; me.up = true; const c = canvasIn(box);
+      if (me.pic) { c.width = me.pic.width; c.height = me.pic.height; c.getContext('2d').drawImage(me.pic, 0, 0); return; }
+      kit.paint(c, me.item, REST); me.pic = document.createElement('canvas'); me.pic.width = c.width; me.pic.height = c.height; me.pic.getContext('2d').drawImage(c, 0, 0); kit.free(me.item); me.item = null; };
+  }
+  if (on) { letGo(); plain.on = true; plain.show(); }
+};
 
 /* ---------- The box on a game page: drag it all the way round ---------- */
 let big = null;
