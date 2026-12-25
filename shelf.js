@@ -6,9 +6,11 @@ const root = document.documentElement, calm = matchMedia('(prefers-reduced-motio
 const touch = matchMedia('(hover: none)').matches; // phones and tablets: draw less ahead, keep less in memory, and never draw during a scroll
 let scrolled = 0; if (touch) addEventListener('scroll', () => { scrolled = performance.now(); }, { capture: true, passive: true });
 const still = async () => { for (let i = 0; i < 12 && performance.now() - scrolled < 120; i++) await new Promise((ok) => setTimeout(ok, 60)); };
-const done = new Map(); // finished pictures by game, so redrawing the page does not repaint them
-const remember = (k, v) => { done.delete(k); done.set(k, v); if (done.size > (touch ? 48 : 140)) done.delete(done.keys().next().value); };
-const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (box.dataset.ps || '') + (setup.news || '') + (setup.badges || '') + setup.services.join();
+const done = new Map(), stood = new Map(); // finished pictures by game, so redrawing the page does not repaint them. The small ones of cases standing on a shelf are kept apart, so they never push a card's out
+const kept = (box) => (box.dataset.turn ? stood : done).get(keyOf(box));
+const remember = (box, v) => { const m = box.dataset.turn ? stood : done, k = keyOf(box); m.delete(k); m.set(k, v); if (m.size > (box.dataset.turn ? 160 : touch ? 48 : 140)) m.delete(m.keys().next().value); };
+// data-turn: the case stands turned by that much, to show its spine, and data-w says how wide its picture is.
+const sizeOf = (box) => Math.round(+box.dataset.w || box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (box.dataset.ps || '') + (setup.news || '') + (setup.badges || '') + setup.services.join() + (box.dataset.turn ? 't' + box.dataset.turn : '');
 const near = new Set(), queue = []; let kit, busy = 0;
 // How far a box is from the screen, so the ones about to be seen are built first.
 const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };
@@ -17,35 +19,43 @@ const canvasIn = (box) => { let c = box.querySelector('canvas'); if (!c) { c = d
 const place = (box, seat) => { for (const k in seat) box.style.setProperty(k, seat[k]); };
 const seatIn = (f) => { if (!f || !kit) return null; const out = {}, r = kit.frame(f), set = (k, v) => { out[k] = v; }, pc = (n) => (n * 100).toFixed(2) + '%';
   set('--shape', (r.w / r.h).toFixed(4)); set('--cw', pc(1 / r.w)); set('--cx', pc(-r.x / r.w)); set('--cy', pc(-r.y / r.h)); set('--chip', pc(f.clear)); if (f.edge) { set('--rr', pc(f.edge.r / f.w)); set('--rb', pc(f.edge.t / f.h)); } return out; };
+// A turned case is placed by its left edge and by its lowest corner, which stands on the shelf.
+const seatTurned = (f, a) => { const r = kit.turned(f, a); return { '--l': (-r.l).toFixed(4), '--b': r.b.toFixed(4) }; };
+// It throws a little shadow on the case before it. The shadow is drawn into the picture once, so nothing is blurred while the page moves.
+const cast = (c) => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); const x = c.getContext('2d'), k = c.width / 100; x.clearRect(0, 0, c.width, c.height); x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 3.4 * k; x.shadowOffsetX = -2.4 * k; x.drawImage(o, 0, 0); x.restore(); };
 function reuse(box) {
-  const pic = done.get(keyOf(box)); if (!pic) return false;
+  const pic = kept(box); if (!pic) return false;
   const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); return true;
 }
 /* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
-const BUILD = '46fd58a168', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const BUILD = 'febc72ccb0', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
 const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
 // Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
-const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : ''].join('|')); };
+const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : '', box.dataset.turn ? g.logo : ''].join('|')); };
 async function recall(box) {
   try { const c = await drawer, hit = c && await c.match(nameOf(box)); if (!hit) return false;
-    const pic = await createImageBitmap(await hit.blob()); pic.seat = JSON.parse(hit.headers.get('x-seat')); remember(keyOf(box), pic); return box.isConnected && reuse(box); } catch { return false; }
+    const pic = await createImageBitmap(await hit.blob()); pic.seat = JSON.parse(hit.headers.get('x-seat')); remember(box, pic); return box.isConnected && reuse(box); } catch { return false; }
 }
 function store(name, pic) { if (!keeps) return; pic.toBlob(async (b) => { try { if (b) await (await drawer)?.put(name, new Response(b, { headers: { 'content-type': b.type, 'x-seat': JSON.stringify(pic.seat) } })); } catch { /* no room: it is drawn again next time */ } }, 'image/webp', .92); }
 // One platform: that platform's real case. Several: the shared case, with a cut-out logo sticker for each platform.
 // Games on sale, on the way, or out in the last 60 days also get a small sticker in the top corner.
 const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'wait' || (s === 'out' && Date.now() - new Date(g.date + 'T00:00:00') < 60 * 864e5); };
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
-const make = (box, back, kind = 'still', plain) => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as], ...(box.dataset.ps ? { ps: [box.dataset.ps] } : {}) } : found; // data-ps: the PlayStation model you own
-  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
+// d: what a box says about itself (its game, and the console and model whose case it comes in). The spine gets its title logo only where it will be seen.
+const makeOf = (d, size, back, kind = 'still', plain) => { const found = lookup(d.id); if (!found) return null; const g = d.as ? { ...found, platforms: [d.as], ...(d.ps ? { ps: [d.ps] } : {}) } : found; // data-ps: the PlayStation model you own
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, spine: !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
+const make = (box, back, kind, plain) => makeOf(box.dataset, sizeOf(box), back, kind, plain);
+// For the sheet on My page: the same case as on a card, to turn by hand.
+window.caseToTurn = async (id, as, ps) => { if (!await need() || gone()) return null; const item = await makeOf({ id, as, ps, turn: '1' }, 420); return item && { draw: (canvas, angle) => { if (kit && !kit.lost()) kit.paint(canvas, item, { angle }); }, end: () => kit?.free(item) }; };
 async function work() {
   if (busy > (touch ? 0 : 1)) return; busy++; // two at a time, because most of the wait is for pictures
   while (queue.length) {
     if (touch) await still();
-    let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b); if (d < least) { least = d; first = i; } });
+    let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b) + (b.dataset.turn ? .5 : 0); if (d < least) { least = d; first = i; } }); // of two on screen, a card comes before a case on a shelf
     const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || reuse(box) || await recall(box)) continue;
     if (!await need()) { box.classList.add('flat'); continue; } if (!box.isConnected || !near.has(box)) continue;
     if (gone()) { box.classList.add('flat'); continue; }
-    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } if (box.isConnected && sizeOf(box)) { const seat = seatIn(item.front), name = nameOf(box); place(box, seat); const c = canvasIn(box); kit.paint(c, item, REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; } box.classList.remove('flat'); box.classList.add('real'); if (!calm.matches && !away(box)) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.seat = seat; copy.getContext('2d').drawImage(c, 0, 0); remember(keyOf(box), copy); if (item.drawn) store(name, copy); } kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
+    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } if (box.isConnected && sizeOf(box) && (!box.dataset.turn || box.offsetWidth)) { const turn = +box.dataset.turn || 0, seat = turn ? seatTurned(item.front, turn) : seatIn(item.front), name = nameOf(box); place(box, seat); const c = canvasIn(box); kit.paint(c, item, turn ? { angle: turn, out: 0, lift: 0, sharp: 3, ground: 0 } : REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; } if (turn) cast(c); box.classList.remove('flat'); box.classList.add('real'); if (!calm.matches && !away(box)) (turn ? c : box).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.seat = seat; copy.getContext('2d').drawImage(c, 0, 0); remember(box, copy); if (item.drawn) store(name, copy); } kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
     await new Promise((ok) => setTimeout(ok, touch ? 30 : 12)); // let the page and the graphics chip breathe between boxes
   }
   busy--;
@@ -72,7 +82,7 @@ const eye = new IntersectionObserver((list) => {
 const seen = new Set(); // a Set, so boxes of a page that is kept aside can be watched again when it returns
 function scan() {
   for (const box of seen) if (!box.isConnected) { near.delete(box); eye.unobserve(box); seen.delete(box); }
-  document.querySelectorAll('#main [data-id].box, #main [data-id].cover').forEach((box) => {
+  document.querySelectorAll('#main [data-id].box, #main [data-id].cover, #main [data-id].spn').forEach((box) => {
     if (seen.has(box)) return; seen.add(box); if (box.classList.contains('cover')) return spin(box);
     const b = box.getBoundingClientRect(); if (b.top < innerHeight && b.bottom > 0 && b.left < innerWidth) reuse(box);
     eye.observe(box);
