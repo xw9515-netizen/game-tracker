@@ -260,6 +260,58 @@ const cutout = (g, s, f = 'anton', plain = false, Q = 3) => {
     put((q) => { x.fillStyle = q.c; x.fillText(q.t, 0, 0); }); over.forEach((f) => f(x)); });
   return { map, w: W + P * 2, h: H + P * 2 };
 };
+// ---- The release and sale sticker in the site's own lettering ----
+// Far from the day it is small, narrow and light. As the day comes close the type gets wider, heavier and bigger. In the last week the number
+// turns purple, the day before swells letter by letter like the wordmark, and on the day the colours flip. Sizes are in px on a case 300 wide.
+const AMPD = { ink: '#08070B', volt: '#9327FF', ember: '#FF6A2B', white: '#FBF5FF' }, CAPH = .675, LOUDFONT = '700 40px "Anybody"';
+const WIDTHS = [[50, 'ultra-condensed'], [62.5, 'extra-condensed'], [75, 'condensed'], [87.5, 'semi-condensed'], [100, 'normal'], [112.5, 'semi-expanded'], [125, 'expanded'], [150, 'extra-expanded']];
+let stretches = false; // can this browser's canvas set how wide the letters are? Where it cannot, they are squeezed and pulled instead.
+const voice = (z, wd, wg) => {
+  if (!stretches) { ruler.font = 'ultra-condensed 700 100px "Anybody"'; const a = ruler.measureText('HAND').width; ruler.font = 'extra-expanded 700 100px "Anybody"'; stretches = ruler.measureText('HAND').width > a * 1.5; }
+  const near = stretches ? WIDTHS.reduce((p, q) => Math.abs(Math.log(wd / q[0])) < Math.abs(Math.log(wd / p[0])) ? q : p) : WIDTHS[4];
+  return { font: `${near[1]} ${Math.round(wg)} ${z}px "Anybody", "Instrument Sans", sans-serif`, k: wd / near[0] };
+};
+const SPACED = 'letterSpacing' in ruler;
+// One line of type. `put` sets it with its right end at r and its foot on y.
+const typeset = (t, z, wd, wg, sp = 0) => { const v = voice(z, wd, wg), gap = SPACED ? sp * z : 0; ruler.font = v.font; ruler.letterSpacing = gap + 'px'; const w = (ruler.measureText(t).width - gap) * v.k; ruler.letterSpacing = '0px';
+  return { w, h: CAPH * z, put: (x, r, y, how) => { x.save(); x.translate(r - w, y); x.scale(v.k, 1); x.font = v.font; x.letterSpacing = gap + 'px'; how(x, t); x.restore(); } }; };
+// A word that grows as you read it, like the wordmark.
+const swelling = (t, z, from, to) => { ruler.letterSpacing = '0px'; const all = [...t].map((ch, i, a) => { const q = a.length > 1 ? i / (a.length - 1) : 1, v = voice(z, from[0] + (to[0] - from[0]) * q, from[1] + (to[1] - from[1]) * q); ruler.font = v.font; return { ch, v, w: ruler.measureText(ch).width * v.k }; }), w = all.reduce((n, p) => n + p.w, 0);
+  return { w, h: CAPH * z, put: (x, r, y, how) => { let l = r - w; for (const p of all) { x.save(); x.translate(l, y); x.scale(p.v.k, 1); x.font = p.v.font; how(x, p.ch); x.restore(); l += p.w; } } }; };
+const loud = (g, s, plain = false, Q = 3) => {
+  const M = 7.5, U = 1.548, PAD = 3, rows = [], blocks = [], d = g.date ? new Date(g.date + 'T00:00:00Z') : null, day = shortDay(g), part = (o) => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...o }).toUpperCase();
+  let vinyl = '#fff', W = 0, H = 0;
+  const pen = (base, ink) => (x, t) => { if (base) { x.strokeText(t, 0, 0); x.fillText(t, 0, 0); } else { x.fillStyle = ink; x.fillText(t, 0, 0); } };
+  const say = (line, r, y, ink, a = 1) => rows.push((x, base) => { if (!base) x.globalAlpha = a; line.put(x, r, y, pen(base, ink)); x.globalAlpha = 1; });
+  // A big line over a caption, both flush right. The cut follows the two lines.
+  const stack = (big, cap, bigInk, ink = AMPD.ink, space) => { const wide = Math.max(big.w, cap ? cap.w : 0), r = M + wide, yB = M + big.h, gap = space ?? Math.max(5, big.h * .17), yC = cap ? yB + gap + cap.h : yB;
+    say(big, r, yB, bigInk); blocks.push([r - big.w, M, big.w, big.h]);
+    if (cap) { say(cap, r, yC, ink); const less = Math.min(big.w, cap.w); blocks.push([r - cap.w, yC - cap.h, cap.w, cap.h], [r - less, yB - 3, less, gap + 6]); }
+    W = wide + M * 2; H = yC + M; };
+  if (s.kind === 'sale') { // ember, black ink; a deeper cut is set wider
+    vinyl = AMPD.ember; const off = parseInt(String(s.big).replace(/\D/g, ''), 10) || 0, wd = Math.min(150, 76 + off * .9); let z = 57, big; do { z -= 1; big = typeset('\u2212' + off + '%', z, wd, 840, -.01); } while (big.w > 124 && z > 30);
+    const now = s.now ? typeset(s.now, 18, 88, 860, .01) : null, was = s.was ? typeset(s.was, 14, 80, 650, .01) : null, join = now && was ? 7 : 0, wC = (now ? now.w : 0) + join + (was ? was.w : 0);
+    const cap = wC ? { w: wC, h: CAPH * 18, put: () => {} } : null; stack(big, cap, AMPD.ink); rows.pop();
+    if (cap) { const r = M + Math.max(big.w, wC), y = H - M; if (now) say(now, r - (was ? was.w + join : 0), y, AMPD.ink); if (was) { say(was, r, y, AMPD.ink, .7); rows.push((x, base) => { if (base) return; x.globalAlpha = .82; x.fillStyle = AMPD.ink; x.fillRect(r - was.w - 1, y - CAPH * 14 * .5 - .8, was.w + 2, 1.6); x.globalAlpha = 1; }); } }
+  } else if (s.kind === 'wait') {
+    const n = +s.big || 1;
+    if (n === 1) { let z = 30.5, big; do { z -= .5; big = swelling('TOMORROW', z, [74, 620], [150, 900]); } while (big.w > 152 && z > 14); stack(big, typeset(part({ weekday: 'short' }) + ' \u00b7 ' + day, 17, 92, 830, .035), AMPD.volt, AMPD.ink, 7); }
+    else { const t = 1 - Math.min(1, Math.max(0, Math.log(n / 2) / Math.log(90))); stack(typeset(String(n), 45 + 30 * t, 50 + 100 * t, 480 + 420 * t, -.01), typeset('DAYS \u00b7 ' + (n > 330 ? part({ month: 'short', year: 'numeric' }) : day), 14.5 + 3.5 * t, 70 + 20 * t, 680 + 130 * t, .035), n <= 7 ? AMPD.volt : AMPD.ink); }
+  } else if (s.kind === 'out') { // everything at the top of the scale, white on purple. The two words are equally wide: NOW is set a little narrower.
+    vinyl = AMPD.volt; const z = 40, a = typeset('OUT', z, 150, 900, -.01); let wd = 150.5, b; do { wd -= .5; b = typeset('NOW', z, wd, 900, -.01); } while (b.w > a.w && wd > 100);
+    const c = typeset(s.big === 'TODAY' ? 'TODAY' : 'SINCE ' + day, 12.5, 96, 820, .035), wide = Math.max(a.w, c.w), hB = CAPH * z, gap = 6, yC = M + hB * 2 + gap + 6.5 + c.h;
+    say(a, M + a.w, M + hB, AMPD.white); say(b, M + b.w, M + hB * 2 + gap, AMPD.white); say(c, M + wide, yC, AMPD.white); blocks.push([M, M, wide, yC - M]); W = wide + M * 2; H = yC + M;
+  } else stack(typeset('NO DATE YET', 19, 52, 520, .04), null, AMPD.ink);
+  const k = Q * U, map = sheet(Math.ceil((W + PAD * 2) * k), Math.ceil((H + PAD * 2) * k), (x) => {
+    const start = (y) => { y.setTransform(k, 0, 0, k, PAD * k, PAD * k); y.lineJoin = y.lineCap = 'round'; y.textBaseline = 'alphabetic'; y.textAlign = 'left'; };
+    const base = document.createElement('canvas'); base.width = x.canvas.width; base.height = x.canvas.height; { const y = base.getContext('2d'); start(y); y.strokeStyle = y.fillStyle = '#fff'; y.lineWidth = M * 2; blocks.forEach(([l, t, w, h]) => { y.beginPath(); y.rect(l + 1.5, t + 1.5, w - 3, h - 3); y.fill(); y.stroke(); }); rows.forEach((r) => r(y, true)); }
+    // The vinyl is one flat sheet in its colour. Without a skin to light it, the thin edge of the material shows below.
+    const cutLine = smooth(base, 3.2 * k), dye = (paint) => { const c = document.createElement('canvas'); c.width = base.width; c.height = base.height; const y = c.getContext('2d'); y.drawImage(cutLine, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = paint; y.fillRect(0, 0, c.width, c.height); return c; };
+    const face = vinyl === '#fff' ? cutLine : dye(vinyl); if (!plain) { x.drawImage(face, 0, 2.5); x.drawImage(dye('rgba(0,0,0,.3)'), 0, 2.5); } x.drawImage(face, 0, 0);
+    start(x); rows.forEach((r) => r(x, false)); });
+  return { map, w: (W + PAD * 2) * U, h: (H + PAD * 2) * U };
+};
+export { loud, cutout };
 const arcWords = (x, t, cx, cy, rad) => { x.font = COND(50); x.textAlign = 'center'; x.textBaseline = 'middle'; const all = [...t].reduce((n, c) => n + (x.measureText(c).width + 5) / rad, 0); let a = -all / 2; for (const c of t) { const w = (x.measureText(c).width + 5) / rad; x.save(); x.translate(cx, cy); x.rotate(a + w / 2); x.fillText(c, 0, -rad); x.restore(); a += w; } };
 
 // ---- Games on one platform use that platform's real case ----
@@ -365,7 +417,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       }
       if (g.esrb && kind !== 'open') { const w = .165, h = .2475, p = flat(ratingArt(g.esrb), w, h); p.position.set(-bw / 2 + k.edge.l + .043 + w / 2, -bh / 2 + k.edge.t + .043 + h / 2, bd / 2 + .0032); p.renderOrder = 3; holder.add(p); }
       if (first.paper || first.marks || first.services?.length) {
-        await Promise.all([...[500, 600].map((b) => MONO(40, b)), COND(40), COND(40, 600), faceFont(first.face || 'anton', 40)].map((f) => document.fonts.load(f)));
+        // Only the lettering these stickers use is fetched: the cut-out logos need none, the release sticker needs the site's own.
+        const old = (first.paper && first.paper !== 'words') || (first.marks && first.marks !== 'cut');
+        await Promise.all([...(old ? [MONO(40, 500), MONO(40, 600), COND(40), COND(40, 600)] : []), ...(first.paper === 'words' ? [first.face ? faceFont(first.face, 40) : LOUDFONT] : [])].map((f) => document.fonts.load(f)));
         const s = stateOf(g), sheetOf = (map, w, h, curl = 0) => { const geo = new T.PlaneGeometry(w, h, 12, 16), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const v = (p.getY(i) / h + .5), u = Math.abs(p.getX(i) / w) * 2; p.setZ(i, curl > 0 ? curl * (1 - v) ** 2 : -curl * u * u); } geo.computeVertexNormals(); geos.push(geo); return mesh(geo, mat(new T.MeshStandardMaterial({ map, alphaTest: .5, roughness: .95, side: T.DoubleSide, color: '#8d8d8d', emissive: '#fff', emissiveMap: map, emissiveIntensity: .55, envMapIntensity: .6, toneMapped: false }))); }, z = bd / 2 + .008, box = new T.Group(); holder.add(box);
         // Stickers lie flat on the case, so the shadow is thin and tight, with only a faint one around it.
         const vinyl = (map, w, h) => flat(map, w, h, { transparent: true, depthWrite: false });
@@ -397,7 +451,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         if (kindOf === 'seal') { const w = .38, over = Math.min(bd, .12), p = sheetOf(PAPER.seal(g, s), w, .78, s.kind === 'out' ? .05 : .008), lip = sheetOf(sheet(380, 120, (x, w, h) => { grain(x, w, h, s.kind === 'sale' ? LOUD.sale : '#fbfaf7'); x.fillStyle = s.kind === 'sale' ? '#fff' : LOUD.sale; x.fillRect(16, 0, 10, h); x.fillRect(w - 26, 0, 10, h); }), w, over); p.position.set(bw / 2 - .32, top - .388, z); lip.rotation.x = -Math.PI / 2; lip.position.set(bw / 2 - .32, top + .003, bd / 2 - over / 2 + .008); box.add(p, lip); pose = (out) => { p.rotation.x = -out * (s.kind === 'out' ? .07 : .02); }; }
         if (kindOf === 'stamp') { const p = sheetOf(PAPER.stamp(g, s, wide || art), .56, .686, .012), k3 = flat(PAPER.mark(g, s), .62, .343, { transparent: true, depthWrite: false }); p.position.set(bw / 2 - .34, low + .42, z); p.rotation.z = .045; k3.position.set(bw / 2 - .66, low + .7, z + .016); k3.rotation.z = -.14; k3.renderOrder = 4; box.add(p, k3); pose = (out) => { p.rotation.z = .045 - out * .03; }; }
         if (kindOf === 'note') { const w = .46, h = .338, p = sheetOf(PAPER.note(g, s), w, h, .006); p.position.set(bw / 2 - .06 - w / 2, top - .07 - h / 2 - (k.band || 0) * bh, z); p.rotation.z = .035; box.add(p); }
-        if (kindOf === 'words') { const c = cutout(g, s, first.face, !!first.skin, small ? 2 : 3), u = Math.min(.0028, .6 * bw / c.w), w = c.w * u, h = c.h * u, p = vinyl(c.map, w, h); p.renderOrder = 30; p.position.set(bw / 2 - k.edge.r - .01 - w / 2, top - k.edge.t - .02 - h / 2, z); p.rotation.z = s.kind === 'out' ? -.045 : .045; box.add(p); drop(c.map, p, w, h); }
+        if (kindOf === 'words') { const c = first.face ? cutout(g, s, first.face, !!first.skin, small ? 2 : 3) : loud(g, s, !!first.skin, small ? 2 : 3), u = Math.min(.0028, .6 * bw / c.w), w = c.w * u, h = c.h * u, p = vinyl(c.map, w, h); p.renderOrder = 30; p.position.set(bw / 2 - k.edge.r - .01 - w / 2, top - k.edge.t - .02 - h / 2, z); p.rotation.z = s.kind === 'out' ? -.045 : .045; box.add(p); drop(c.map, p, w, h); }
         if (kindOf === 'burst') { const p = sheetOf(PAPER.burst(g, s), .68, .68, .012); p.position.set(bw / 2 - .33, low + .4, z); box.add(p); pose = (out) => { p.rotation.z = .16 - out * .16; }; }
         if (kindOf === 'fold') { const h = .36, p = sheetOf(PAPER.fold(g, s), .86, h), e = sheetOf(PAPER.edge(g, s), bd + .016, h); p.position.set(left + .43 - .006, low + .36, z); e.position.set(left - .006, low + .36, 0); e.rotation.y = -Math.PI / 2; box.add(p, e); pose = () => {}; }
       }
