@@ -254,9 +254,7 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 #lists{display:block;margin-top:20px}.ls-row{padding-top:22px}.ls-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 calc(var(--pad) - 12px) 0 var(--pad)}.ls-head h2{min-width:0;font:800 clamp(19px,1.7vw,24px)/44px var(--loud);font-stretch:84%;letter-spacing:.02em;text-transform:uppercase}
 .ls-name{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left}.ls-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ls-name svg{flex:none;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.ls-name[aria-expanded=true] svg{transform:rotate(90deg)}.ls-name small{color:var(--soft);font:500 16px/1 'Instrument Sans',system-ui,sans-serif;letter-spacing:0;text-transform:none}
 .ls-more{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:22px;color:var(--soft)}
-.ls-view{position:relative;overflow:hidden;min-height:0;cursor:pointer}.ls-view canvas{position:absolute;left:0;top:0;width:100%;opacity:0;transition:opacity .35s}.ls-row.ready canvas{opacity:1}
-.ls-scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.ls-scroll::-webkit-scrollbar{display:none}.ls-track{position:relative;height:100%}.ls-track button{position:absolute;bottom:auto;top:var(--floor);translate:0 -100%;border-radius:8px}.ls-track button:focus-visible{outline:3px solid #FBF5FF;outline-offset:-3px}
-.ls-note{position:absolute;left:var(--pad);right:var(--pad);top:4px;color:var(--soft);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}.none .ls-note{opacity:1;visibility:visible}.none canvas{opacity:0!important}
+.ls-note{padding:4px var(--pad) 10px;color:var(--soft)}.ls-row:not(.none) .ls-note,.ls-row.none .rail{display:none}
 .ls-make{padding:22px var(--pad) 0}.ls-new{display:flex;align-items:center;gap:10px;min-height:48px;color:var(--ink);font-weight:600;font-size:17px}.ls-form{display:flex;align-items:center;gap:8px}.ls-row>.ls-form{padding:0 var(--pad)}.ls-form input{flex:1;min-width:0;height:48px;padding:0 18px;border:0;border-radius:24px;background:#332D3F;color:#FBF5FF;font:500 17px 'Instrument Sans',system-ui,sans-serif}.ls-form .btn{margin:0;padding:0 18px}
 .ls-sheet{position:fixed;inset:0;margin:auto;width:430px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:26px;background:#1A1622;color:#FBF5FF;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7);opacity:0;transform:translateY(28px);transition:opacity .24s,transform .3s cubic-bezier(.2,.9,.3,1)}.ls-sheet.on{opacity:1;transform:none}
 .ls-sheet::backdrop{background:rgba(5,6,9,.66);opacity:0;transition:opacity .28s}.ls-sheet.on::backdrop{opacity:1}
@@ -512,13 +510,15 @@ const caseFor = (g, kind) => ({ ps: ['PlayStation'], switch: ['Switch 2', 'Switc
 // The same news and platforms as the stickers, as words under the cover.
 const newsText = (g) => g.off ? '-' + g.off + '%' : !g.date ? '' : left(g) > 0 ? left(g) + (left(g) === 1 ? ' day' : ' days') : left(g) === 0 ? 'Out today' : left(g) > -60 ? 'Out now' : '';
 let openAs = {};
+// On your own lists a game comes in the case of the version you said you have: [the console, and for PlayStation the model].
+const myCase = (g) => { const o = lib[g.id]?.own || []; return o.length !== 1 ? null : PS.includes(o[0]) ? ['PlayStation', o[0]] : o[0] === 'PC' ? [COMPUTER.find((p) => g.platforms.includes(p)) || 'PC'] : [o[0]]; };
 function card(g, kind) {
-  const as = caseFor(g, kind);
+  const own = kind === 'mine' ? myCase(g) : null, as = own ? own[0] : caseFor(g, kind);
   const on = !!lib[g.id], line = kind === 'owned' ? (g.hours ? g.hours + ' hours played' : 'Not played yet') : null;
   const only = as || (g.platforms.length === 1 ? g.platforms[0] : ''), slim = /^Switch/.test(only); // Switch cases are narrower
   const away = kind === 'hidden', hot = !away && kind !== 'owned' && (g.date ? left(g) > 0 : kind !== 'sale' && kind !== 'popular'); // hype is for games that are not out yet
   return el('article', { class: away ? 'card away' : 'card', style: slim ? '--wide:.874;--shape:.612' : null },
-    el('div', { class: 'box', 'data-id': g.id, 'data-as': as },
+    el('div', { class: 'box', 'data-id': g.id, 'data-as': as, 'data-ps': own?.[1] },
       el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title, ontouchmove: hot ? (e) => { if (window.hyping) e.preventDefault(); } : null }, g.title, picture(g, null, g.poster, g.wide)),
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
       kind === 'owned' ? null : el('button', { class: 'opts', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),

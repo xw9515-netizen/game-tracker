@@ -8,7 +8,7 @@ let scrolled = 0; if (touch) addEventListener('scroll', () => { scrolled = perfo
 const still = async () => { for (let i = 0; i < 12 && performance.now() - scrolled < 120; i++) await new Promise((ok) => setTimeout(ok, 60)); };
 const done = new Map(); // finished pictures by game, so redrawing the page does not repaint them
 const remember = (k, v) => { done.delete(k); done.set(k, v); if (done.size > (touch ? 48 : 140)) done.delete(done.keys().next().value); };
-const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (setup.news || '') + (setup.badges || '') + setup.services.join();
+const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (box.dataset.ps || '') + (setup.news || '') + (setup.badges || '') + setup.services.join();
 const near = new Set(), queue = []; let kit, busy = 0;
 // How far a box is from the screen, so the ones about to be seen are built first.
 const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };
@@ -35,7 +35,7 @@ function store(name, pic) { if (!keeps) return; pic.toBlob(async (b) => { try { 
 // Games on sale, on the way, or out in the last 60 days also get a small sticker in the top corner.
 const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'wait' || (s === 'out' && Date.now() - new Date(g.date + 'T00:00:00') < 60 * 864e5); };
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
-const make = (box, back, kind = 'still', plain) => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as] } : found;
+const make = (box, back, kind = 'still', plain) => { const found = lookup(box.dataset.id); if (!found) return null; const g = box.dataset.as ? { ...found, platforms: [box.dataset.as], ...(box.dataset.ps ? { ps: [box.dataset.ps] } : {}) } : found; // data-ps: the PlayStation model you own
   return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: box.dataset.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, sizeOf(box) * Math.min(devicePixelRatio, 2) / 900))); };
 async function work() {
   if (busy > (touch ? 0 : 1)) return; busy++; // two at a time, because most of the wait is for pictures
