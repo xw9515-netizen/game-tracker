@@ -278,13 +278,13 @@ const typeset = (t, z, wd, wg, sp = 0) => { const v = voice(z, wd, wg), gap = SP
   return { w, h: CAPH * z, put: (x, r, y, how) => { x.save(); x.translate(r - w, y); x.scale(v.k, 1); x.font = v.font; x.letterSpacing = gap + 'px'; how(x, t); x.restore(); } }; };
 // One line where every letter has its own voice: `at` says how wide and how heavy the letter at q is (0 at the start of the line, 1 at its end).
 const run = (t, z, at) => { ruler.letterSpacing = '0px';
-  const all = [...t].map((ch, i, a) => { const q = a.length > 1 ? i / (a.length - 1) : 1, [wd, wg] = at(q), v = voice(z, wd, wg), next = a[i + 1]; ruler.font = v.font; const w = ruler.measureText(ch).width, kern = next && next !== ' ' && ch !== ' ' ? ruler.measureText(ch + next).width - w - ruler.measureText(next).width : 0; return { ch, v, w: (w + kern) * v.k }; }), w = all.reduce((n, p) => n + p.w, 0);
+  const all = [...t].map((ch, i, a) => { const q = a.length > 1 ? i / (a.length - 1) : 1, [wd, wg] = at(q, ch), v = voice(z, wd, wg), next = a[i + 1]; ruler.font = v.font; const w = ruler.measureText(ch).width, kern = next && next !== ' ' && ch !== ' ' ? ruler.measureText(ch + next).width - w - ruler.measureText(next).width : 0; return { ch, v, w: (w + kern) * v.k }; }), w = all.reduce((n, p) => n + p.w, 0);
   return { w, h: CAPH * z, put: (x, r, y, how) => { let l = r - w; all.forEach((p, i) => { x.save(); x.translate(l, y); x.scale(p.v.k, 1); x.font = p.v.font; how(x, p.ch, i); x.restore(); l += p.w; }); } }; };
 // A game's voice, 0 to 1. At none every letter is narrow and light. At full each letter is wider and heavier than the one before it, like the wordmark.
-const speak = (s) => (q) => [59.75 + s * (14.25 + 76 * q), 475 + s * (145 + 280 * q)];
+const speak = (s) => (q, ch) => ch >= '0' && ch <= '9' ? [100 + 25 * s, 900] : [59.75 + s * (14.25 + 76 * q), 475 + s * (145 + 280 * q)];
 const loud = (g, s, plain = false, Q = 3, amp = null) => {
   const M = 7.5, U = 1.548, PAD = 3, rows = [], blocks = [], d = g.date ? new Date(g.date + 'T00:00:00Z') : null, day = shortDay(g), part = (o) => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...o }).toUpperCase();
-  const S = Math.max(0, Math.min(1, amp?.s ?? .15)), mine = amp?.mine || 0, UNIT = .5, SOFT = .62; // how much ink a unit and a date get
+  const S = Math.max(0, Math.min(1, amp?.s ?? .15)), mine = amp?.mine || 0;
   let vinyl = '#fff', W = 0, H = 0;
   // a: how much ink, for the whole line or letter by letter
   const pen = (base, ink, a) => (x, t, i) => { if (base) { x.strokeText(t, 0, 0); x.fillText(t, 0, 0); } else { x.globalAlpha = typeof a === 'function' ? a(i) : a; x.fillStyle = ink; x.fillText(t, 0, 0); } };
@@ -305,13 +305,13 @@ const loud = (g, s, plain = false, Q = 3, amp = null) => {
     if (cap) { const r = M + Math.max(big.w, wC), y = H - M; if (now) say(now, r - (was ? was.w + join : 0), y, AMPD.ink); if (was) { say(was, r, y, AMPD.ink, .7); rows.push((x, base) => { if (base) return; x.globalAlpha = .82; x.fillStyle = AMPD.ink; x.fillRect(r - was.w - 1, y - CAPH * 14 * .5 - .8, was.w + 2, 1.6); x.globalAlpha = 1; }); } }
   } else if (s.kind === 'wait') { // black on white until you amp it, then purple type, and at ten of ten white on purple
     const n = +s.big || 1, max = mine >= 10, ink = max ? AMPD.white : mine > 0 ? AMPD.volt : AMPD.ink, soft = max ? AMPD.white : AMPD.ink; if (max) vinyl = AMPD.volt;
-    if (n === 1) { const big = head('TOMORROW', 30.5); stack(big, under(part({ weekday: 'short' }) + ' \u00b7 ' + day, big), ink, soft, 7, 1, SOFT); }
+    if (n === 1) { const big = head('TOMORROW', 30.5); stack(big, under(part({ weekday: 'short' }) + ' \u00b7 ' + day, big), ink, soft, 7); }
     else { // days for two months, then months, then years
       const months = n > 60 ? Math.round(n / 30.44) : 0, years = months >= 24 ? Math.round(n / 365.25) : 0, lead = String(years || months || n), big = head(lead + (years ? ' YEARS' : months ? ' MONTHS' : ' DAYS'), n < 10 ? 44 : 40);
-      stack(big, under(months ? shortDay(g, n > 300) : part({ weekday: 'short' }) + ' \u00b7 ' + day, big), ink, soft, 7, (i) => i > lead.length ? UNIT : 1, SOFT); }
+      stack(big, under(months ? shortDay(g, n > 300) : part({ weekday: 'short' }) + ' \u00b7 ' + day, big), ink, soft, 7); }
   } else if (s.kind === 'out') { // the day itself is everyone's ten: white on purple. After it, plain news.
     const now = s.big === 'TODAY', ink = now ? AMPD.white : AMPD.ink; if (now) vinyl = AMPD.volt;
-    const big = head(now ? 'TODAY' : 'OUT NOW', now ? 40.5 : 28.5); stack(big, under(now ? 'OUT NOW' : 'RELEASED ON ' + day, big), ink, ink, 7, 1, SOFT);
+    const big = head(now ? 'TODAY' : 'OUT NOW', now ? 40.5 : 28.5); stack(big, under(now ? 'OUT NOW' : 'RELEASED ON ' + day, big), ink, ink, 7);
   } else stack(typeset('NO DATE YET', 19, 52, 520, .04), null, AMPD.ink);
   const k = Q * U, map = sheet(Math.ceil((W + PAD * 2) * k), Math.ceil((H + PAD * 2) * k), (x) => {
     const start = (y) => { y.setTransform(k, 0, 0, k, PAD * k, PAD * k); y.lineJoin = y.lineCap = 'round'; y.textBaseline = 'alphabetic'; y.textAlign = 'left'; };
