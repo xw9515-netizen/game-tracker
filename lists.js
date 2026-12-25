@@ -1,4 +1,4 @@
-// My page: every list is a row of the same cards as the rest of the site, and it unfolds when you tap its name.
+// My page: every list is a row of the same cards as the rest of the site, and it unfolds when you tap its name. Folded, it stands as a shelf of its cases, spines out.
 // Also the sheet that says which lists a game is on and which version of it you have, with the case itself in 3D.
 // The 3D kit is only fetched, and its scene only made, when that sheet first opens: a list's cards never wait for it.
 let T, RoomEnvironment;
@@ -7,9 +7,9 @@ const three = async () => { if (!T) [T, { RoomEnvironment }] = await Promise.all
 const BG = '#08070B', FONT = '"Instrument Sans",system-ui,sans-serif', FAR = 30;
 // Real case sizes, in decimetres. `top` is the coloured block at the head of the spine and `ink` what is printed on it.
 const K = {
-  PS5: { w: 1.35, h: 1.7, d: .085, shell: '#1449c9', band: .105, paper: '#f3f4f6', ink: '#0b0b0d', mark: 'playstation', word: 'PS5' },
-  PS4: { w: 1.35, h: 1.7, d: .085, shell: '#1546bd', band: .105, paper: '#0f4bbf', ink: '#fff', mark: 'playstation', word: 'PS4' },
-  Xbox: { w: 1.35, h: 1.7, d: .085, shell: '#118f14', band: .085, paper: '#107c10', ink: '#fff', mark: 'xbox', word: 'SERIES X|S' },
+  PS5: { w: 1.35, h: 1.7, d: .085, shell: '#1449c9', band: .105, paper: '#f3f4f6', ink: '#0b0b0d', mark: 'playstation', logo: 'ps5' },
+  PS4: { w: 1.35, h: 1.7, d: .085, shell: '#1546bd', band: .105, paper: '#0f4bbf', ink: '#fff', mark: 'playstation', logo: 'ps4' },
+  Xbox: { w: 1.35, h: 1.7, d: .085, shell: '#118f14', band: .085, paper: '#107c10', ink: '#fff', mark: 'xbox', logo: 'series' },
   'Switch 2': { w: 1.04, h: 1.7, d: .068, shell: '#d8000f', band: .095, paper: '#e60012', ink: '#fff', mark: 'switch2', word: '' },
   Switch: { w: 1.04, h: 1.7, d: .066, shell: '#cfd3d9', tab: '#e60012', paper: '#e60012', ink: '#fff', mark: 'nintendoswitch' },
   PC: { w: 1.35, h: 1.9, d: .085, shell: '#15161a', band: .07, paper: '#0c0d10', ink: '#fff', mark: 'windows', word: 'PC' },
@@ -79,11 +79,11 @@ function shape(k) {
     return { body: new T.ExtrudeGeometry(rounded(k.w - .016, k.h - .016, .045), { depth: k.d - .02, bevelEnabled: true, bevelSize: .008, bevelThickness: .01, bevelSegments: 2, curveSegments: 6 }).translate(0, .008, -k.d / 2 + .01), front, spine: new T.PlaneGeometry(k.d - .014, k.h - .05) };
   })();
 }
-function drawFront(k, img, own, ms, one) {
+function drawFront(k, img, own, ms, one, word) {
   const W = 512, H = Math.round(W * (k.h - .026) / (k.w - .026)), b = Math.round(H * (k.band || 0));
   return paint(W, H, (x) => {
     const q = Math.max(W / img.width, (H - b) / img.height), w = img.width * q, h = Math.max(H - b, img.height * q * .92); x.imageSmoothingQuality = 'high'; x.drawImage(img, (W - w) / 2, b + (H - b - h) * .22, w, h); x.textBaseline = 'middle';
-    if (b) { x.fillStyle = k.paper; x.fillRect(0, 0, W, b); const z = b * .62, l = z * one.width / one.height; x.drawImage(one, 22, (b - z) / 2, l, z); x.fillStyle = k.ink; x.font = `700 ${b * .52}px ${FONT}`; x.fillText(k.word, 34 + l, b * .54); }
+    if (b) { x.fillStyle = k.paper; x.fillRect(0, 0, W, b); const z = b * .62, l = z * one.width / one.height; x.drawImage(one, 22, (b - z) / 2, l, z); if (word) x.drawImage(word, 36 + l, (b - z) / 2, z * word.width / word.height, z); else if (k.word) { x.fillStyle = k.ink; x.font = `700 ${b * .52}px ${FONT}`; x.fillText(k.word, 34 + l, b * .54); } }
     if (k.tab) { x.fillStyle = k.tab; x.fillRect(0, 0, 122, 118); const l = 76 * one.width / one.height; x.drawImage(one, (122 - l) / 2, 21, l, 76); }
     if (own.length > 1) { let l = 20; ms.forEach(([id, m]) => { const w = 38 * m.width / m.height, p = Math.max(66, w + 26); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 7; x.shadowOffsetY = 3; x.fillStyle = '#fff'; x.beginPath(); x.roundRect(l - 4, H - 134, p + 8, 74, 24); x.fill(); x.shadowColor = 'transparent'; x.fillStyle = TINT[id]; x.beginPath(); x.roundRect(l, H - 130, p, 66, 21); x.fill(); x.drawImage(m, l + (p - w) / 2, H - 116, w, 38); l += p + 12; }); }
   });
@@ -112,9 +112,9 @@ function model(g) {
       const own = owned(g), many = own.length > 1, [cover, hero, title] = await Promise.all([load(g.poster).then((i) => i || load(g.wide)), load(g.hero), load(g.logo)]);
       const img = cover || paint(300, 450, (x) => { x.fillStyle = '#2A2533'; x.fillRect(0, 0, 300, 450); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText(fit(x, g.title, 260, 30, 16), 150, 220); });
       const k = many ? { w: 1.35, h: Math.min(2, Math.max(1.6, 1.35 * img.height / img.width)), d: .085, shell: '#6d727d', paper: '#20232b', ink: '#fff' } : K[own[0]], ids = [...new Set(own.map((o) => K[o].mark))];
-      const side = await Promise.all(ids.map(async (i) => [i, await mark(i, k.ink)])), pills = many ? await Promise.all(ids.map(async (i) => [i, await mark(i, '#fff')])) : [], tone = hue(img);
+      const side = await Promise.all(ids.map(async (i) => [i, await mark(i, k.ink)])), pills = many ? await Promise.all(ids.map(async (i) => [i, await mark(i, '#fff')])) : [], word = k.logo ? await mark(k.logo, k.ink) : null, tone = hue(img);
       let logo = null; try { logo = title && oneLine(title); } catch { /* the plain name is used */ }
-      const s = shape(k), mats = [new T.MeshPhysicalMaterial({ map: texture(drawFront(k, img, own, pills, side[0][1])), ...GLOSS }), new T.MeshPhysicalMaterial({ map: texture(drawSpine(k, g, side, tone, hero, logo)), ...GLOSS })];
+      const s = shape(k), mats = [new T.MeshPhysicalMaterial({ map: texture(drawFront(k, img, own, pills, side[0][1], word)), ...GLOSS }), new T.MeshPhysicalMaterial({ map: texture(drawSpine(k, g, side, tone, hero, logo)), ...GLOSS })];
       shells[k.shell] ||= new T.MeshPhysicalMaterial({ color: k.shell, roughness: .32, clearcoat: .6, clearcoatRoughness: .3, envMapIntensity: .55 });
       Object.assign(m, { k, s, mats, tone });
       return m;
@@ -130,14 +130,15 @@ function build(m) {
 }
 
 /* ---------- The one scene ---------- */
-let R, scene, cam, sun;
+let R, scene, cam, sun, veilMap;
 function stage() {
   if (R) return;
   R = new T.WebGLRenderer({ antialias: true, alpha: true }); R.setClearColor(BG, 1); R.toneMapping = T.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.setPixelRatio(1); R.setScissorTest(true);
-  R.domElement.addEventListener('webglcontextrestored', () => go(peek));
+  R.domElement.addEventListener('webglcontextrestored', () => { rows.forEach((r) => { r.shelf.snap = true; go(r.shelf); }); go(peek); });
   addEventListener('pagehide', (e) => { if (!e.persisted) { R.dispose(); R.forceContextLoss(); } });
   scene = new T.Scene(); const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .8;
   cam = new T.PerspectiveCamera(17, 1, 1, 60); sun = new T.DirectionalLight('#fff3e2', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, 1024); sun.shadow.bias = -.0004; sun.shadow.normalBias = .015; sun.shadow.radius = 5; scene.add(sun, sun.target);
+  veilMap = texture(paint(4, 128, (x) => { const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(8,7,11,.92)'); g.addColorStop(.88, 'rgba(8,7,11,1)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); }));
 }
 // Draws one group into one canvas. The renderer is as big as the largest canvas, so its size rarely changes.
 function shoot(group, canvas, wide, high, u) {
@@ -177,6 +178,80 @@ function slide(rail, act) {
 // Whatever changes inside, the box grows or shrinks to fit instead of jumping.
 const grow = (box, act) => { if (calm.matches || !box.isConnected) return act(); const a = box.offsetHeight; act(); const b = box.offsetHeight; if (a !== b) glide(box, { height: a + 'px' }, { height: b + 'px' }, 300); };
 
+/* ---------- A folded list: its cases stand turned on a shelf, spines out ---------- */
+const TOP = .1, UNDER = .3, STEP = .3, SMALL = .66, TURN = .95, TALL = 2;
+const seen = new IntersectionObserver((l) => l.forEach((x) => { const r = rows.get(x.target.dataset.list); if (r) { r.shelf.near = x.isIntersecting; if (r.shelf.near) r.shelf.show(); } }), { rootMargin: '300px 0px' });
+const sized = new ResizeObserver(() => rows.forEach((r) => r.shelf.fit()));
+class Shelf {
+  constructor(row) {
+    this.row = row; this.cases = []; this.games = []; this.w = 0; this.shown = false; this.near = false; this.drawn = '';
+    this.canvas = el('canvas'); this.node = el('div', { class: 'ls-shelf', 'aria-hidden': 'true', onclick: () => toggle(row.id) }, this.canvas);
+    seen.observe(row.node); sized.observe(this.node);
+  }
+  // The shelf is as tall as the tallest case there is, so it never changes height as its pictures arrive.
+  measure() {
+    const w = this.node.clientWidth; if (!w) return false;
+    this.w = w; this.u = Math.min(128, Math.max(100, w / 3.72)); this.W = w / this.u; this.M = (this.row.head.getBoundingClientRect().left - this.node.getBoundingClientRect().left) / this.u;
+    this.H = Math.round((TOP + TALL * SMALL + UNDER) * this.u); this.node.style.height = this.H + 'px'; return true;
+  }
+  fit() { const w = this.node.clientWidth; if (!w || w === this.w) return; if (!this.w) return this.show(); this.measure(); this.lay(); this.fill(); this.snap = true; go(this); }
+  sig() { return this.w + '|' + this.games.filter((c) => this.wanted(c, 0)).map((c) => keyOf(c.g)).join(); }
+  // A picture of games that have since changed is not shown again: the new one fades in when it is ready.
+  stale() { if (this.w && this.lay() !== false && this.drawn !== this.sig()) this.node.classList.remove('ready'); }
+  // Which games stand here, in order. Cases that left shrink away, new ones grow in, and the rest slide to their new places.
+  set(games) {
+    const old = new Map(this.cases.filter((c) => !c.gone).map((c) => [c.id, c])), now = games.map((g) => { const c = old.get(g.id); old.delete(g.id); if (c) { c.g = g; return c; } return { id: g.id, g, z: null, in: this.shown ? 0 : 1 }; });
+    old.forEach((c) => { c.gone = true; }); this.cases = [...now, ...this.cases.filter((c) => c.gone && c.body)]; this.games = now;
+    if (!this.row.on) { if (this.group) { this.lay(); this.fill(); go(this); } else this.show(); }
+  }
+  size(c) { const own = owned(c.g); return c.m?.k && c.key === keyOf(c.g) ? c.m.k : own.length > 1 ? { w: 1.35, h: 2 } : K[own[0]]; }
+  lay() { if (!this.w) return false; this.games.forEach((c, i) => { c.toZ = this.M + .3 + i * STEP; c.z ??= c.toZ; }); }
+  wanted(c, room) { return c.toZ - .4 < this.W + room; }
+  async show() {
+    if (this.row.on || !this.measure() || !this.near || !this.games.length) return;
+    await three(); stage(); if (this.row.on) return;
+    if (!this.group) { this.group = new T.Group(); scene.add(this.group); this.veil = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: veilMap, transparent: true, toneMapped: false })); this.veil.renderOrder = 3; this.group.add(this.veil); }
+    this.lay(); this.fill(); go(this);
+  }
+  // Cases are made for as many games as fit across the shelf, and let go when the list opens or the page is left.
+  async fill() {
+    if (!this.w || !this.near || !this.group || this.row.on) return;
+    this.games.forEach((c) => { if (c.m && !this.wanted(c, 6)) this.strip(c); });
+    const jobs = this.games.filter((c) => this.wanted(c, .5) && c.key !== keyOf(c.g)).map(async (c) => {
+      const key = c.key = keyOf(c.g), m = model(c.g); try { await m.ready; } catch { drop(m); return; }
+      if (c.key !== key || c.gone) return drop(m);
+      c.morph ||= new T.Vector3(1, 1, 1); const was = c.m; if (was) { c.morph.multiply(new T.Vector3(was.k.w / m.k.w, was.k.h / m.k.h, was.k.d / m.k.d)); this.bare(c); } else if (!this.shown) c.in = 1;
+      c.m = m; c.body = build(m); this.group.add(c.body);
+      c.twin = build(m); c.twin.children.forEach((o) => { o.castShadow = false; }); c.twin.matrixAutoUpdate = false; this.group.add(c.twin);
+      if (this.shown) go(this);
+    });
+    if (!jobs.length) return; await Promise.all(jobs); if (this.row.on) return;
+    if (!this.shown) { this.shown = true; this.lay(); this.games.forEach((c) => { c.z = c.toZ; }); this.snap = true; this.step(1); this.node.classList.add('ready'); }
+    go(this);
+  }
+  bare(c) { if (!c.body) return; this.group.remove(c.body, c.twin); drop(c.m); c.body = c.twin = c.m = null; }
+  strip(c) { this.bare(c); c.key = null; }
+  rest() { this.cases.forEach((c) => this.strip(c)); this.cases = this.cases.filter((c) => !c.gone); this.shown = false; } // the last picture stays on the canvas
+  step(e) {
+    if (!this.w || !this.shown || this.row.on) return false; if (this.snap) { e = 1; this.snap = false; }
+    const px = .5 / this.u, floor = -(TOP + TALL * SMALL), mid = -this.H / this.u / 2; let more = false;
+    // The veil stands in front, so it is placed to line up with the floor from where you look.
+    this.veil.position.set(this.W / 2, mid + (floor - .012 - mid) * (1 - .9 / FAR) - .17, .9); this.veil.scale.set(this.W + 4, .34, 1);
+    for (const c of [...this.cases]) {
+      if (!c.gone) more = ease(c, 'z', c.toZ, e, px) || more;
+      if (!c.body) continue;
+      more = ease(c, 'in', c.gone ? 0 : 1, e, .004) || more; for (const a of ['x', 'y', 'z']) more = ease(c.morph, a, 1, e) || more;
+      if (c.gone && !c.in) { this.strip(c); this.cases.splice(this.cases.indexOf(c), 1); continue; }
+      c.body.visible = c.twin.visible = c.z > -2 && c.z < this.W + 2;
+      c.body.position.set(c.z, floor, 0); c.body.rotation.y = TURN; c.body.scale.copy(c.morph).multiplyScalar(SMALL * Math.max(.001, c.in)); c.body.updateMatrix(); c.body.updateMatrixWorld();
+      c.twin.matrix.makeScale(1, -1, 1).setPosition(0, 2 * floor - .03, 0).multiply(c.body.matrix); c.twin.matrixWorldNeedsUpdate = true;
+    }
+    if (this.near) { shoot(this.group, this.canvas, this.w, this.H, this.u); this.drawn = this.sig(); }
+    return more;
+  }
+  end() { this.rest(); if (this.group) { scene.remove(this.group); this.veil.geometry.dispose(); this.veil.material.dispose(); } seen.unobserve(this.row.node); sized.unobserve(this.node); }
+}
+
 class Row {
   constructor(l) {
     this.id = l.id; this.name = l.name; this.games = []; this.on = open.has(l.id); this.gen = 0; this.filled = false;
@@ -186,10 +261,16 @@ class Row {
     this.rail = el('div', { class: 'rail', 'data-id': 'list-' + l.id });
     this.note = el('p', { class: 'ls-note' }, l.id === 'all' ? 'Quiet in here. Fix that: tap the plus on any game.' : 'Nothing here yet. Tap the tick on a game to add it.');
     this.view = el('div', { class: 'ls-view' }, this.rail, this.note); this.view.hidden = !this.on;
-    this.node = el('div', { class: 'ls-row none', 'data-list': l.id }, el('div', { class: 'ls-head' }, el('h2', {}, this.head), this.more), this.view);
+    this.node = el('div', { class: 'ls-row none', 'data-list': l.id }); this.shelf = new Shelf(this); this.shelf.node.hidden = this.on;
+    this.fold = el('div', { class: 'ls-fold' }, this.view, this.shelf.node); this.node.append(el('div', { class: 'ls-head' }, el('h2', {}, this.head), this.more), this.fold);
   }
   // Which games are on this list, in order.
-  set(games) { this.games = games; this.count.textContent = games.length || ''; return this.fill(); }
+  set(games) {
+    this.games = games; this.count.textContent = games.length || '';
+    // A folded list has no cards to say it is empty, so its shelf comes and goes here, and the row's height follows.
+    if (!this.on) { const none = !games.length; if (none !== this.node.classList.contains('none')) grow(this.fold, () => this.node.classList.toggle('none', none)); }
+    this.shelf.set(games); return this.fill();
+  }
   // Cards that left fade away, the rest slide together, and new ones fade in. The row's height follows.
   async fill() {
     if (!this.on) return;
@@ -212,11 +293,16 @@ class Row {
   // The cards are let go while the list is closed or the page is away, and made again when they are wanted.
   clear() { this.gen++; this.rail.replaceChildren(); this.filled = false; }
 }
+// Folding and unfolding: the cards and the shelf trade places, and the row's height glides from one to the other.
 function toggle(id) {
-  const r = rows.get(id); if (!r) return; r.on = !r.on; if (r.on) open.add(id); else open.delete(id); keepOpen();
-  const v = r.view; r.head.setAttribute('aria-expanded', String(r.on)); v.getAnimations().forEach((a) => a.cancel());
-  if (r.on) { v.hidden = false; v.inert = false; r.fill(); glide(v, { height: 0, opacity: 0 }, { height: v.offsetHeight + 'px', opacity: 1 }, 340); }
-  else { v.inert = true; glide(v, { height: v.offsetHeight + 'px', opacity: 1 }, { height: 0, opacity: 0 }, 260).then(() => { if (!r.on) { v.hidden = true; r.clear(); } }); }
+  const r = rows.get(id); if (!r) return; r.on = !r.on; if (r.on) open.add(id); else open.delete(id); keepOpen(); r.head.setAttribute('aria-expanded', String(r.on));
+  const f = r.fold, v = r.view, s = r.shelf.node, a = f.offsetHeight, into = r.on ? v : s, out = r.on ? s : v, at = (n) => n.hidden ? 0 : +getComputedStyle(n).opacity, was = [at(into), at(out)]; [f, v, s].forEach((n) => n.getAnimations().forEach((x) => x.cancel()));
+  if (!r.on) r.shelf.stale(); into.hidden = false; into.inert = false; out.inert = true; if (r.on) r.fill(); else { r.node.classList.toggle('none', !r.games.length); r.shelf.show(); }
+  out.hidden = true; const b = f.offsetHeight; out.hidden = false;
+  const done = (fade) => { if ((r.on ? v : s) !== into) return; out.hidden = true; fade?.cancel(); if (r.on) r.shelf.rest(); else r.clear(); };
+  if (calm.matches) return done();
+  glide(f, { height: a + 'px' }, { height: b + 'px' }, 340); into.animate([{ opacity: was[0] }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+  const fade = out.animate([{ opacity: was[1] }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' }); fade.finished.then(() => done(fade), () => {});
 }
 
 /* ---------- The page ---------- */
@@ -231,7 +317,7 @@ function update() {
   // The same game as on the other pages where it is listed today, and otherwise as it was when you saved it.
   const here = root.isConnected, live = new Map([...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
   const all = data.saved.map((g) => ({ ...(live.get(g.id) || g), lists: lib[g.id]?.lists || [], own: (lib[g.id]?.own || []).filter((x) => K[x]) })).sort(byDate), want = rowsOf();
-  for (const [id, r] of rows) if (!want.some((l) => l.id === id)) { rows.delete(id); if (open.delete(id)) keepOpen(); if (here) exit(r.node); else r.node.remove(); }
+  for (const [id, r] of rows) if (!want.some((l) => l.id === id)) { rows.delete(id); r.shelf.end(); if (open.delete(id)) keepOpen(); if (here) exit(r.node); else r.node.remove(); }
   want.forEach((l, i) => {
     let r = rows.get(l.id); const fresh = !r; if (fresh) { if (made && !open.has(l.id)) { open.add(l.id); keepOpen(); } r = new Row(l); rows.set(l.id, r); } // a list you just made starts open
     if (r.name !== l.name) { r.name = l.name; r.label.textContent = l.name; r.more.setAttribute('aria-label', 'Options for ' + l.name); if (!calm.matches) r.label.animate([{ opacity: 0 }, {}], 260); }
@@ -244,7 +330,7 @@ function update() {
 let quiet = 0;
 function node() { clearTimeout(quiet); update(); return root; }
 // Once you have left the page for a while, its cards are let go. Their pictures are kept, so coming back is quick.
-addEventListener('hashchange', () => { clearTimeout(quiet); quiet = setTimeout(() => { if (!root.isConnected) rows.forEach((r) => r.clear()); }, 8000); });
+addEventListener('hashchange', () => { clearTimeout(quiet); quiet = setTimeout(() => { if (!root.isConnected) rows.forEach((r) => { r.clear(); r.shelf.rest(); }); }, 8000); });
 
 /* ---------- Making, renaming and deleting lists ---------- */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => (n % 36).toString(36)).join('');
@@ -288,7 +374,7 @@ function sheet(g) {
   const keep = (next) => { kept = { ...kept, ...next }; const done = put({ ...g, ...(whole(id) || {}), ...kept }, true); after(); return done; };
   const after = () => { marks(id); update(); peek?.show(now()); refresh(); };
   const row = (key, name, on, act) => el('button', { class: 'ls-check', role: 'checkbox', 'data-key': key, 'aria-checked': String(on), onclick: act }, el('span', {}, name), el('i', { 'aria-hidden': 'true' }, icon('M5 12.500l4.500 4.500L19 7.500')));
-  const chips = el('div', { class: 'ls-pick', role: 'group', 'aria-label': 'Version' }, ...all.map((v) => el('button', { 'data-v': v, onclick: () => { const has = now().own; keep({ own: Object.keys(K).filter((x) => x === v ? !has.includes(v) : has.includes(x)) }); } }, svgUse(K[v].mark), vName(v))));
+  const chips = el('div', { class: 'ls-pick', role: 'group', 'aria-label': 'Version' }, ...all.map((v) => el('button', { 'data-v': v, onclick: () => { const has = now().own; keep({ own: Object.keys(K).filter((x) => x === v ? !has.includes(v) : has.includes(x)) }); } }, ...(K[v].logo ? [svgUse(K[v].logo, vName(v))] : [svgUse(K[v].mark), vName(v)]))));
   const lists = el('div', { class: 'ls-lists' }), canvas = el('canvas', { 'aria-hidden': 'true' });
   const listRow = (l) => l.id === 'all' ? row('all', l.name, !!lib[id], () => { if (lib[id]) { put(g, false); after(); } else keep({}); })
     : row(l.id, l.name, now().lists.includes(l.id), () => { const has = now().lists.includes(l.id); keep({ lists: has ? kept.lists.filter((x) => x !== l.id) : [...kept.lists.filter(known), l.id] }); });
