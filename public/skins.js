@@ -46,7 +46,7 @@ export function dress(src, ppu, name, seed = '') {
   // The shadow: dark and tight where it is stuck down, wider and softer where it has come loose.
   const m = .075, sh = canvas(Math.ceil(w + m * 2 * ppu), Math.ceil(h + m * 2 * ppu)), s = sh.getContext('2d'), away = sh.width * 3;
   const cast = (c, blur, dark, dx, dy) => { s.shadowColor = `rgba(0,0,0,${dark})`; s.shadowBlur = blur * ppu; s.shadowOffsetX = away + dx * ppu; s.shadowOffsetY = dy * ppu; s.drawImage(c, m * ppu - away, m * ppu); };
-  if (S.close) { cast(src, .014, .22, .001, .003); cast(src, .004, .5, .0006, .0016); } // thin paper, pressed flat
+  if (S.close) { cast(src, .011, .1, .0008, .0026); cast(src, .003, .26, .0005, .0013); } // thin paper, pressed flat: little more than a line of shade under its lower edge
   else { cast(src, .03, .26, .003, .009); cast(src, .009, .6, .0015, .0045); }
   if (name === 'peel') { const c = canvas(w, h), y = c.getContext('2d'); y.drawImage(src, 0, 0); y.globalCompositeOperation = 'destination-in'; const e = far * ppu * Math.SQRT2, k = curl * ppu * Math.SQRT2, cx = w / 2, cy = cx + e, l = y.createLinearGradient(cx - k / 2 * -1, cy - k / 2, cx, cy); l.addColorStop(0, 'rgba(0,0,0,0)'); l.addColorStop(1, '#000'); y.fillStyle = l; y.fillRect(0, 0, w, h); cast(c, .06, .85, -.004, .05); cast(c, .03, .75, -.002, .034); cast(c, .015, .5, 0, .02); }
   return { map: out, shadow: sh, m };
