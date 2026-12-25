@@ -487,9 +487,13 @@ async function save(g) {
 }
 const RATIO = { epic: .862, gog: 1, "steam": 0.873, "xbox": 0.875, "windows": 0.771, "apple": 0.747, "steamdeck": 0.656, "playstation": 1.037, "nintendoswitch": 0.812, "switch2": 1.334};
 const svgUse = (id, label) => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', './logos.svg#' + id); n.append(u); n.style.width = RATIO[id] + 'em'; if (label) { n.setAttribute('role', 'img'); n.setAttribute('aria-label', label); const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = label; n.prepend(t); } else n.setAttribute('aria-hidden', 'true'); return n; };
-const LOGO = {"PC": ["windows", "Windows PC"], "Mac": ["apple", "Mac"], "Linux": ["steamdeck", "Steam Deck and Linux"], "Xbox": ["xbox", "Xbox"], "PlayStation": ["playstation", "PlayStation"], "Switch": ["nintendoswitch", "Nintendo Switch"], "Switch 2": ["switch2", "Nintendo Switch 2"]};
+const LOGO = {"PC": ["windows", "Windows PC"], "Mac": ["apple", "Mac"], "Linux": ["steamdeck", "Steam Deck and Linux"], "Xbox": ["xbox", "Series X|S"], "PlayStation": ["playstation", "PS5 and PS4"], "Switch": ["nintendoswitch", "Switch"], "Switch 2": ["switch2", "Switch 2"]};
 let setup = { consoles: [], services: [], chosen: false };
 const iHave = (p) => !setup.consoles.length || setup.consoles.includes(p);
+// Consoles go by their model, never by who makes them. PlayStation is one family with two models: a PS5 also runs PS4 games, a PS4 does not run PS5 ones.
+const PS = ['PS5', 'PS4'], myPs = () => { const l = PS.filter((m) => (setup.ps || []).includes(m)); return l.length ? l : PS; };
+const psFits = (g) => !setup.consoles.length || myPs().includes('PS5') || !g.ps?.length || g.ps.includes('PS4');
+const called = (p) => p === 'Linux' ? 'Steam Deck' : p === 'Xbox' ? 'Series X|S' : p === 'PlayStation' ? (setup.consoles.includes(p) ? myPs() : PS).join(' and ') : p;
 // Everything on the site reads `data`, which holds only what matches the setup: games on other consoles are gone, and so are
 // other platforms, other subscriptions and, without a computer, Steam's prices. `raw` keeps the full lists.
 const COMPUTER = ['PC', 'Mac', 'Linux'], everywhere = (d) => [...d.upcoming, ...d.sale, ...d.trending, ...d.released, ...d.popular, ...(d.recent || []), ...d.pass, ...d.owned.games];
@@ -499,8 +503,9 @@ function tailor() {
   const picked = setup.consoles.length > 0, strict = picked || setup.services.length > 0, steam = steamToo();
   const gone = new Set((setup.hidden || []).map((g) => g.id));
   const one = (g) => {
-    const platforms = (g.platforms || []).filter(iHave); if (picked && !platforms.length) return [];
+    const platforms = (g.platforms || []).filter((p) => iHave(p) && (p !== 'PlayStation' || psFits(g))); if (picked && !platforms.length) return [];
     const services = (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !strict || setup.services.includes(x)), out = { ...g, platforms, services, gamePass: services.includes('Game Pass') };
+    if (picked && platforms.includes('PlayStation') && g.ps?.some((m) => myPs().includes(m))) out.ps = g.ps.filter((m) => myPs().includes(m)); // of a game on both, the one you play on
     if (!steam) for (const k of ['off', 'was', 'now', 'price', 'owned']) delete out[k];
     return [out];
   };
@@ -511,8 +516,8 @@ function tailor() {
 const servicesOf = (g) => (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !setup.services.length || setup.services.includes(x));
 // Shown only until the case is drawn, or when it cannot be. On the case itself they are stickers.
 const chips = (g) => { const l = (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : []; return l.length ? el('div', { class: 'svc' }, ...l.map((x) => el('span', {}, x))) : null; };
-const psName = (g) => g.ps?.length ? g.ps.join(' and ') : 'PlayStation';
-const logos = (g, all) => el('div', { class: 'logos' }, ...g.platforms.filter((p) => LOGO[p] && (all || iHave(p))).map((p) => p === 'PlayStation' && g.ps?.length ? el('span', { class: 'which' }, svgUse(LOGO[p][0]), psName(g)) : svgUse(...LOGO[p])));
+const psOf = (g) => g.ps?.length ? PS.filter((m) => g.ps.includes(m)) : ['PS5'], named = (g, p) => p === 'PlayStation' ? psOf(g).join(' · ') : called(p);
+const logos = (g, all) => el('div', { class: 'logos' }, ...g.platforms.filter((p) => LOGO[p] && (all || iHave(p))).map((p) => p === 'PlayStation' || p === 'Xbox' ? el('span', { class: 'which' }, svgUse(LOGO[p][0]), named(g, p)) : svgUse(...LOGO[p])));
 // Shops that carry this game, the preferred console's first. Shops for consoles you don't own are left out, like everything else.
 const SHOPS = { Steam: ['steam', 'Steam', COMPUTER], Xbox: ['xbox', 'Xbox', ['Xbox', 'PC']], PlayStation: ['playstation', 'PlayStation Store', ['PlayStation']], Nintendo: ['nintendoswitch', 'Nintendo Store', ['Switch', 'Switch 2']], Epic: ['epic', 'Epic Games', COMPUTER], GOG: ['gog', 'GOG', COMPUTER] };
 function shops(g, more) {
@@ -540,7 +545,7 @@ function card(g, kind) {
       away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': saveName(g), onclick: () => tapKeep(g) }, mark(on))),
     el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
-    setup.badges === 'text' ? el('p', {}, [...g.platforms.map((p) => p === 'PlayStation' ? psName(g) : p), ...servicesOf(g)].join(', ')) : null,
+    setup.badges === 'text' ? el('p', {}, [...g.platforms.flatMap((p) => p === 'PlayStation' ? psOf(g) : called(p)), ...servicesOf(g)].join(', ')) : null,
     logos(g),
     kind !== 'owned' && g.owned ? el('p', {}, 'You own this') : null,
     away ? el('button', { class: 'unhide', 'aria-label': 'Unhide ' + g.title, onclick: () => hide(g, false) }, 'Unhide') : null));
@@ -653,7 +658,10 @@ const change = (next, focus, quiet) => (saving = saving.then(() => saveSetup({ .
 const flip = (kind, name, focus) => change((s) => ({ [kind]: s[kind].includes(name) ? s[kind].filter((x) => x !== name) : [...s[kind], name] }), focus);
 const showTitles = () => document.documentElement.classList.toggle('bare', setup.titles === false);
 /* ---------- My page: who you are, your shelf, and the quick panel ---------- */
-const PLAY = ['PlayStation', 'Xbox', 'Switch 2', 'Switch', 'PC', 'Mac', 'Linux'], PAY = ['Game Pass', 'PS Plus'], called = (p) => p === 'Linux' ? 'Steam Deck' : p;
+const PLAY = ['PlayStation', 'Xbox', 'Switch 2', 'Switch', 'PC', 'Mac', 'Linux'], PAY = ['Game Pass', 'PS Plus'];
+// What you can pick: each model on its own. PS5 and PS4 both stand for the PlayStation family, and `ps` remembers which of the two.
+const PICKS = [...PS, ...PLAY.slice(1)], playsOn = (p) => PS.includes(p) ? setup.consoles.includes('PlayStation') && myPs().includes(p) : setup.consoles.includes(p);
+const togglePlay = (p) => !PS.includes(p) ? flip('consoles', p) : change((s) => { const had = s.consoles.includes('PlayStation') ? PS.filter((m) => !s.ps?.length || s.ps.includes(m)) : [], now = PS.filter((m) => (m === p) !== had.includes(m)); return { ps: now, consoles: now.length ? [...new Set([...s.consoles, 'PlayStation'])] : s.consoles.filter((x) => x !== 'PlayStation') }; });
 const TINT = { PlayStation: '#0a4fc4', Xbox: '#107c10', 'Switch 2': '#d00010', Switch: '#a3000d', PC: '#0067b8', Mac: '#4a4d57', Linux: '#5a3fd6', 'Game Pass': '#107c10', 'PS Plus': '#0a4fc4' };
 const CROSS = 'M6 6l12 12M18 6L6 18', STAR = 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z';
 const coming = (p) => { const gone = new Set((setup.hidden || []).map((g) => g.id)), n = raw.upcoming.filter((g) => !gone.has(g.id) && g.platforms.includes(p)).length; return n + (n === 1 ? ' game' : ' games') + ' coming'; };
@@ -694,7 +702,7 @@ function fillQuick() {
   const way = (key, name) => el('div', { class: 'switch', role: 'group', 'aria-label': name }, el('strong', {}, name), el('span', { class: 'seg' }, ...[['sticker', 'Sticker'], ['text', 'Text'], ['off', 'Hidden']].map(([v, t]) => b(key + v, (setup[key] || 'sticker') === v, () => change(() => ({ [key]: v })), t))));
   quick.replaceChildren(
     el('header', {}, el('div', {}, el('strong', {}, 'Preferences'), el('small', { role: 'status' }, have.length ? data.upcoming.length + ' of ' + raw.upcoming.length + ' upcoming games shown' : 'Showing every upcoming game')), el('button', { class: 'shut', 'data-q': 'shut', 'aria-label': 'Close', onclick: () => quick.hidePopover() }, icon(CROSS))),
-    el('h3', {}, 'I play on'), el('div', { class: 'picks' }, ...PLAY.map((p) => b(p, setup.consoles.includes(p), () => flip('consoles', p), svgUse(LOGO[p][0]), called(p)))),
+    el('h3', {}, 'I play on'), el('div', { class: 'picks' }, ...PICKS.map((p) => b(p, playsOn(p), () => togglePlay(p), svgUse(LOGO[PS.includes(p) ? 'PlayStation' : p][0]), PS.includes(p) ? p : called(p)))),
     ...(have.length > 1 ? [el('h3', {}, 'My favorite'), el('div', { class: 'picks low' }, ...have.map((p) => { const n = b('f' + p, setup.prefer === p, () => change((s) => ({ prefer: s.prefer === p ? '' : p })), svgUse(LOGO[p][0])); n.setAttribute('aria-label', called(p)); return n; }), b('fnone', !setup.prefer, () => change(() => ({ prefer: '' })), 'Any'))] : []),
     el('h3', {}, 'I pay for'), el('div', { class: 'picks two' }, ...PAY.map((x) => b(x, setup.services.includes(x), () => flip('services', x), x))),
     el('h3', {}, 'On each game'), toggle('titles', 'Titles'), toggle('dates', 'Release dates'), way('news', 'Countdown, out now and sales'), way('badges', 'Platforms and subscriptions'),
@@ -874,7 +882,7 @@ function draw() {
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const all = !!find.trim(), up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
   const sales = data.sale, on = (...p) => [...dated, ...undated].filter((g) => p.some((x) => g.platforms.includes(x)));
-  const every = [['soon', 'Getting louder', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to PlayStation', on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'My library', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
+  const every = [['soon', 'Getting louder', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to ' + (setup.consoles.includes('PlayStation') ? myPs()[0] : 'PS5'), on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'My library', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
   const q = find.trim().toLowerCase(), scroll = {}, page = !q && route.list && every.find((x) => x[0] === route.list);
   if (page) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view)); return drawList(...page); }
   document.querySelectorAll('.rail').forEach((r) => { scroll[r.dataset.id] = r.scrollLeft; });

@@ -318,14 +318,14 @@ const arcWords = (x, t, cx, cy, rad) => { x.font = COND(50); x.textAlign = 'cent
 // Proportions are the real ones: PlayStation and Xbox 135 x 170 mm, Switch and Switch 2 about 104 x 170, PC the taller 135 x 190 DVD case.
 const REAL = {
   PlayStation: { w: 1.3, h: 1.637, d: .135, shell: { color: '#0b46d0', opacity: .9 }, inside: '#0b1f5c', band: .105, paper: '#f6f7f9', ink: '#0b0b0d', label: 'PS5', spine: '#0b46d0' },
-  Xbox: { w: 1.3, h: 1.637, d: .135, shell: { color: '#12a012', opacity: .9 }, inside: '#0c3a10', label: 'XBOX', spine: '#107c10' },
+  Xbox: { w: 1.3, h: 1.637, d: .135, shell: { color: '#12a012', opacity: .9 }, inside: '#0c3a10', label: 'SERIES X|S', spine: '#107c10' },
   Switch: { w: 1.162, h: 1.9, d: .123, shell: { color: '#d9dce1', opacity: 1 }, inside: '#c9cdd4', tab: '#e60012', spine: '#e60012' },
   'Switch 2': { w: 1.162, h: 1.9, d: .123, shell: { color: '#e4000f', opacity: .92 }, inside: '#7a0a12', band: .105, paper: '#e60012', ink: '#fff', spine: '#e60012' },
   PC: { w: 1.3, h: 1.83, d: .135, shell: { color: '#0b0c0f', opacity: 1 }, inside: '#17181c', band: .07, paper: '#0b0c0f', ink: '#fff', label: 'PC', spine: '#0b0c0f' },
 };
-// PS5 cases have a white band, PS4 cases a blue one. A game on both says both.
+// PS5 cases have a white band, PS4 cases a blue one. A game on both says both, and one whose model is not known is taken for PS5.
 const PS4 = { label: 'PS4', paper: '#0f4bbf', ink: '#fff' };
-const realOf = (p, g) => p !== 'PlayStation' ? REAL[p] : { ...REAL[p], ...(!g.ps?.length ? { label: 'PlayStation' } : g.ps.length > 1 ? { label: 'PS4 | PS5' } : g.ps[0] === 'PS4' ? PS4 : {}) };
+const realOf = (p, g) => p !== 'PlayStation' ? REAL[p] : { ...REAL[p], ...(g.ps?.length > 1 ? { label: 'PS5 | PS4' } : g.ps?.[0] === 'PS4' ? PS4 : {}) };
 const DESK = ['PC', 'Mac', 'Linux'];
 export const soloOf = (g) => { const p = g.platforms || []; return !p.length ? (String(g.id)[0] === 's' ? 'PC' : null) : p.every((q) => DESK.includes(q)) ? 'PC' : p.length === 1 && REAL[p[0]] ? p[0] : null; };
 // The art decides the size. The box is cut so the whole cover fits, using the closest of these shapes when it is within 4%:
