@@ -317,15 +317,15 @@ const arcWords = (x, t, cx, cy, rad) => { x.font = COND(50); x.textAlign = 'cent
 // ---- Games on one platform use that platform's real case ----
 // Proportions are the real ones: PlayStation and Xbox 135 x 170 mm, Switch and Switch 2 about 104 x 170, PC the taller 135 x 190 DVD case.
 const REAL = {
-  PlayStation: { w: 1.3, h: 1.637, d: .135, shell: { color: '#0b46d0', opacity: .9 }, inside: '#0b1f5c', band: .105, paper: '#f6f7f9', ink: '#0b0b0d', label: 'PS5', spine: '#0b46d0' },
-  Xbox: { w: 1.3, h: 1.637, d: .135, shell: { color: '#12a012', opacity: .9 }, inside: '#0c3a10', label: 'SERIES X|S', spine: '#107c10' },
+  PlayStation: { w: 1.3, h: 1.637, d: .135, shell: { color: '#0b46d0', opacity: .9 }, inside: '#0b1f5c', band: .105, paper: '#f6f7f9', ink: '#0b0b0d', words: ['ps5'], spine: '#0b46d0' },
+  Xbox: { w: 1.3, h: 1.637, d: .135, shell: { color: '#12a012', opacity: .9 }, inside: '#0c3a10', words: ['series'], spine: '#107c10' },
   Switch: { w: 1.162, h: 1.9, d: .123, shell: { color: '#d9dce1', opacity: 1 }, inside: '#c9cdd4', tab: '#e60012', spine: '#e60012' },
   'Switch 2': { w: 1.162, h: 1.9, d: .123, shell: { color: '#e4000f', opacity: .92 }, inside: '#7a0a12', band: .105, paper: '#e60012', ink: '#fff', spine: '#e60012' },
   PC: { w: 1.3, h: 1.83, d: .135, shell: { color: '#0b0c0f', opacity: 1 }, inside: '#17181c', band: .07, paper: '#0b0c0f', ink: '#fff', label: 'PC', spine: '#0b0c0f' },
 };
 // PS5 cases have a white band, PS4 cases a blue one. A game on both says both, and one whose model is not known is taken for PS5.
-const PS4 = { label: 'PS4', paper: '#0f4bbf', ink: '#fff' };
-const realOf = (p, g) => p !== 'PlayStation' ? REAL[p] : { ...REAL[p], ...(g.ps?.length > 1 ? { label: 'PS5 | PS4' } : g.ps?.[0] === 'PS4' ? PS4 : {}) };
+const PS4 = { words: ['ps4'], paper: '#0f4bbf', ink: '#fff' };
+const realOf = (p, g) => p !== 'PlayStation' ? REAL[p] : { ...REAL[p], ...(g.ps?.length > 1 ? { words: ['ps5', 'ps4'] } : g.ps?.[0] === 'PS4' ? PS4 : {}) };
 const DESK = ['PC', 'Mac', 'Linux'];
 export const soloOf = (g) => { const p = g.platforms || []; return !p.length ? (String(g.id)[0] === 's' ? 'PC' : null) : p.every((q) => DESK.includes(q)) ? 'PC' : p.length === 1 && REAL[p[0]] ? p[0] : null; };
 // The art decides the size. The box is cut so the whole cover fits, using the closest of these shapes when it is within 4%:
@@ -340,11 +340,13 @@ const sized = (k, ratio) => { let w = 1.3 - .055, h = w / ratio / (1 - (k.band |
 // Real cases are wider than most cover art, so part of the art is trimmed. Keep the part with the most detail, which is usually the logo.
 const keep = (img, ratio) => { const have = img.width / img.height; if (have >= ratio) return .5; const c = document.createElement('canvas'); c.width = 48; c.height = 72; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 48, 72); const d = x.getImageData(0, 0, 48, 72).data, rows = []; for (let j = 0; j < 72; j++) { let e = 0; for (let i = 6; i < 42; i++) { const o = (j * 48 + i) * 4; e += Math.abs(d[o] - d[o + 4]) + Math.abs(d[o + 1] - d[o + 5]) + Math.abs(d[o + 2] - d[o + 6]); } rows.push(e); } const n = Math.min(71, Math.round(72 * have / ratio)); let best = 0, most = -1; for (let o = 0; o <= 72 - n; o++) { let e = 0; for (let j = o; j < o + n; j++) e += rows[j]; if (e > most) { most = e; best = o; } } return best / (72 - n); };
 const plain = (x, title, l, t, w, h) => { x.fillStyle = '#1d1f26'; x.fillRect(l, t, w, h); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; const f = fitText(x, title, w * .84, 5, w * .1, w * .05); f.l.forEach((q, i) => x.fillText(q, l + w / 2, t + h / 2 + (i - (f.l.length - 1) / 2) * f.z * 1.15)); x.textAlign = 'left'; };
+// After the maker's symbol comes the model's own wordmark: PS5, PS4, both with a rule between them, or Series X|S. A PC case just says PC.
+const words = (x, m, k, l, mid, z, ink) => { if (!k.words) { if (k.label) { x.fillStyle = ink; x.font = `700 ${Math.round(z * .83)}px "Instrument Sans"`; x.fillText(k.label, l, mid + z * .05); } return; } k.words.forEach((id, i) => { if (i) { x.fillStyle = ink; x.globalAlpha = .45; x.fillRect(l + z * .17, mid - z * .26, Math.max(2, z * .04), z * .52); x.globalAlpha = 1; l += z * .38; } l += stamp(x, m[id], l, mid - z / 2, z, ink); }); };
 const realFront = (art, g, k, look, m, q) => { const h = Math.round(1000 * (k.h - k.edge.t * 2) / (k.w - k.edge.l - k.edge.r)); return sheet(Math.round(1000 * q), Math.round(h * q), (x) => { x.scale(q, q); const w = 1000, b = k.band ? Math.round(h * k.band) : 0; if (art) cover(x, art, 0, b, w, h - b, keep(art, w / (h - b))); else plain(x, g.title, 0, b, w, h - b);
   x.textBaseline = 'middle'; x.textAlign = 'left'; const mark = m[look];
-  if (b) { x.fillStyle = k.paper; x.fillRect(0, 0, w, b); const z = b * (k.mid ? .5 : .6), a = stamp(x, mark, k.mid ? (w - mark.w * z / 24) / 2 : 40, (b - z) / 2, z, k.ink); if (k.label) { x.fillStyle = k.ink; x.font = `700 ${Math.round(b * .5)}px "Instrument Sans"`; x.fillText(k.label, 40 + a + b * .16, b * .53); } }
+  if (b) { x.fillStyle = k.paper; x.fillRect(0, 0, w, b); const z = b * (k.mid ? .5 : .6), a = stamp(x, mark, k.mid ? (w - mark.w * z / 24) / 2 : 40, (b - z) / 2, z, k.ink); words(x, m, k, 40 + a + z * .27, b / 2, z, k.ink); }
   else if (k.tab) { x.fillStyle = k.tab; x.fillRect(0, 0, 226, 220); const z = 140; stamp(x, mark, (226 - mark.w * z / 24) / 2, 40, z); }
-  else { const f = x.createLinearGradient(0, 0, 0, 230); f.addColorStop(0, 'rgba(0,0,0,.62)'); f.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = f; x.fillRect(0, 0, w, 230); const a = stamp(x, mark, 40, 36, 84); x.fillStyle = '#fff'; x.font = '700 58px "Instrument Sans"'; x.fillText(k.label, 40 + a + 20, 80); } }); };
+  else { const f = x.createLinearGradient(0, 0, 0, 230); f.addColorStop(0, 'rgba(0,0,0,.62)'); f.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = f; x.fillRect(0, 0, w, 230); const a = stamp(x, mark, 40, 36, 84); words(x, m, k, 40 + a + 22, 78, 76, '#fff'); } }); };
 const realSpine = (title, k, look, m) => { const h = Math.round(136 * (k.h - ROUND * 2) / (k.d - .03)); return sheet(136, h, (x, w, h) => { x.fillStyle = k.spine; x.fillRect(0, 0, w, h); const mark = m[look], s = Math.min(84, 104 * 24 / mark.w), b = 36 + s + 44; stamp(x, mark, (w - mark.w * s / 24) / 2, 36, s, '#fff'); x.translate(w / 2, b); x.rotate(Math.PI / 2); x.fillStyle = '#fff'; x.textBaseline = 'middle'; let z = 50; do { x.font = `600 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(title).width > h - b - 50 && z > 24); x.fillText(title, 0, 4); }); };
 
 export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.03 }) {
