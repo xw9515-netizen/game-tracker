@@ -156,7 +156,7 @@ class Row {
   set(games) {
     this.games = games; this.count.textContent = games.length || '';
     this.shown = games.slice(0, this.id === 'all' && touch ? MOST : Infinity);
-    this.note.textContent = only ? 'No ' + vName(only) + ' games here.' : this.id === 'all' ? 'Quiet in here. Fix that: tap the plus on any game.' : 'Nothing here yet. Tap the tick on a game to add it.';
+    this.note.textContent = only ? 'No ' + vName(only) + ' games here.' : this.id === 'all' ? 'No games yet. Tap the plus on any game to add it.' : 'Nothing here yet. Tap the tick on a game to add it.';
     // The shelf holds the same games as the cards. An empty list has none, and the row's height follows.
     this.shelf.set(this.shown); reveal(this.shelf.node, games.length > 0); if (games.length) this.shelf.lay();
     if (!this.on) this.node.classList.toggle('none', !games.length);

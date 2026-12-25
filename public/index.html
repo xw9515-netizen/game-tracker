@@ -379,7 +379,7 @@ const stepper = (cls, id) => { const bar = cls === 'amp bar'; return el('div', {
 // One step up or down, at most ten from you. At ten it only shakes its head. Answers whether anything changed.
 function step(g, b, by) {
   const gave = window.hype?.give?.(g.id, by), bar = b.classList.contains('bar'), face = b.querySelector(bar ? '.cells' : '.dial');
-  if (gave == null) { if (by > 0 && volume(g) >= 10) { toast(live(g) ? 'It’s live. Max volume.' : 'You gave all 10.'); if (!calm.matches) face.animate([{ translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }); } return false; }
+  if (gave == null) { if (by > 0 && volume(g) >= 10) { toast(live(g) ? 'Out today, so its hype is already at 10.' : 'You gave all 10.'); if (!calm.matches) face.animate([{ translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }); } return false; }
   if (by > 0) document.querySelectorAll('.am').forEach((w) => { if (w.offsetParent) pump(w); });
   if (calm.matches) return true;
   if (bar && by > 0) { // the new cell strikes, the bolt jumps, and a flash crosses the bar
@@ -876,7 +876,7 @@ function draw() {
     const list = q ? all.filter((g) => g.title.toLowerCase().includes(q) && !seen.has(g.id) && seen.add(g.id)) : all;
     if (!list.length && (q || id !== 'recent' || !data.recent.length)) {
       if (q || !['mine', 'owned'].includes(id) || (id === 'owned' && (data.owned.failed || data.owned.none))) continue;
-      out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, name)), el('p', { class: 'note' }, id === 'mine' ? 'Quiet in here. Fix that: tap the plus on any game.' : data.owned.connected ? 'Steam connected, but it shared no games. In Steam, set Game details to Public under Privacy Settings.' : 'Not connected yet. Follow the Steam steps in README.md to see the games you own and your hours played.')));
+      out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, name)), el('p', { class: 'note' }, id === 'mine' ? 'No games yet. Tap the plus on any game to add it.' : data.owned.connected ? 'Steam connected, but it shared no games. In Steam, set Game details to Public under Privacy Settings.' : 'Not connected yet. Follow the Steam steps in README.md to see the games you own and your hours played.')));
       shown.push([id, name]); continue;
     }
     shown.push([id, name]);
