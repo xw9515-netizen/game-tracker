@@ -197,7 +197,9 @@ class Row {
     const old = new Map([...rail.children].filter((n) => n.dataset.game && !n.leaving).map((n) => [n.dataset.game, n]));
     const want = show.map((g) => { const sig = g.own.join() + '|' + stamp, n = old.get(g.id); old.delete(g.id); if (n?.dataset.sig === sig) return n; const c = card(g, 'mine'); c.dataset.game = g.id; c.dataset.sig = sig; if (n) n.replaceWith(c); else fresh.push(c); return c; });
     const gone = [...old.values()]; gone.forEach((n) => { n.leaving = true; n.inert = true; });
-    if (live && gone.length) await Promise.all(gone.map((n) => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})));
+    // Only a card you can see is worth waiting for while it fades: one pushed off the far end just goes.
+    const box = live && gone.length ? rail.getBoundingClientRect() : null, fade = !box ? [] : gone.filter((n) => { const r = n.getBoundingClientRect(); return r.right > Math.max(0, box.left) && r.left < Math.min(innerWidth, box.right) && r.bottom > 0 && r.top < innerHeight; });
+    if (fade.length) await Promise.all(fade.map((n) => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})));
     const act = () => {
       gone.forEach((n) => n.remove()); if (gen !== this.gen) return;
       let ref = rail.firstChild; for (const n of want) { while (ref?.leaving) ref = ref.nextSibling; if (ref === n) ref = ref.nextSibling; else rail.insertBefore(n, ref); }
