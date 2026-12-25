@@ -36,11 +36,11 @@ header button svg{width:22px;height:22px;flex:none}#who i{display:flex;align-ite
 @media(hover:none){.lead.play .dots [aria-current] i::after{animation:none}} /* a bar that never stops keeps a phone's screen redrawing */
 @keyframes fill{from{transform:scaleX(0)}to{transform:none}}
 .lead::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(90deg,rgba(8,7,11,.86),rgba(8,7,11,.5) 32%,transparent 58%),linear-gradient(0deg,var(--bg) 6%,rgba(8,7,11,.82) 26%,rgba(8,7,11,.12) 62%,rgba(8,7,11,.6) 100%)}
-.lead .acts{margin-top:18px}.lead .acts .btn{margin:0}.lead .txt{position:relative;z-index:1;max-width:680px}
+.lead .acts{margin-top:18px}.lead .acts .btn{margin:0}.lead .txt{position:relative;z-index:1;width:100%;max-width:680px}
 .lead p{font-size:17px;line-height:1.5}
 /* the line above a big title: short, in capitals, always turning it up */
 p.eye{font:700 13px/1.35 var(--loud);font-stretch:82%;letter-spacing:.07em;text-transform:uppercase;color:#D9B8FF}p.eye.deal{color:#FF6A2B}
-.lead h2{margin:8px 0 10px;font:800 calc(clamp(38px,4.7vw,70px)*var(--fit,1))/.94 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere;transition:font-variation-settings .4s cubic-bezier(.3,1.5,.5,1)}
+.lead h2{margin:8px 0 10px;font:800 calc(clamp(38px,4.7vw,70px)*var(--fit,1))/.94 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
 .lead .btn{margin-top:18px}
 [hidden]{display:none!important}.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;background:var(--volt);color:#fff;font:800 14px/1 var(--loud);font-stretch:88%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 section.row{margin-top:60px}
@@ -89,7 +89,7 @@ section.row{margin-top:60px}
 .intro{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}
 .intro .cover{aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#17141F;box-shadow:0 30px 60px -20px #000;view-transition-name:poster}
 .intro .cover img{width:100%;height:100%;object-fit:cover;display:block}
-.intro h2{font:800 calc(clamp(34px,4.6vw,64px)*var(--fit,1))/.96 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance;margin:8px 0 14px;overflow-wrap:anywhere;transition:font-variation-settings .4s cubic-bezier(.3,1.5,.5,1)}.intro h2:focus{outline:none}
+.intro h2{font:800 calc(clamp(34px,4.6vw,64px)*var(--fit,1))/.96 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance;margin:8px 0 14px;overflow-wrap:anywhere}.intro h2:focus{outline:none}
 .intro .about{font-size:18px;line-height:1.55;max-width:38em;color:#DDD7E6;min-height:3.1em}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
 .btn{text-decoration:none;transition:transform .15s,background-color .2s}.btn:active{transform:scale(.96)}.btn.line{background:rgba(8,7,11,.5);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}@media(hover:hover){.btn:hover{background:#A03DFF}.btn.line:hover{background:rgba(255,255,255,.14)}}
@@ -195,7 +195,11 @@ body{transition:background-color .6s}
 .hy-pad button[aria-disabled=true]{color:#7E7690;box-shadow:0 0 0 1.5px rgba(251,245,255,.16),0 6px 18px rgba(0,0,0,.55)}.hy-pad .hy-hold[aria-disabled=true] svg{fill:#5A5366}
 .live .hy-pad.on button.over:not([aria-disabled=true]){scale:1.2;background:#FBF5FF;color:#1E1038;transition-delay:0s}.hy-pad .hy-hold.over:not([aria-disabled=true]) svg{fill:#9327FF}
 .hy-pad button:focus-visible{outline:2px solid #FBF5FF;outline-offset:3px}
-h2[data-loud]>span{display:block;white-space:nowrap}
+/* The swell: one box per letter, each wider and heavier than the one before. A game's title is cut into lines once, and its letters move when its hype does. */
+h2[data-loud] .row{display:block;white-space:nowrap}h2[data-loud] .w,.sw{display:inline-block;white-space:nowrap}h2[data-loud].free .w{display:inline;white-space:normal}
+h2[data-loud] i,.sw i{display:inline-block;font-style:normal;font-variation-settings:'wdth' var(--wd,100),'wght' var(--wg,800)}h2[data-loud] .sp,.sw .sp{white-space:pre}
+h2[data-loud] i{transition:font-variation-settings .4s cubic-bezier(.3,1.5,.5,1) var(--late,0s)}h2[data-loud].snap i{transition:none}
+p.eye .sw{font-size:1.32em;line-height:.9;letter-spacing:.01em;color:#FBF5FF}
 /* Amp'd. The word gets louder as you read it: each letter is wider and heavier than the last, and the pixel bolt is its apostrophe. */
 .am{display:inline-flex;align-items:baseline;flex:none;font:900 1em/.8 var(--loud);text-transform:uppercase;text-decoration:none;white-space:nowrap;color:#FBF5FF}.am span{display:inline-block;transition:font-variation-settings .4s cubic-bezier(.3,1.5,.5,1)}
 .am svg{flex:none;align-self:flex-start;width:auto;height:.6em;margin:0 .012em 0 .03em;fill:var(--lit)}
@@ -315,36 +319,50 @@ const setDial = (d, n) => { d.querySelectorAll('rect').forEach((r, i) => r.class
 // A dial shows what you gave a game, 0 to 10, and nothing (null) for a game that cannot be hyped. On its release day a game is at ten for everyone.
 const live = (g) => !!g.date && !g.off && left(g) === 0;
 const volume = (g) => live(g) ? 10 : window.hype?.mine?.(g.id) ?? null;
-// How loud a title speaks, 0 to 1: a little for a close date and a crowd, and the rest for what you gave (see hype.js).
-const tone = (g) => live(g) ? 1 : window.hype?.tone?.(g.id) ?? .5;
+// How loud a title speaks, 0 to 1: a little for a close date and a crowd, and the rest for what you gave (see hype.js). Quiet until that is known.
+const tone = (g) => live(g) ? 1 : window.hype?.tone?.(g.id) ?? .15;
 // Only a game that is not out yet can be hyped. Known here too, so a dial has its place before hype.js arrives.
 const hypeable = (g) => !g.off && !(g.date && left(g) <= 0) && (!!raw?.upcoming.some((x) => x.id === g.id) || (!!g.date && !!lib[g.id]));
 const countdown = (g) => { const n = left(g); return n > 1 ? n + ' days. Getting louder.' : n === 1 ? 'Tomorrow. Almost max.' : n === 0 ? 'It’s live. Max volume.' : 'Out now.'; };
-// A big title speaks at its game's tone: wider and bolder as it climbs. Its lines are set once, for the loudest it can get, so turning it up never moves what is below it.
+// The clock's own words swell like the wordmark: tomorrow, and the day itself. Read aloud, the word is said once and whole.
+const swell = (t) => { const n = [...t].filter((c) => c !== ' ').length; let k = 0; return [el('span', { class: 'sr' }, t), el('span', { class: 'sw', 'aria-hidden': 'true' }, ...[...t].map((c) => { const q = n > 1 ? Math.min(1, (c === ' ' ? k - .5 : k++) / (n - 1)) : 1; return el('i', { class: c === ' ' ? 'sp' : null, style: `--wd:${(74 + 76 * q).toFixed(1)};--wg:${Math.round(620 + 280 * q)}` }, c); }))]; };
+const clock = (g) => { const say = countdown(g), n = left(g), word = n === 1 ? 'Tomorrow' : n === 0 ? 'It’s live' : ''; return word ? [...swell(word), say.slice(word.length)] : [say]; };
+// A big title speaks at its game's tone the way the wordmark does: each letter is wider and heavier than the one before it, and more so the louder the game is.
+// A game that cannot be hyped keeps an even voice. The lines are set once, for the loudest the title can get, so turning it up never moves what is below it.
 let anybody = false;
-function loud(h, t, move) {
-  const say = h.dataset.say ?? (h.dataset.say = h.textContent), room = h.parentElement.clientWidth, most = room < 520 ? 3 : 2, key = [say, room, anybody].join('|'), was = h.style.fontVariationSettings;
-  if (h.dataset.key !== key) {
-    h.dataset.key = key; h.style.transition = 'none'; h.textContent = say; const text = h.firstChild, r = document.createRange(), tall = () => parseFloat(getComputedStyle(h).lineHeight) || 40;
-    const rows = () => { const l = tall(), out = []; let top = null; for (const m of say.matchAll(/\S+/g)) { r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); const q = r.getClientRects(); if (!q.length || q[q.length - 1].top - q[0].top > l / 2) return null; if (top === null || q[0].top - top > l / 2) { out.push(m[0]); top = q[0].top; } else out[out.length - 1] += ' ' + m[0]; } return out; };
-    // It fits when it has no line too many and no word is cut in two. At its loudest it is narrowed a little, then made smaller, then narrowed all the way.
-    const fits = () => Math.round(h.offsetHeight / tall()) <= most && !!rows();
-    let wide = 115, fit = 1; const set = () => { h.style.fontVariationSettings = `'wdth' ${wide},'wght' 900`; h.style.setProperty('--fit', fit); };
-    set(); while (!fits() && wide > 82) { wide = Math.max(82, wide - 5.500); set(); }
-    while (!fits() && fit > .72) { fit = Math.round((fit - .07) * 100) / 100; set(); }
-    while (!fits() && wide > 50) { wide = Math.max(50, wide - 8); set(); }
-    while (!fits() && fit > .58) { fit = Math.round((fit - .07) * 100) / 100; set(); }
-    const l = fits() ? rows() : null; if (l) h.replaceChildren(...l.flatMap((x, i) => [...(i ? [' '] : []), el('span', {}, x)])); // a name that still does not fit keeps wrapping as it likes
+const QUIET = [59.75, 475], STEADY = [82.5, 650];
+const glyphs = (w) => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(w)].map((x) => x.segment); } catch { return [...w]; } };
+// One letter's width and weight. q is how far along the title it stands, s how loud the title is from 0 to 1, and wide the most its last letter may take.
+const voiceAt = (q, s, wide, flat) => { const w0 = Math.min(flat[0], wide), from = w0 + 14.25 * Math.max(0, wide - QUIET[0]) / 90.25; return [w0 + s * (from + (wide - from) * q - w0), flat[1] + s * (620 + 280 * q - flat[1])]; };
+const voice = (h, s, wide, flat) => h.all.forEach((i) => { const [w, g] = voiceAt(i.q, s, wide, flat); i.style.setProperty('--wd', w.toFixed(1)); i.style.setProperty('--wg', Math.round(g)); });
+function loud(h, t, move, can) {
+  const say = h.dataset.say ?? (h.dataset.say = h.textContent), room = h.parentElement.clientWidth, most = room < 520 ? 3 : 2, key = [say, room, anybody, can].join('|'), flat = can ? QUIET : STEADY;
+  let fresh = false; if (!say.trim()) return;
+  if (h.dataset.key !== key || !h.all) {
+    h.dataset.key = key; fresh = true; h.setAttribute('aria-label', say); h.classList.remove('free'); h.classList.add('snap');
+    // One box per letter inside one box per word. A space belongs to the word before it, so it swells along.
+    const parts = say.trim().split(/\s+/).map(glyphs), n = parts.reduce((a, w) => a + w.length, 0), late = Math.min(160, n * 12), at = (k) => n > 1 ? k / (n - 1) : 1; let k = 0;
+    const letter = (c, q, cls) => { const i = el('i', { class: cls }, c); i.q = q; i.style.setProperty('--late', Math.round(q * late) + 'ms'); return i; };
+    const words = parts.map((w, j) => el('span', { class: 'w' }, ...w.map((c) => letter(c, at(k++))), j < parts.length - 1 ? letter(' ', at(k - .5), 'sp') : null));
+    const body = el('span', { 'aria-hidden': 'true' }, ...words); h.replaceChildren(body); h.all = words.flatMap((w) => [...w.children]);
+    const rows = () => { const out = []; let top = null; for (const w of words) { const gap = w.lastChild.className === 'sp' ? w.lastChild.offsetWidth : 0; if (w.offsetWidth - gap > room + .5) return null; if (top === null || w.offsetTop - top > 4) { out.push([w]); top = w.offsetTop; } else out[out.length - 1].push(w); } return out.length <= most ? out : null; };
+    // It fits when it has no line too many and no word is wider than the room. At its loudest it is narrowed a little, then made smaller, then narrowed all the way.
+    let wide = 150, fit = 1, l; const set = () => { h.style.setProperty('--fit', fit); voice(h, can ? 1 : 0, wide, flat); l = rows(); };
+    set(); while (!l && wide > 100) { wide -= 10; set(); }
+    while (!l && fit > .72) { fit = Math.round((fit - .07) * 100) / 100; set(); }
+    while (!l && wide > 50) { wide = Math.max(50, wide - 10); set(); }
+    while (!l && fit > .58) { fit = Math.round((fit - .07) * 100) / 100; set(); }
+    if (l) body.replaceChildren(...l.map((r) => { r[r.length - 1].querySelector('.sp')?.remove(); return el('span', { class: 'row' }, ...r); })); else h.classList.add('free'); // a name that still does not fit wraps as it likes
     h.dataset.wide = wide;
   }
-  const wide = +h.dataset.wide, to = `'wdth' ${Math.round((50 + (wide - 50) * t) * 10) / 10},'wght' ${Math.round(400 + 500 * t)}`;
-  h.style.transition = 'none'; h.style.fontVariationSettings = move && was && !calm.matches ? was : to; // it swells from where it was
-  void h.offsetWidth; h.style.transition = ''; h.style.fontVariationSettings = to;
+  const s = can ? Math.min(1, Math.max(0, (t - .15) / .85)) : 0, still = fresh || !move || calm.matches;
+  if (still) h.classList.add('snap'); voice(h, s, +h.dataset.wide, flat); // otherwise it swells from where it was, one letter after the other
+  if (still) { void h.offsetWidth; h.classList.remove('snap'); }
 }
 // Every big title follows its game's tone, and every dial and its label what you gave.
 let stepping = 0;
 function tune(move) {
-  document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move); });
+  document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move, volume(g) != null || hypeable(g)); });
   document.querySelectorAll('[data-vol]').forEach((b) => {
     const g = whole(b.dataset.vol), lv = g ? volume(g) : null, on = lv != null || (!!g && hypeable(g)); b.classList.toggle('off', !on); if (!on) return;
     const n = lv || 0, set = live(g); // on its release day a game is at ten for everyone, and stays there
@@ -596,11 +614,11 @@ function showSlide() {
   [at, (at + 1) % slides.length].forEach((i) => { if (!arts[i].getAttribute('src')) arts[i].src = slides[i].hero; }); // load the next picture early
   arts.forEach((n, i) => n.classList.toggle('on', i === at));
   const why = lib[g.id] ? 'In your library' : g.rank != null ? (steamToo() ? 'Most wanted on Steam' : 'Most wanted') : '';
-  const label = g.off ? 'Top deal on Steam. Still loud.' : (why ? why + ' · ' : '') + countdown(g);
+  const label = g.off ? ['Top deal on Steam. Still loud.'] : [why ? why + ' · ' : null, ...clock(g)];
   const price = g.off ? el('p', {}, el('strong', {}, g.now), ' ', el('s', {}, g.was), ', ' + g.off + '% off') : steamToo() ? el('p', {}, g.price || 'Price not announced') : null;
   const refocus = document.activeElement?.closest('#hero .txt');
   const txt = box.querySelector('.txt'), moved = txt.dataset.id !== g.id; txt.dataset.id = g.id; txt.setAttribute('aria-label', at + 1 + ' of ' + slides.length);
-  txt.replaceChildren(...[chips(g), el('p', { class: g.off ? 'eye deal' : 'eye' }, label), el('h2', { 'data-loud': g.id }, g.title), g.off ? null : el('p', {}, nice(g, true)), price, logos(g),
+  txt.replaceChildren(...[chips(g), el('p', { class: g.off ? 'eye deal' : 'eye' }, ...label), el('h2', { 'data-loud': g.id }, g.title), g.off ? null : el('p', {}, nice(g, true)), price, logos(g),
     el('div', { class: 'acts' }, el('a', { class: 'btn', href: '#/game/' + g.id }, 'See the game'), el('button', { class: 'btn line', 'data-keep': g.id, 'data-on': !!lib[g.id], 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(!!lib[g.id])))].filter(Boolean));
   const amp = box.querySelector('.amp'), lv = volume(g); amp.dataset.vol = g.id; tune();
   if (moved) { txt.classList.remove('in'); void txt.offsetWidth; txt.classList.add('in'); spent = 0; startClip(g);
@@ -778,7 +796,7 @@ function drawGame() {
   const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = hypeable(g) || volume(g) != null ? wire(stepper('amp bar', g.id)) : null;
   $('#main').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
     el('div', { class: 'intro' }, el('div', { class: 'cover', 'data-id': g.id, 'data-as': openAs[g.id] || caseFor(g) }, picture(g, 'c', g.poster, g.wide)),
-      el('div', {}, el('p', { class: 'when eye' }, g.off ? g.off + '% off. Still loud.' : dated ? countdown(g) : g.date ? 'Out now' : mineToo ? 'In your Steam library' : 'No date. Still loud.'), title, about,
+      el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off. Still loud.'] : dated ? clock(g) : [g.date ? 'Out now' : mineToo ? 'In your Steam library' : 'No date. Still loud.'])), title, about,
         el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
           el('button', { class: 'btn' + (mineToo ? ' line' : ''), id: 'keep', 'data-keep': g.id, 'data-on': !!lib[g.id], 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(!!lib[g.id])), amp,
           mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),

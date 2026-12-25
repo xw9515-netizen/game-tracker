@@ -297,10 +297,9 @@ const loud = (g, s, plain = false, Q = 3) => {
     const n = +s.big || 1;
     if (n === 1) { let z = 30.5, big; do { z -= .5; big = swelling('TOMORROW', z, [74, 620], [150, 900]); } while (big.w > 152 && z > 14); stack(big, typeset(part({ weekday: 'short' }) + ' \u00b7 ' + day, 17, 92, 830, .035), AMPD.volt, AMPD.ink, 7); }
     else { const t = 1 - Math.min(1, Math.max(0, Math.log(n / 2) / Math.log(90))); stack(typeset(String(n), 45 + 30 * t, 50 + 100 * t, 480 + 420 * t, -.01), typeset('DAYS \u00b7 ' + (n > 330 ? part({ month: 'short', year: 'numeric' }) : day), 14.5 + 3.5 * t, 70 + 20 * t, 680 + 130 * t, .035), n <= 7 ? AMPD.volt : AMPD.ink); }
-  } else if (s.kind === 'out') { // everything at the top of the scale, white on purple. The two words are equally wide: NOW is set a little narrower.
-    vinyl = AMPD.volt; const z = 40, a = typeset('OUT', z, 150, 900, -.01); let wd = 150.5, b; do { wd -= .5; b = typeset('NOW', z, wd, 900, -.01); } while (b.w > a.w && wd > 100);
-    const c = typeset(s.big === 'TODAY' ? 'TODAY' : 'SINCE ' + day, 12.5, 96, 820, .035), wide = Math.max(a.w, c.w), hB = CAPH * z, gap = 6, yC = M + hB * 2 + gap + 6.5 + c.h;
-    say(a, M + a.w, M + hB, AMPD.white); say(b, M + b.w, M + hB * 2 + gap, AMPD.white); say(c, M + wide, yC, AMPD.white); blocks.push([M, M, wide, yC - M]); W = wide + M * 2; H = yC + M;
+  } else if (s.kind === 'out') { // white on purple, and swelling like TOMORROW: TODAY on the day itself, OUT NOW after it
+    vinyl = AMPD.volt; const now = s.big === 'TODAY'; let z = now ? 40.5 : 28.5, big; do { z -= .5; big = swelling(now ? 'TODAY' : 'OUT NOW', z, [74, 620], [150, 900]); } while (big.w > 152 && z > 14);
+    stack(big, typeset(now ? 'OUT NOW' : 'SINCE ' + day, now ? 15.5 : 13.5, 96, 820, .035), AMPD.white, AMPD.white, now ? 7.5 : 6.5);
   } else stack(typeset('NO DATE YET', 19, 52, 520, .04), null, AMPD.ink);
   const k = Q * U, map = sheet(Math.ceil((W + PAD * 2) * k), Math.ceil((H + PAD * 2) * k), (x) => {
     const start = (y) => { y.setTransform(k, 0, 0, k, PAD * k, PAD * k); y.lineJoin = y.lineCap = 'round'; y.textBaseline = 'alphabetic'; y.textAlign = 'left'; };
