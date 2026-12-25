@@ -262,9 +262,9 @@ const cutout = (g, s, f = 'anton', plain = false, Q = 3) => {
 };
 // ---- The release and sale sticker in the site's own lettering ----
 // The words say when, and the voice says how amped the game is (amp.s, 0 to 1: see tone() in hype.js). Purple is hype and nothing else:
-// purple type once you have amped the game (amp.mine), and white on purple at ten of ten. The number and the word are the news;
-// units (DAYS, MONTHS) and dates are printed lighter. Sizes are in px on a case 300 wide.
-const AMPD = { ink: '#08070B', volt: '#9327FF', ember: '#FF6A2B', white: '#FBF5FF' }, CAPH = .675, LOUDFONT = '700 40px "Anybody"';
+// purple type once you have amped the game (amp.mine), and white on purple at ten of ten.
+// A sticker is a flat cut-out with a thin dark line round it, and it throws no shadow. Sizes are in px on a case 300 wide.
+const AMPD = { ink: '#08070B', volt: '#9327FF', lit: '#B45CFF', ember: '#FF6A2B', white: '#FBF5FF' }, CAPH = .675, LOUDFONT = '700 40px "Anybody"';
 const WIDTHS = [[50, 'ultra-condensed'], [62.5, 'extra-condensed'], [75, 'condensed'], [87.5, 'semi-condensed'], [100, 'normal'], [112.5, 'semi-expanded'], [125, 'expanded'], [150, 'extra-expanded']];
 let stretches = false; // can this browser's canvas set how wide the letters are? Where it cannot, they are squeezed and pulled instead.
 const voice = (z, wd, wg) => {
@@ -282,47 +282,88 @@ const run = (t, z, at) => { ruler.letterSpacing = '0px';
   return { w, h: CAPH * z, put: (x, r, y, how) => { let l = r - w; all.forEach((p, i) => { x.save(); x.translate(l, y); x.scale(p.v.k, 1); x.font = p.v.font; how(x, p.ch, i); x.restore(); l += p.w; }); } }; };
 // A game's voice, 0 to 1. At none every letter is narrow and light. At full each letter is wider and heavier than the one before it, like the wordmark.
 const speak = (s) => (q, ch) => ch >= '0' && ch <= '9' ? [100 + 25 * s, 900] : [59.75 + s * (14.25 + 76 * q), 475 + s * (145 + 280 * q)];
-const loud = (g, s, plain = false, Q = 3, amp = null) => {
-  const M = 7.5, U = 1.548, PAD = 3, rows = [], blocks = [], d = g.date ? new Date(g.date + 'T00:00:00Z') : null, day = shortDay(g), part = (o) => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...o }).toUpperCase();
-  const S = Math.max(0, Math.min(1, amp?.s ?? .15)), mine = amp?.mine || 0;
-  let vinyl = '#fff', W = 0, H = 0;
-  // a: how much ink, for the whole line or letter by letter
-  const pen = (base, ink, a) => (x, t, i) => { if (base) { x.strokeText(t, 0, 0); x.fillText(t, 0, 0); } else { x.globalAlpha = typeof a === 'function' ? a(i) : a; x.fillStyle = ink; x.fillText(t, 0, 0); } };
-  const say = (line, r, y, ink, a = 1) => rows.push((x, base) => { line.put(x, r, y, pen(base, ink, a)); x.globalAlpha = 1; });
-  // A big line over a caption, both flush right. The cut follows the two lines.
-  const stack = (big, cap, bigInk, ink = AMPD.ink, space, bigA = 1, capA = 1) => { const wide = Math.max(big.w, cap ? cap.w : 0), r = M + wide, yB = M + big.h, gap = space ?? Math.max(5, big.h * .17), yC = cap ? yB + gap + cap.h : yB;
-    say(big, r, yB, bigInk, bigA); blocks.push([r - big.w, M, big.w, big.h]);
-    if (cap) { say(cap, r, yC, ink, capA); const less = Math.min(big.w, cap.w); blocks.push([r - cap.w, yC - cap.h, cap.w, cap.h], [r - less, yB - 3, less, gap + 6]); }
-    W = wide + M * 2; H = yC + M; };
-  // The headline, at this game's voice. Its size is set for the loudest it can get, so more hype makes a sticker wider and never taller.
-  const head = (t, most) => { let z = most + .5; do { z -= .5; } while (run(t, z, speak(1)).w > 152 && z > 14); return run(t, z, speak(S)); };
+const SHEETM = 7.5, EDGE = 1.3, ROOM = 20, LEAN = .3; // the sheet round the type, the dark line round the sheet, room round a sticker for the ring that leaves it, and how far a slanted edge leans (as the bolt does)
+// A headline's size is set for the loudest it can get, so more hype makes a sticker wider and never taller.
+const headSizes = new Map(), headSize = (t, most) => { const key = most + '|' + t; let z = headSizes.get(key); if (!z) { z = most + .5; do { z -= .5; } while (run(t, z, speak(1)).w > 152 && z > 14); headSizes.set(key, z); } return z; };
+// What a sticker says, set for one voice (S): the sheet cut round its lines, and its type. x runs right from the sheet's left edge, y down from its top.
+function layOf(g, s, S) {
+  const M = SHEETM, d = g.date ? new Date(g.date + 'T00:00:00Z') : null, day = shortDay(g), part = (o) => d.toLocaleDateString('en-US', { timeZone: 'UTC', ...o }).toUpperCase(), rows = [];
+  let W = 0, H = 0, edge = null;
+  const pen = (x, t) => x.fillText(t, 0, 0), say = (line, r, y, which, a = 1) => rows.push((x, look) => { x.globalAlpha = a; x.fillStyle = look[which]; line.put(x, r, y, pen); x.globalAlpha = 1; });
+  // A big line over a caption, both flush right. One cut goes round the two lines, and every corner of it is rounded, the inside one of the step too.
+  const stack = (big, cap, gap = 7) => {
+    const wide = Math.max(big.w, cap ? cap.w : 0), yB = M + big.h, yC = cap ? yB + gap + cap.h : yB, e = 1.5; W = wide + M * 2; H = yC + M;
+    const top = e, foot = H - e, right = W - e, xT = W - big.w - M * 2 + e, xB = cap ? W - cap.w - M * 2 + e : xT, step = xT <= xB ? yB + M - e : yC - (cap ? cap.h : 0) - M + e; // step: where the wider line's sheet ends and the narrower one's goes on
+    const pts = Math.abs(xT - xB) > .02 ? [[xT, top], [right, top], [right, foot], [xB, foot], [xB, step], [xT, step]] : [[xT, top], [right, top], [right, foot], [xT, foot]], n = pts.length, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    edge = new Path2D(); edge.moveTo(xT, (top + (n > 4 ? step : foot)) / 2);
+    for (let i = 0; i < n; i++) { const a = pts[(i + n - 1) % n], b = pts[i], c = pts[(i + 1) % n]; edge.arcTo(b[0], b[1], c[0], c[1], Math.min(6, far(a, b) / 2, far(b, c) / 2)); }
+    edge.closePath(); return { r: M + wide, yB, yC };
+  };
+  const head = (t, most) => run(t, headSize(t, most), speak(S));
   // The line under it speaks up with the headline, and is never much wider than it.
-  const under = (t, big) => { let z = 14 + 2.5 * S, l; do { z -= .5; l = typeset(t, z, 72 + 20 * S, 660 + 170 * S, .035); } while (l.w > Math.max(big.w, 122) && z > 10.5); return l; };
-  if (s.kind === 'sale') { // ember, black ink; a deeper cut is set wider
-    vinyl = AMPD.ember; const off = parseInt(String(s.big).replace(/\D/g, ''), 10) || 0, wd = Math.min(150, 76 + off * .9); let z = 57, big; do { z -= 1; big = typeset('\u2212' + off + '%', z, wd, 840, -.01); } while (big.w > 124 && z > 30);
+  const under = (t, big) => { const z = 13.5 + 2.5 * S, set = (v) => typeset(t, v, 72 + 20 * S, 660 + 170 * S, .035), l = set(z), most = Math.max(big.w, 122); return l.w > most ? set(Math.max(10.5, z * most / l.w)) : l; };
+  const two = (big, cap) => { const at = stack(big, cap); say(big, at.r, at.yB, 'ink'); say(cap, at.r, at.yC, 'cap'); };
+  if (s.kind === 'sale') { // a deeper cut is set wider
+    const off = parseInt(String(s.big).replace(/\D/g, ''), 10) || 0, wd = Math.min(150, 76 + off * .9); let z = 57, big; do { z -= 1; big = typeset('\u2212' + off + '%', z, wd, 840, -.01); } while (big.w > 124 && z > 30);
     const now = s.now ? typeset(s.now, 18, 88, 860, .01) : null, was = s.was ? typeset(s.was, 14, 80, 650, .01) : null, join = now && was ? 7 : 0, wC = (now ? now.w : 0) + join + (was ? was.w : 0);
-    const cap = wC ? { w: wC, h: CAPH * 18, put: () => {} } : null; stack(big, cap, AMPD.ink); rows.pop();
-    if (cap) { const r = M + Math.max(big.w, wC), y = H - M; if (now) say(now, r - (was ? was.w + join : 0), y, AMPD.ink); if (was) { say(was, r, y, AMPD.ink, .7); rows.push((x, base) => { if (base) return; x.globalAlpha = .82; x.fillStyle = AMPD.ink; x.fillRect(r - was.w - 1, y - CAPH * 14 * .5 - .8, was.w + 2, 1.6); x.globalAlpha = 1; }); } }
-  } else if (s.kind === 'wait') { // black on white until you amp it, then purple type, and at ten of ten white on purple
-    const n = +s.big || 1, max = mine >= 10, ink = max ? AMPD.white : mine > 0 ? AMPD.volt : AMPD.ink, soft = max ? AMPD.white : AMPD.ink; if (max) vinyl = AMPD.volt;
-    if (n === 1) { const big = head('TOMORROW', 30.5); stack(big, under(part({ weekday: 'short' }) + ' \u00b7 ' + day, big), ink, soft, 7); }
+    const at = stack(big, wC ? { w: wC, h: CAPH * 18 } : null, Math.max(5, big.h * .17)), y = at.yC; say(big, at.r, at.yB, 'ink');
+    if (now) say(now, at.r - (was ? was.w + join : 0), y, 'ink');
+    if (was) { say(was, at.r, y, 'ink', .7); rows.push((x, look) => { x.globalAlpha = .82; x.fillStyle = look.ink; x.fillRect(at.r - was.w - 1, y - CAPH * 14 * .5 - .8, was.w + 2, 1.6); x.globalAlpha = 1; }); }
+  } else if (s.kind === 'wait') {
+    const n = +s.big || 1;
+    if (n === 1) { const big = head('TOMORROW', 30.5); two(big, under(part({ weekday: 'short' }) + ' \u00b7 ' + day, big)); }
     else { // days for two months, then months, then years
       const months = n > 60 ? Math.round(n / 30.44) : 0, years = months >= 24 ? Math.round(n / 365.25) : 0, lead = String(years || months || n), big = head(lead + (years ? ' YEARS' : months ? ' MONTHS' : ' DAYS'), n < 10 ? 44 : 40);
-      stack(big, under(months ? shortDay(g, n > 300) : part({ weekday: 'short' }) + ' \u00b7 ' + day, big), ink, soft, 7); }
-  } else if (s.kind === 'out') { // the day itself is everyone's ten: white on purple. After it, plain news.
-    const now = s.big === 'TODAY', ink = now ? AMPD.white : AMPD.ink; if (now) vinyl = AMPD.volt;
-    const big = head(now ? 'TODAY' : 'OUT NOW', now ? 40.5 : 28.5); stack(big, under(now ? 'OUT NOW' : 'RELEASED ON ' + day, big), ink, ink, 7);
-  } else stack(typeset('NO DATE YET', 19, 52, 520, .04), null, AMPD.ink);
-  const k = Q * U, map = sheet(Math.ceil((W + PAD * 2) * k), Math.ceil((H + PAD * 2) * k), (x) => {
-    const start = (y) => { y.setTransform(k, 0, 0, k, PAD * k, PAD * k); y.lineJoin = y.lineCap = 'round'; y.textBaseline = 'alphabetic'; y.textAlign = 'left'; };
-    const base = document.createElement('canvas'); base.width = x.canvas.width; base.height = x.canvas.height; { const y = base.getContext('2d'); start(y); y.strokeStyle = y.fillStyle = '#fff'; y.lineWidth = M * 2; blocks.forEach(([l, t, w, h]) => { y.beginPath(); y.rect(l + 1.5, t + 1.5, w - 3, h - 3); y.fill(); y.stroke(); }); rows.forEach((r) => r(y, true)); }
-    // The vinyl is one flat sheet in its colour. Without a skin to light it, the thin edge of the material shows below.
-    const cutLine = smooth(base, 3.2 * k), dye = (paint) => { const c = document.createElement('canvas'); c.width = base.width; c.height = base.height; const y = c.getContext('2d'); y.drawImage(cutLine, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = paint; y.fillRect(0, 0, c.width, c.height); return c; };
-    const face = vinyl === '#fff' ? cutLine : dye(vinyl); if (!plain) { x.drawImage(face, 0, 2.5); x.drawImage(dye('rgba(0,0,0,.3)'), 0, 2.5); } x.drawImage(face, 0, 0);
-    start(x); rows.forEach((r) => r(x, false)); });
-  return { map, w: (W + PAD * 2) * U, h: (H + PAD * 2) * U };
+      two(big, under(months ? shortDay(g, n > 300) : part({ weekday: 'short' }) + ' \u00b7 ' + day, big)); }
+  } else if (s.kind === 'out') { const now = s.big === 'TODAY', big = head(now ? 'TODAY' : 'OUT NOW', now ? 40.5 : 28.5); two(big, under(now ? 'OUT NOW' : 'RELEASED ON ' + day, big)); }
+  else { const big = typeset('NO DATE YET', 19, 52, 520, .04), at = stack(big, null); say(big, at.r, at.yB, 'ink'); }
+  return { W, H, edge, type: (x, look) => rows.forEach((r) => r(x, look)) };
+}
+// A sticker's colours. A game on its way is black on white until you amp it, then its type is purple, and at ten of ten it is white on purple.
+// The day a game comes out is everyone's ten. A sale is ember.
+const lookOf = (s, mine) => {
+  if (s.kind === 'sale') return { vinyl: AMPD.ember, ink: AMPD.ink, cap: AMPD.ink };
+  if (s.kind === 'wait' ? mine >= 10 : s.kind === 'out' && s.big === 'TODAY') return { vinyl: AMPD.volt, ink: AMPD.white, cap: AMPD.white };
+  return { vinyl: AMPD.white, ink: s.kind === 'wait' && mine > 0 ? AMPD.volt : AMPD.ink, cap: AMPD.ink };
 };
-export { loud, cutout };
+const out3 = (t) => 1 - (1 - t) ** 3, inOut = (t) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, part01 = (v) => Math.min(1, Math.max(0, v));
+// What a sticker shows at moment p (0 to 1) of a change from one hype to another (each { s, mine }). The change lands with a hit: the sticker pumps
+// once, like a speaker, its letters and colours change while it does, and when hype grew one purple ring leaves it.
+const HIT = 540;
+const hitOf = (s, a, b, p) => {
+  const from = lookOf(s, a.mine), to = lookOf(s, b.mine), same = from.vinyl === to.vinyl && from.ink === to.ink;
+  if (p >= 1 || (a.s === b.s && a.mine === b.mine && same)) return { S: b.s, look: to, scale: 1, ring: 0 };
+  const up = b.mine > a.mine || (b.mine === a.mine && b.s >= a.s) ? 1 : -1, hit = p < .18 ? out3(p / .18) : (1 - (p - .18) / .82) ** 2.6;
+  return { S: a.s + (b.s - a.s) * out3(part01(p / .36)), look: from, next: same ? null : to, wipe: inOut(part01(p / .42)), dir: up, scale: 1 + (up > 0 ? .08 : -.045) * hit, ring: up > 0 ? part01((p - .06) / .94) : 0 };
+};
+// A sticker on a canvas of its own, drawn again whenever it changes: once at rest, and for every frame while a change of hype lands.
+// `fit(W)` says how large a sticker W wide is on its case, as a share of the largest a sticker gets. Only a game on its way has hype to grow, so only its sticker keeps room for the ring.
+function tagOf(g, s, Q, fit, amp) {
+  const k = Q * 1.548, moves = s.kind === 'wait', room = moves ? ROOM : 3, most = (moves ? [0, .5, 1] : [amp.s]).map((S) => layOf(g, s, S));
+  const c = document.createElement('canvas'); c.width = Math.ceil((Math.max(...most.map((l) => l.W)) + (moves ? 2 : 0) + room * 2) * k); c.height = Math.ceil((Math.max(...most.map((l) => l.H)) + (moves ? 2 : 0) + room * 2) * k);
+  const x = c.getContext('2d'), map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  // f: the voice (S), the colours (look) and, while they change, the colours they turn into (next), how far those have come (wipe) and from which side (dir), and how far the ring has gone (0 to 1)
+  const paint = (f) => {
+    const L = layOf(g, s, f.S), size = fit(L.W), kf = k * size;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, c.width, c.height);
+    x.setTransform(kf, 0, 0, kf, c.width - room * k - L.W * kf, room * k); x.lineJoin = x.lineCap = 'round'; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+    if (f.ring > 0 && f.ring < 1) { // the ring goes on first, so that the part of it under the sticker can be taken away again
+      const e = f.ring, far = 2 + 15 * out3(e), thick = 2.8 - 2.2 * e;
+      x.globalAlpha = .95 * (1 - e) ** 1.5; x.strokeStyle = AMPD.lit; x.lineWidth = far * 2; x.stroke(L.edge); x.globalAlpha = 1;
+      x.globalCompositeOperation = 'destination-out'; x.lineWidth = Math.max(.01, (far - thick) * 2); x.stroke(L.edge); x.fill(L.edge); x.globalCompositeOperation = 'source-over';
+    }
+    x.strokeStyle = 'rgba(8,7,11,.92)'; x.lineWidth = EDGE * 2; x.stroke(L.edge);
+    const face = (look) => { x.fillStyle = look.vinyl; x.fill(L.edge); L.type(x, look); };
+    face(f.look);
+    if (f.next) { // the new colours run in across the old ones, behind a slanted edge
+      const at = f.dir > 0 ? -20 + (L.W + 40) * f.wipe : L.W + 20 - (L.W + 40) * f.wipe, far = at - f.dir * (L.W + 400), lean = (L.H / 2 + 12) * LEAN, p = new Path2D();
+      p.moveTo(at + lean, -12); p.lineTo(at - lean, L.H + 12); p.lineTo(far, L.H + 12); p.lineTo(far, -12); p.closePath(); x.save(); x.clip(p); face(f.next); x.restore();
+    }
+    map.needsUpdate = true; return { W: L.W, H: L.H, size };
+  };
+  return { map, room, time: HIT, CW: c.width / k, CH: c.height / k, show: (a, b, p) => { const f = hitOf(s, a, b, p), at = paint(f); return { ...at, scale: f.scale }; } };
+}
+export { cutout };
 const arcWords = (x, t, cx, cy, rad) => { x.font = COND(50); x.textAlign = 'center'; x.textBaseline = 'middle'; const all = [...t].reduce((n, c) => n + (x.measureText(c).width + 5) / rad, 0); let a = -all / 2; for (const c of t) { const w = (x.measureText(c).width + 5) / rad; x.save(); x.translate(cx, cy); x.rotate(a + w / 2); x.fillText(c, 0, -rad); x.restore(); a += w; } };
 
 // ---- Games on one platform use that platform's real case ----
@@ -499,7 +540,12 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         // Stickers lie flat on the case, so the shadow is thin and tight, with only a faint one around it.
         const vinyl = (map, w, h) => flat(map, w, h, { transparent: true, depthWrite: false });
         const small = TOUCH && kind === 'still' && q < 1;
-        const drop = (map, p, w, h, seed = g.id) => { if (first.skin) { const src = small ? lighter(map.image, w, 800) : map.image, s2 = dress(src, src.width / w, first.skin, seed), tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }; p.material.map = tex(s2.map); map.dispose(); const q = flat(tex(s2.shadow), w + s2.m * 2, h + s2.m * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); return q; } const src = map.image, m2 = .06, u = 700, cw = Math.ceil((w + m2 * 2) * u), ch = Math.ceil((h + m2 * 2) * u), t = sheet(cw, ch, (x) => { const far = cw * 3; x.shadowOffsetX = far; for (const [blur, dark, down] of [[.045, .3, .012], [.012, .55, .005]]) { x.shadowColor = `rgba(0,0,0,${dark})`; x.shadowBlur = blur * u; x.shadowOffsetY = down * u; x.drawImage(src, m2 * u - far, m2 * u, w * u, h * u); } }), q = flat(t, w + m2 * 2, h + m2 * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); return q; };
+        // A sticker's skin. 'line': flat, with a thin dark line round it and no shadow, as the release sticker is drawn. Any other: lit as paper or vinyl, over the shadow it throws.
+        const drop = (map, p, w, h, seed = g.id) => { if (first.skin === 'line') { const src = small ? lighter(map.image, w, 800) : map.image, ppu = src.width / w, r = EDGE * .0028 * 1.548 * ppu, m = Math.ceil(r) + 1, o = document.createElement('canvas'); o.width = src.width + m * 2; o.height = src.height + m * 2; const x = o.getContext('2d');
+            for (let i = 0; i < 24; i++) x.drawImage(src, m + Math.cos(i / 12 * Math.PI) * r, m + Math.sin(i / 12 * Math.PI) * r); // the shape, grown by the width of the line
+            x.globalCompositeOperation = 'source-in'; x.fillStyle = 'rgba(8,7,11,.92)'; x.fillRect(0, 0, o.width, o.height); x.globalCompositeOperation = 'source-over'; x.drawImage(src, m, m);
+            const t = new T.CanvasTexture(o); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; p.material.map = t; map.dispose(); p.geometry = new T.PlaneGeometry(w + m * 2 / ppu, h + m * 2 / ppu); geos.push(p.geometry); return null; }
+          if (first.skin) { const src = small ? lighter(map.image, w, 800) : map.image, s2 = dress(src, src.width / w, first.skin, seed), tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }; p.material.map = tex(s2.map); map.dispose(); const q = flat(tex(s2.shadow), w + s2.m * 2, h + s2.m * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); return q; } const src = map.image, m2 = .06, u = 700, cw = Math.ceil((w + m2 * 2) * u), ch = Math.ceil((h + m2 * 2) * u), t = sheet(cw, ch, (x) => { const far = cw * 3; x.shadowOffsetX = far; for (const [blur, dark, down] of [[.045, .3, .012], [.012, .55, .005]]) { x.shadowColor = `rgba(0,0,0,${dark})`; x.shadowBlur = blur * u; x.shadowOffsetY = down * u; x.drawImage(src, m2 * u - far, m2 * u, w * u, h * u); } }), q = flat(t, w + m2 * 2, h + m2 * 2, { transparent: true, depthWrite: false }); q.position.set(p.position.x, p.position.y, p.position.z - .0009); q.rotation.z = p.rotation.z; q.renderOrder = p.renderOrder - .5; box.add(q); return q; };
         const kindOf = first.paper, left = -bw / 2, low = -bh / 2;
         // Subscriptions: top left, under the console's strip if the case has one, one below the other.
         let down2 = top - k.edge.t - .035 - (k.band ? k.band * bh : solo ? .135 : 0); (first.services || []).filter((q) => SERVICE[q]).forEach((q, i) => {
@@ -526,9 +572,18 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         if (kindOf === 'seal') { const w = .38, over = Math.min(bd, .12), p = sheetOf(PAPER.seal(g, s), w, .78, s.kind === 'out' ? .05 : .008), lip = sheetOf(sheet(380, 120, (x, w, h) => { grain(x, w, h, s.kind === 'sale' ? LOUD.sale : '#fbfaf7'); x.fillStyle = s.kind === 'sale' ? '#fff' : LOUD.sale; x.fillRect(16, 0, 10, h); x.fillRect(w - 26, 0, 10, h); }), w, over); p.position.set(bw / 2 - .32, top - .388, z); lip.rotation.x = -Math.PI / 2; lip.position.set(bw / 2 - .32, top + .003, bd / 2 - over / 2 + .008); box.add(p, lip); pose = (out) => { p.rotation.x = -out * (s.kind === 'out' ? .07 : .02); }; }
         if (kindOf === 'stamp') { const p = sheetOf(PAPER.stamp(g, s, wide || art), .56, .686, .012), k3 = flat(PAPER.mark(g, s), .62, .343, { transparent: true, depthWrite: false }); p.position.set(bw / 2 - .34, low + .42, z); p.rotation.z = .045; k3.position.set(bw / 2 - .66, low + .7, z + .016); k3.rotation.z = -.14; k3.renderOrder = 4; box.add(p, k3); pose = (out) => { p.rotation.z = .045 - out * .03; }; }
         if (kindOf === 'note') { const w = .46, h = .338, p = sheetOf(PAPER.note(g, s), w, h, .006); p.position.set(bw / 2 - .06 - w / 2, top - .07 - h / 2 - (k.band || 0) * bh, z); p.rotation.z = .035; box.add(p); }
-        if (kindOf === 'words') { // the sticker can be printed again when the game's hype changes. Where the logo sits in the middle of the band, it goes on the art below
-          const put = (amp) => { const c = first.face ? cutout(g, s, first.face, !!first.skin, small ? 2 : 3) : loud(g, s, !!first.skin, small ? 2 : 3, amp), u = Math.min(.0028, .6 * bw / c.w), w = c.w * u, h = c.h * u, p = vinyl(c.map, w, h); p.renderOrder = 30; p.position.set(bw / 2 - k.edge.r - .01 - w / 2, top - k.edge.t - .02 - (k.mid ? (k.band || 0) * bh : 0) - h / 2, z); p.rotation.z = s.kind === 'out' ? -.045 : .045; box.add(p); return [p, drop(c.map, p, w, h)].filter(Boolean); };
-          let on = put(first.amp); extra.restick = (amp) => { on.forEach((o) => { box.remove(o); o.material.map?.dispose(); o.material.dispose(); o.geometry.dispose(); }); on = put(amp); }; }
+        if (kindOf === 'words') { // where the logo sits in the middle of the band, the sticker goes on the art below
+          const ax = bw / 2 - k.edge.r - .01, ay = top - k.edge.t - .02 - (k.mid ? (k.band || 0) * bh : 0), lean = s.kind === 'out' ? -.045 : .045;
+          if (first.face) { const c = cutout(g, s, first.face, !!first.skin, small ? 2 : 3), u = Math.min(.0028, .6 * bw / c.w), w = c.w * u, h = c.h * u, p = vinyl(c.map, w, h); p.renderOrder = 30; p.position.set(ax - w / 2, ay - h / 2, z); p.rotation.z = lean; box.add(p); drop(c.map, p, w, h); } // the older cut-out lettering
+          else { // the site's own: it is drawn again while a change of hype lands on it. `unit` is how large the sticker's own px are on the case, at most; a sticker wider than six tenths of its case is made smaller
+            const unit = .0028 * 1.548, quiet = { s: .15, mine: 0 }; let on = first.amp || quiet;
+            const tag = tagOf(g, s, small ? 2 : 3, (W2) => Math.min(1, .6 * bw / ((W2 + 6) * unit)), on), hold = new T.Group(), p = vinyl(tag.map, tag.CW * unit, tag.CH * unit); p.renderOrder = 30; hold.add(p); hold.rotation.z = lean; box.add(hold);
+            // The sticker hangs from its top right corner, and turns and pumps about its own middle. Its canvas has room round it, so the plane is placed by where the sticker is on it.
+            const show = (a, b, t) => { const d = tag.show(a, b, t), u = unit * d.size, w = d.W * u, h = d.H * u; hold.position.set(ax - 3 * u - w / 2, ay - 3 * u - h / 2, z); hold.scale.setScalar(d.scale); p.position.set(w / 2 - (tag.CW / 2 - tag.room) * unit, h / 2 - (tag.CH / 2 - tag.room) * unit, 0); };
+            show(on, on, 1);
+            // show(a, b, t): the sticker at moment t (0 to 1) of a change from hype a to hype b, each { s, mine }
+            extra.sticker = { time: tag.time, amp: () => on, show: (a, b, t) => { show(a || quiet, b || quiet, t); on = b || quiet; } }; }
+        }
         if (kindOf === 'burst') { const p = sheetOf(PAPER.burst(g, s), .68, .68, .012); p.position.set(bw / 2 - .33, low + .4, z); box.add(p); pose = (out) => { p.rotation.z = .16 - out * .16; }; }
         if (kindOf === 'fold') { const h = .36, p = sheetOf(PAPER.fold(g, s), .86, h), e = sheetOf(PAPER.edge(g, s), bd + .016, h); p.position.set(left + .43 - .006, low + .36, z); e.position.set(left - .006, low + .36, 0); e.rotation.y = -Math.PI / 2; box.add(p, e); pose = () => {}; }
       }

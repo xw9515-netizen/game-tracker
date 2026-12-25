@@ -8,7 +8,7 @@ let scrolled = 0; if (touch) addEventListener('scroll', () => { scrolled = perfo
 const still = async () => { for (let i = 0; i < 12 && performance.now() - scrolled < 120; i++) await new Promise((ok) => setTimeout(ok, 60)); };
 const done = new Map(), stood = new Map(); // finished pictures by game, so redrawing the page does not repaint them. The small ones of cases standing on a shelf are kept apart, so they never push a card's out
 const kept = (box) => (box.dataset.turn ? stood : done).get(keyOf(box));
-const remember = (box, v) => { const m = box.dataset.turn ? stood : done, k = keyOf(box); m.delete(k); m.set(k, v); if (m.size > (box.dataset.turn ? 160 : touch ? 48 : 140)) m.delete(m.keys().next().value); };
+const remember = (box, v, k = keyOf(box)) => { const m = box.dataset.turn ? stood : done; m.delete(k); m.set(k, v); if (m.size > (box.dataset.turn ? 160 : touch ? 48 : 140)) m.delete(m.keys().next().value); };
 // data-turn: the case stands turned by that much, to show its spine, and data-w says how wide its picture is.
 const sizeOf = (box) => Math.round(+box.dataset.w || box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (box.dataset.ps || '') + (setup.news || '') + (setup.badges || '') + setup.services.join() + (box.dataset.turn ? 't' + box.dataset.turn : '') + ampKey(lookup(box.dataset.id));
 const near = new Set(), queue = []; let kit, busy = 0;
@@ -26,10 +26,10 @@ const cast = (c) => { const o = document.createElement('canvas'); o.width = c.wi
 function reuse(box) {
   const pic = kept(box); if (!pic) return false; const key = keyOf(box);
   if (box.shown && box.shown !== key && box.classList.contains('real')) melt(box); // another picture of the same case: the old one fades off it
-  const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); box.shown = key; return true;
+  const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); box.shown = key; box.amp = ampNow(box); return true;
 }
 /* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
-const BUILD = '07b842465f', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const BUILD = '0334f4d12a', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
 const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
 // Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
 const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : '', box.dataset.turn ? g.logo : ''].join('|')); };
@@ -46,12 +46,14 @@ const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'w
 const ampOf = (g) => { const s = stateOf(g); if (s.kind === 'out') return s.big === 'TODAY' ? { s: 1, mine: 10 } : { s: .5, mine: 0 }; if (s.kind !== 'wait') return null;
   const t = window.hype?.tone?.(g.id); return t == null ? { s: .15, mine: 0 } : { s: Math.round(t * 20) / 20, mine: window.hype.mine(g.id) || 0 }; };
 const ampKey = (g) => { const a = g && (setup.news || 'sticker') === 'sticker' && news(g) ? ampOf(g) : null; return a ? '~' + a.s + (a.mine >= 10 ? 'x' : a.mine ? 'm' : '') : ''; };
+// The hype a case's sticker is printed for now: { s, mine }, or nothing where it has no sticker that follows hype.
+const ampNow = (box) => { const g = lookup(box.dataset.id); return g && (setup.news || 'sticker') === 'sticker' && news(g) ? ampOf(g) : null; };
 // Hype is known a moment after the page: no sticker is printed before then, so none is printed twice.
 const hyped = new Promise((ok) => { if (window.hype) return ok(); addEventListener('hype', ok, { once: true }); setTimeout(ok, 3000); });
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
 // d: what a box says about itself (its game, and the console and model whose case it comes in). The spine gets its title logo only where it will be seen.
 const makeOf = (d, size, back, kind = 'still', plain) => { const found = lookup(d.id); if (!found) return null; const g = d.as ? { ...found, platforms: [d.as], ...(d.ps ? { ps: [d.ps] } : {}) } : found; // data-ps: the PlayStation model you own
-  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, spine: !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'paper', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found) }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, spine: !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'line', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found) }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
 const make = (box, back, kind, plain) => makeOf(box.dataset, sizeOf(box), back, kind, plain);
 // For the sheet on My page: the same case as on a card, to turn by hand.
 window.caseToTurn = async (id, as, ps) => { if (!await need() || gone()) return null; const item = await makeOf({ id, as, ps, turn: '1' }, 420); return item && { draw: (canvas, angle) => { if (kit && !kit.lost()) kit.paint(canvas, item, { angle }); }, end: () => kit?.free(item) }; };
@@ -61,10 +63,21 @@ async function work() {
   while (queue.length) {
     if (touch) await still();
     let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b) + (b.dataset.turn ? .5 : 0); if (d < least) { least = d; first = i; } }); // of two on screen, a card comes before a case on a shelf
-    const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || reuse(box) || await recall(box)) continue;
+    const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || (!box.hit && (reuse(box) || await recall(box)))) continue;
     if (!await need()) { box.classList.add('flat'); continue; } if (!box.isConnected || !near.has(box)) continue;
     if (gone()) { box.classList.add('flat'); continue; }
-    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } if (box.isConnected && sizeOf(box) && (!box.dataset.turn || box.offsetWidth)) { const turn = +box.dataset.turn || 0, seat = turn ? seatTurned(item.front, turn) : seatIn(item.front), name = nameOf(box), redo = box.classList.contains('real'); place(box, seat); const c = canvasIn(box); if (redo) melt(box); kit.paint(c, item, turn ? { angle: turn, out: 0, lift: 0, sharp: 3, ground: 0 } : REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; } if (turn) cast(c); box.classList.remove('flat'); box.classList.add('real'); box.shown = keyOf(box); if (!calm.matches && !away(box) && !redo) (turn ? c : box).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.seat = seat; copy.getContext('2d').drawImage(c, 0, 0); remember(box, copy); if (item.drawn) store(name, copy); } kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
+    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } let mine = true; // false once a hit has taken the case over: the hit lets go of it when it has landed
+      if (box.isConnected && sizeOf(box) && (!box.dataset.turn || box.offsetWidth)) {
+        const turn = +box.dataset.turn || 0, seat = turn ? seatTurned(item.front, turn) : seatIn(item.front), name = nameOf(box), key = keyOf(box), redo = box.classList.contains('real'), bare = box.shown === 'plain', to = ampNow(box), from = box.hit; box.hit = null;
+        const hit = !!(from && to && item.sticker && !turn && !calm.matches && !away(box) && from.mine !== to.mine); // your hype for it changed: the sticker is drawn as it was, and the change lands on it
+        place(box, seat); const c = canvasIn(box); if (redo && (bare || !hit)) melt(box); if (hit) item.sticker.show(from, from, 1);
+        kit.paint(c, item, turn ? { angle: turn, out: 0, lift: 0, sharp: 3, ground: 0 } : REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; }
+        if (turn) cast(c); box.classList.remove('flat'); box.classList.add('real'); box.shown = key; box.amp = to;
+        if (!calm.matches && !away(box) && !redo) (turn ? c : box).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+        const keep = () => { const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.seat = seat; copy.getContext('2d').drawImage(c, 0, 0); remember(box, copy, key); if (item.drawn) store(name, copy); };
+        if (hit) { mine = false; land(box, c, item, from, to, bare ? 150 : 0).then((whole) => { if (whole) keep(); kit.free(item); }); } else keep();
+      } else box.hit = null;
+      if (mine) kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
     await new Promise((ok) => setTimeout(ok, touch ? 30 : 12)); // let the page and the graphics chip breathe between boxes
   }
   busy--;
@@ -84,7 +97,7 @@ setInterval(gone, 3000);
 const eye = new IntersectionObserver((list) => {
   for (const x of list) {
     if (x.isIntersecting) { near.add(x.target); if (!x.target.classList.contains('real') && !reuse(x.target)) queue.push(x.target); }
-    else { near.delete(x.target); if (x.target !== live?.box) { x.target.querySelector('canvas')?.remove(); x.target.classList.remove('real'); } }
+    else { near.delete(x.target); x.target.hit = null; if (x.target !== live?.box) { x.target.querySelector('canvas')?.remove(); x.target.classList.remove('real'); } }
   }
   work(); work();
 }, { rootMargin: touch ? '450px 200px' : '1000px 700px' });
@@ -101,13 +114,32 @@ function scan() {
 /* ---------- When a game's hype changes, its stickers are printed again ---------- */
 // A case that shows an older picture is drawn again where it stands, or let go if it is far from the screen.
 const again = (box) => { if (near.has(box)) { if (!queue.includes(box)) queue.push(box); work(); } else { box.querySelector('canvas')?.remove(); box.classList.remove('real'); } };
+// Hype you gave lands on the sticker with a hit: it pumps once and a ring leaves it. Any other change (the crowd's, or yours from another device) is printed quietly.
+const fresh = new Map(), gave = (id) => performance.now() - (fresh.get(String(id)) ?? -1e9) < 4000;
+const hits = (box, yours) => { const to = ampNow(box); return !!(yours && to && box.amp && box.amp.mine !== to.mine && !box.dataset.turn && !calm.matches && !away(box)); };
+// A turn on hover gives way to whatever else draws the case: a hit, or the case without its stickers.
+const unturn = (box) => { for (const x of [...turning]) if (x.box === box) { turning.delete(x); if (x.item) kit.free(x.item); if (live === x) live = null; } };
+// On a card the case is drawn again for every frame of the hit. Answers whether it ran to its end.
+function land(box, c, item, from, to, wait) {
+  box.landing = true; unturn(box);
+  return new Promise((ok) => { let t0 = 0;
+    const end = (whole) => { box.landing = false; ok(whole); setTimeout(() => { if (box.isConnected && box.shown && box.shown !== 'plain' && box.shown !== keyOf(box)) tuned(); }, 0); }; // its hype may have changed again meanwhile
+    const tick = (now) => {
+      if (!c.isConnected || !near.has(box) || !kit || kit.lost() || (plain?.box === box && plain.up)) return end(false);
+      t0 ||= now + wait; const p = touch && performance.now() - scrolled < 120 ? 1 : Math.max(0, Math.min(1, (now - t0) / item.sticker.time)); // a phone that scrolls gets the end of it at once
+      if (p > 0) { item.sticker.show(from, to, p); kit.paint(c, item, REST); }
+      if (p < 1) requestAnimationFrame(tick); else end(true);
+    };
+    requestAnimationFrame(tick); });
+}
 let tuning = 0;
 function tuned() {
   if (window.hyping) { tuning = setTimeout(tuned, 400); return; } // not while a finger is still giving
   big?.restick?.();
-  for (const box of seen) { if (!box.isConnected || box.classList.contains('cover') || !box.classList.contains('real') || !box.shown || box.shown === keyOf(box) || (plain?.box === box && plain.up)) continue; if (!reuse(box)) again(box); }
+  for (const box of seen) { if (!box.isConnected || box.classList.contains('cover') || !box.classList.contains('real') || !box.shown || box.landing || box.hit || box.shown === keyOf(box) || (plain?.box === box && plain.up)) continue; // one that is landing a change, or waiting to, takes in what came meanwhile itself
+    if (hits(box, gave(box.dataset.id))) { box.hit = box.amp; again(box); } else if (!reuse(box)) again(box); }
 }
-addEventListener('hype', () => { clearTimeout(tuning); tuning = setTimeout(tuned, 400); });
+addEventListener('hype', (e) => { if (e.game != null) fresh.set(String(e.game), performance.now()); big?.restick?.(); clearTimeout(tuning); tuning = setTimeout(tuned, 400); });
 
 /* ---------- In hype mode the case shows without its stickers ---------- */
 // Called with no second word while the finger is still going down, so the picture is ready in time.
@@ -115,13 +147,13 @@ let plain = null;
 // The drawing with stickers and the one without melt into each other.
 const melt = (box) => { const c = box.querySelector('canvas'); if (!c?.width || calm.matches) return; const g = c.cloneNode(); g.getContext('2d').drawImage(c, 0, 0); c.after(g); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove()); };
 window.plainCase = (box, on) => {
-  if (on === false) { if (plain?.box === box) { plain.on = false; if (plain.up) { plain.up = false; if (box.isConnected && box.classList.contains('real')) { box.shown = 'plain'; if (!reuse(box)) again(box); } } } return; }
+  if (on === false) { if (plain?.box === box) { plain.on = false; if (plain.up) { plain.up = false; if (box.isConnected && box.classList.contains('real')) { box.shown = 'plain'; if (hits(box, true)) { box.hit = box.amp; again(box); } else if (!reuse(box)) again(box); } } } return; }
   if (!box.classList.contains('real')) return;
   if (plain?.box !== box || plain.key !== keyOf(box)) {
     const me = plain = { box, key: keyOf(box), on: false, up: false, pic: null };
     me.wait = (async () => { if (!await need() || gone()) return; if (on === undefined) await rest(100); if (plain !== me || (!me.on && !box.matches(':active') && on === undefined)) { if (plain === me && !me.on) plain = null; return; }
       const item = await make(box, false, 'still', true); if (!item) return; if (plain !== me) return kit.free(item); me.item = item; me.show(); })().catch((e) => console.error(e));
-    me.show = () => { if (!me.on || me.up || !me.item && !me.pic || !box.isConnected) return; me.up = true; melt(box); const c = canvasIn(box);
+    me.show = () => { if (!me.on || me.up || !me.item && !me.pic || !box.isConnected) return; me.up = true; unturn(box); melt(box); const c = canvasIn(box);
       if (me.pic) { c.width = me.pic.width; c.height = me.pic.height; c.getContext('2d').drawImage(me.pic, 0, 0); return; }
       kit.paint(c, me.item, REST); me.pic = document.createElement('canvas'); me.pic.width = c.width; me.pic.height = c.height; me.pic.getContext('2d').drawImage(c, 0, 0); kit.free(me.item); me.item = null; };
   }
@@ -136,7 +168,6 @@ async function spin(box) {
   if (!await need() || !box.isConnected) return;
   let item; try { item = await (landed?.item || make(box, true)); } catch (e) { console.error(e); } if (!item) return;
   const draw = () => kit.paint(canvasIn(box), item, { angle: me.angle });
-  let voice = ampKey(lookup(box.dataset.id)); me.restick = () => { const g = lookup(box.dataset.id), now = ampKey(g); if (now === voice || !box.isConnected || !item.restick) return; voice = now; melt(box); item.restick(ampOf(g)); draw(); };
   me.draw = draw; if (!box.isConnected) return kit.free(item); draw(); if (gone()) { canvasIn(box).remove(); box.style.visibility = ''; return; } box.classList.add('real'); box.tabIndex = 0; box.setAttribute('role', 'img'); box.setAttribute('aria-label', lookup(box.dataset.id).title + ' box. Drag it, or use the left and right arrow keys, to turn it around.'); if (landed) box.style.visibility = 'hidden'; scatter(box, item, landed?.from, landed?.ready); if (landed) { await landed.ready; box.style.visibility = ''; }
   let run = false, last = 0;
   const go = () => { if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } };
@@ -144,6 +175,15 @@ async function spin(box) {
     const d = me.to - me.angle, pull = me.grab ? 22 : 6; me.speed += (d * pull * pull - 2 * pull * me.speed) * dt; me.angle += me.speed * dt; if (Math.abs(d) < .0008 && Math.abs(me.speed) < .004) { me.angle = me.to; me.speed = 0; run = false; } draw(); if (run) requestAnimationFrame(tick); };
   if (landed) { go(); canvasIn(box).animate([{ transform: 'translateX(-70vw)' }, {}], { duration: 720, easing: 'cubic-bezier(.16,.9,.25,1)' }); }
   const turnTo = (a) => { me.to = a; if (calm.matches) { me.angle = a; me.speed = 0; draw(); } else go(); };
+  // Its sticker follows the game's hype. Hype you give lands with a hit. A change never cuts into one that is still landing: it waits, and all that came in meanwhile is taken in one move.
+  let hitting = false; me.restick = () => {
+    const tag = item.sticker, g = lookup(box.dataset.id), to = g && ampOf(g); if (!tag || !to || hitting || !box.isConnected) return;
+    const from = tag.amp(); if (from.s === to.s && from.mine === to.mine) return;
+    if (calm.matches || from.mine === to.mine || !gave(g.id)) { melt(box); tag.show(to, to, 1); draw(); return; }
+    hitting = true; let t0 = 0;
+    const beat = (now) => { if (!box.isConnected) return; t0 ||= now; const p = Math.min(1, (now - t0) / tag.time); tag.show(from, to, p); if (!run) draw(); if (p < 1) return requestAnimationFrame(beat); hitting = false; me.restick(); };
+    requestAnimationFrame(beat);
+  };
   box.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); turnTo(me.to + d * Math.PI / 4); } });
   box.addEventListener('dragstart', (e) => e.preventDefault());
   box.addEventListener('pointerdown', (e) => { if (e.button) return; me.grab = { x: e.clientX, from: me.to, was: e.clientX, v: 0, t: e.timeStamp }; box.setPointerCapture(e.pointerId); box.classList.add('held'); });
@@ -273,11 +313,11 @@ function step(t) {
 }
 const turning = new Set();
 function hold(box, lean) {
-  if (!kit) return;
+  if (!kit) return; if (box?.landing || (plain?.box === box && plain.up)) return letGo(); // not under a hit, and not in hype mode
   if (live?.box !== box) {
     letGo(); if (!box?.classList.contains('real')) return;
     live = [...turning].find((x) => x.box === box);
-    if (!live) { const x = live = { box, item: null, now: { ...REST }, to: { ...REST }, speed: { angle: 0, out: 0, lift: 0 } }; turning.add(x); Promise.resolve(make(box)).then((item) => { if (!item) { turning.delete(x); return; } x.item = item; wake(); }).catch(() => turning.delete(x)); }
+    if (!live) { const x = live = { box, item: null, now: { ...REST }, to: { ...REST }, speed: { angle: 0, out: 0, lift: 0 } }; turning.add(x); Promise.resolve(make(box)).then((item) => { if (!item || !turning.has(x)) { turning.delete(x); if (item) kit.free(item); return; } x.item = item; wake(); }).catch(() => turning.delete(x)); }
   }
   if (live) { live.to = { angle: 0, out: 1, lift: .02 }; wake(); }
 }

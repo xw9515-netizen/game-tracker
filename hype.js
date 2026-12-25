@@ -56,12 +56,13 @@ function tab(b) {
   b.children[1].replaceChildren(bolt(), el('b', {}, n ? n.toLocaleString('en-US') : 'Hype'));
 }
 const tabs = () => { if (raw) document.querySelectorAll('#main .hy').forEach(tab); };
-const changed = () => { book = null; tabs(); dispatchEvent(new Event('hype')); };
+// `id`: the game you gave to just now, so its stickers can land the change. Left out when hype changed some other way (the crowd's count, another device of yours).
+const changed = (id) => { book = null; tabs(); dispatchEvent(Object.assign(new Event('hype'), { game: id })); };
 // From a dial: one tap gives one hype, and undoing takes it back. Answers what you have given now, or null when nothing changed.
 function give(id, by) {
   if (open || down || typeof raw !== 'object' || !raw || !pools().of.has(id)) return null;
   const n = Math.max(0, Math.min(MAX, given(id) + by)); if (n === given(id)) return null;
-  if (n) store.mine[id] = n; else delete store.mine[id]; store.dirty[id] = 1; keep(); changed(); push(); return n;
+  if (n) store.mine[id] = n; else delete store.mine[id]; store.dirty[id] = 1; keep(); changed(id); push(); return n;
 }
 
 /* ---------- Glow is painted once into small pictures, then stamped. Live blur would heat up a phone. ---------- */
@@ -207,7 +208,7 @@ function finish(ms, now) {
   clearTimeout(ending); if (!open || on || ms === undefined) return;
   const end = () => {
     if (layer.contains(document.activeElement)) box.querySelector('.hy')?.focus({ preventScroll: true });
-    fizz(); open = false; shut(); layer.classList.remove('live'); pad.classList.remove('on'); box.parentElement?.classList.remove('hyping'); window.plainCase?.(box, false); changed();
+    fizz(); open = false; shut(); layer.classList.remove('live'); pad.classList.remove('on'); box.parentElement?.classList.remove('hyping'); window.plainCase?.(box, false); changed(id);
     const b = box.isConnected && box.querySelector('.hy'); if (b && !now) { const p = local(b); flash(p[0], p[1], 80, .3); spray(p[0], p[1], 10, 260); run(); }
     if (store.dirty[id]) { push(); if (window.account && !window.account.user() && n && !told) { told = true; toast('Sign in to make your hype count'); } }
   };
