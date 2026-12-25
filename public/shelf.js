@@ -8,7 +8,7 @@ let scrolled = 0; if (touch) addEventListener('scroll', () => { scrolled = perfo
 const still = async () => { for (let i = 0; i < 12 && performance.now() - scrolled < 120; i++) await new Promise((ok) => setTimeout(ok, 60)); };
 const done = new Map(); // finished pictures by game, so redrawing the page does not repaint them
 const remember = (k, v) => { done.delete(k); done.set(k, v); if (done.size > (touch ? 48 : 140)) done.delete(done.keys().next().value); };
-const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (box.dataset.as || '') + (setup.news || '') + (setup.badges || '') + setup.services.join();
+const sizeOf = (box) => Math.round(box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (setup.news || '') + (setup.badges || '') + setup.services.join();
 const near = new Set(), queue = []; let kit, busy = 0;
 // How far a box is from the screen, so the ones about to be seen are built first.
 const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };

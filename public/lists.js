@@ -9,7 +9,7 @@ const BG = '#08070B', FONT = '"Instrument Sans",system-ui,sans-serif', FAR = 30;
 const K = {
   PS5: { w: 1.35, h: 1.7, d: .085, shell: '#1449c9', band: .105, paper: '#f3f4f6', ink: '#0b0b0d', mark: 'playstation', word: 'PS5' },
   PS4: { w: 1.35, h: 1.7, d: .085, shell: '#1546bd', band: .105, paper: '#0f4bbf', ink: '#fff', mark: 'playstation', word: 'PS4' },
-  Xbox: { w: 1.35, h: 1.7, d: .085, shell: '#118f14', band: .085, paper: '#107c10', ink: '#fff', mark: 'xbox', word: 'XBOX' },
+  Xbox: { w: 1.35, h: 1.7, d: .085, shell: '#118f14', band: .085, paper: '#107c10', ink: '#fff', mark: 'xbox', word: 'SERIES X|S' },
   'Switch 2': { w: 1.04, h: 1.7, d: .068, shell: '#d8000f', band: .095, paper: '#e60012', ink: '#fff', mark: 'switch2', word: '' },
   Switch: { w: 1.04, h: 1.7, d: .066, shell: '#cfd3d9', tab: '#e60012', paper: '#e60012', ink: '#fff', mark: 'nintendoswitch' },
   PC: { w: 1.35, h: 1.9, d: .085, shell: '#15161a', band: .07, paper: '#0c0d10', ink: '#fff', mark: 'windows', word: 'PC' },
@@ -327,7 +327,7 @@ function sheet(g, from) {
   const keep = (next) => { kept = { ...kept, ...next }; const done = put({ ...g, ...(whole(id) || {}), ...kept }, true); after(); return done; };
   const after = () => { marks(id); update(); peek?.show(now()); refresh(); };
   const row = (key, name, on, act) => el('button', { class: 'ls-check', role: 'checkbox', 'data-key': key, 'aria-checked': String(on), onclick: act }, el('span', {}, name), el('i', { 'aria-hidden': 'true' }, icon('M5 12.500l4.500 4.500L19 7.500')));
-  const chips = el('div', { class: 'ls-pick', role: 'group', 'aria-label': 'Version' }, ...all.map((v) => el('button', { 'data-v': v, onclick: () => { const has = now().own; keep({ own: Object.keys(K).filter((x) => x === v ? !has.includes(v) : has.includes(x)) }); } }, svgUse(K[v].mark), v)));
+  const chips = el('div', { class: 'ls-pick', role: 'group', 'aria-label': 'Version' }, ...all.map((v) => el('button', { 'data-v': v, onclick: () => { const has = now().own; keep({ own: Object.keys(K).filter((x) => x === v ? !has.includes(v) : has.includes(x)) }); } }, svgUse(K[v].mark), v === 'Xbox' ? 'Series X|S' : v)));
   const lists = el('div', { class: 'ls-lists' }), canvas = el('canvas', { 'aria-hidden': 'true' });
   const listRow = (l) => l.id === 'all' ? row('all', l.name, !!lib[id], () => { if (lib[id]) { put(g, false); after(); } else keep({}); })
     : row(l.id, l.name, now().lists.includes(l.id), () => { const has = now().lists.includes(l.id); keep({ lists: has ? kept.lists.filter((x) => x !== l.id) : [...kept.lists.filter(known), l.id] }); });

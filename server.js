@@ -72,7 +72,7 @@ async function gamePass(list) {
 
 /* ---------- IGDB: PlayStation, Switch and everything else (needs TWITCH_* in .env) ---------- */
 const PLAT = { 6: 'PC', 14: 'Mac', 3: 'Linux', 48: 'PlayStation', 167: 'PlayStation', 49: 'Xbox', 169: 'Xbox', 130: 'Switch', 508: 'Switch 2' };
-// PlayStation is one choice in the setup, but each game also says which: PS4, PS5 or both.
+// PlayStation is one family: each game says which of its models it is on, PS4, PS5 or both, and the setup says which of them you play on.
 const psOf = (ids) => [ids.includes(48) && 'PS4', ids.includes(167) && 'PS5'].filter(Boolean), psAll = (...l) => ['PS4', 'PS5'].filter((p) => l.some((x) => x?.includes(p)));
 const ORDER = ['PC', 'Mac', 'Linux', 'Xbox', 'PlayStation', 'Switch', 'Switch 2'];
 const plats = (...lists) => { const all = new Set(lists.flat()); return ORDER.filter((p) => all.has(p)); };
@@ -308,7 +308,7 @@ http.createServer(async (req, res) => {
     if (pathname === '/api/setup' && req.method === 'POST') {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
       const b = await readBody(req), pick = (all, l) => all.filter((x) => Array.isArray(l) && l.includes(x));
-      const next = { consoles: pick(ORDER, b.consoles), services: pick(SERVICES, b.services), titles: b.titles !== false, dates: b.dates !== false }; const how = (v) => ['sticker', 'text', 'off'].includes(v) ? v : 'sticker';
+      const next = { consoles: pick(ORDER, b.consoles), ps: pick(['PS5', 'PS4'], b.ps), services: pick(SERVICES, b.services), titles: b.titles !== false, dates: b.dates !== false }; const how = (v) => ['sticker', 'text', 'off'].includes(v) ? v : 'sticker';
       next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.hidden = (Array.isArray(b.hidden) ? b.hidden : []).filter((g) => /^[sxi][A-Za-z0-9]{1,20}$/.test(g?.id || '')).slice(0, 500).map((g) => Object.fromEntries(FIELDS.filter((f) => g[f] != null).map((f) => [f, g[f]]))); next.lists = (Array.isArray(b.lists) ? b.lists : []).filter((l) => /^[a-z0-9]{4,12}$/.test(l?.id || '') && typeof l.name === 'string' && l.name.trim()).slice(0, 30).map((l) => ({ id: l.id, name: l.name.trim().slice(0, 40) })); next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0;
       fs.mkdirSync(path.dirname(SETUP), { recursive: true }); fs.writeFileSync(SETUP, JSON.stringify(next, null, 1));
       return send(res, 200, next);
