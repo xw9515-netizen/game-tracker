@@ -1,8 +1,8 @@
 // My page: every list is a row of the same cards as the rest of the site, and it unfolds when you tap its name.
 // Also the sheet that says which lists a game is on and which version of it you have, with the case itself in 3D.
-// The 3D scene is only made when that sheet first opens.
-import * as T from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// The 3D kit is only fetched, and its scene only made, when that sheet first opens: a list's cards never wait for it.
+let T, RoomEnvironment;
+const three = async () => { if (!T) [T, { RoomEnvironment }] = await Promise.all([import('three'), import('three/addons/environments/RoomEnvironment.js')]); };
 
 const BG = '#08070B', FONT = '"Instrument Sans",system-ui,sans-serif', FAR = 30;
 // Real case sizes, in decimetres. `top` is the coloured block at the head of the spine and `ink` what is printed on it.
@@ -302,8 +302,10 @@ function sheet(g) {
   const close = () => { if (closing) return; closing = true; box.classList.remove('on'); setTimeout(() => { box.close(); box.remove(); peek?.end(); peek = null; }, calm.matches ? 0 : 280); };
   box.oncancel = (e) => { e.preventDefault(); close(); }; box.onclick = (e) => { if (e.target === box) close(); }; addEventListener('hashchange', close, { once: true });
   refresh(); document.body.append(box); box.showModal(); box.offsetHeight; box.classList.add('on');
-  try { stage(); peek = new Peek(canvas); peek.show(now()); } catch (e) { canvas.remove(); console.warn('The case is not drawn:', e); }
+  three().then(() => { if (closing) return; stage(); peek = new Peek(canvas); peek.show(now()); })
+    .catch((e) => { if (canvas.isConnected) resize(box, () => canvas.remove()); console.warn('The case is not drawn:', e); });
 }
 
 window.lists = { node, update, sheet };
-const redrawn = () => { if (typeof data === 'undefined' || !data) return setTimeout(redrawn, 60); if (view === 'mine' && !route.game && !route.list && !find.trim()) draw(); }; redrawn();
+// If My page was drawn before this file arrived, it is drawn again with its lists.
+const redrawn = () => { if (typeof data === 'undefined' || !data) return setTimeout(redrawn, 60); if (view === 'mine' && !route.game && !route.list && !find.trim() && !root.isConnected) draw(); }; redrawn();
