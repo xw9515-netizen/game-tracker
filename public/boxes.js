@@ -6,7 +6,7 @@ import { dress } from './skins.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 const W = 1.3, H = 1.95, D = .17;
-const ROUND = .115; // how round the corners of a case are
+const ROUND = .05; // how round the corners of a case are: small enough for the spine's print to run as long as the cover's
 const around = (w, h, r, n = 9) => { const out = []; [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sy], q) => { for (let i = 0; i <= n; i++) { const a = (q + i / n) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); out.push([sx * (w / 2 - r) + c * r, sy * (h / 2 - r) + s * r, c, s]); } }); return out; };
 // A slab with round corners and softly worn edges.
 const slab = (w, h, d, r = ROUND, soft = .024, steps = 5) => { const edge = around(w, h, r), n = edge.length, pos = [], nor = [], idx = [];
@@ -26,7 +26,7 @@ const pics = {}, pic = (u) => u ? pics[u] ||= new Promise((ok) => { const i = ne
 const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const cover = (x, img, l, t, w, h, fy = .5) => { if (!img) { x.fillStyle = '#23262e'; x.fillRect(l, t, w, h); return; } const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k; x.drawImage(img, (img.width - sw) / 2, (img.height - sh) * fy, sw, sh, l, t, w, h); };
 let marks = null;
-const loadMarks = () => marks ||= fetch('/logos.svg').then((r) => r.text()).then((t) => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), o = {}; d.querySelectorAll('symbol').forEach((s) => { const p = s.querySelector('path'), m = p.getAttribute('transform').match(/-?[\d.]+/g).map(Number); o[s.id] = { path: new Path2D(p.getAttribute('d')), x: m[0], y: m[1], k: m[2], w: Number(s.getAttribute('viewBox').split(' ')[2]) }; }); return o; });
+const loadMarks = () => marks ||= fetch('/logos.svg').then((r) => r.text()).then((t) => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), o = {}; d.querySelectorAll('symbol').forEach((s) => { const p = s.querySelector('path'), m = p.getAttribute('transform').match(/-?[\d.]+/g).map(Number); o[s.id] = { path: new Path2D(p.getAttribute('d')), x: m[0], y: m[1], k: m[2], w: Number(s.getAttribute('viewBox').split(' ')[2]) }; if (s.id === 'switch2') { const d = p.getAttribute('d'), i = d.indexOf(' M312.8'); if (i > 0) o[s.id].parts = [new Path2D(d.slice(0, i)), new Path2D(d.slice(i + 1))]; } }); return o; }); // the Switch 2 logo also comes apart, into its symbol and its 2
 const stamp = (x, m, l, t, size, ink = '#fff') => { x.save(); x.translate(l, t); x.scale(size / 24, size / 24); x.translate(m.x, m.y); x.scale(m.k, m.k); x.fillStyle = ink; x.fill(m.path); x.restore(); return m.w * size / 24; };
 const print = (img, look, name, m) => sheet(1000, 1524, (x, w, h) => { cover(x, img, 0, 128, w, h - 128, .4); x.fillStyle = look[1]; x.fillRect(0, 0, w, 128); const a = stamp(x, m[look[2]], 44, 28, 72); x.fillStyle = '#fff'; x.font = '600 50px "Instrument Sans"'; x.textBaseline = 'middle'; x.fillText(name, 44 + a + 26, 66); });
 const spineArt = (title, look, m, tint) => sheet(136, 1524, (x, w, h) => { x.fillStyle = tint || look[1]; x.fillRect(0, 0, w, h); if (m) { const k = m[look[2]], s = Math.min(76, 96 * 24 / k.w); stamp(x, k, (w - k.w * s / 24) / 2, 40, s); } x.translate(w / 2, m ? 170 : 90); x.rotate(Math.PI / 2); x.fillStyle = '#fff'; x.textBaseline = 'middle'; let z = 66; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(title).width > h - 260 && z > 24); x.fillText(title, 0, 4); });
@@ -319,7 +319,7 @@ const REAL = {
   PlayStation: { w: 1.3, h: 1.637, d: .135, shell: { color: '#0b46d0', opacity: .9 }, inside: '#0b1f5c', band: .105, paper: '#f6f7f9', ink: '#0b0b0d', words: ['ps5'], spine: '#0b46d0' },
   Xbox: { w: 1.3, h: 1.637, d: .135, shell: { color: '#12a012', opacity: .9 }, inside: '#0c3a10', words: ['series'], spine: '#107c10' },
   Switch: { w: 1.162, h: 1.9, d: .123, shell: { color: '#d9dce1', opacity: 1 }, inside: '#c9cdd4', tab: '#e60012', spine: '#e60012' },
-  'Switch 2': { w: 1.162, h: 1.9, d: .123, shell: { color: '#e4000f', opacity: .92 }, inside: '#7a0a12', band: .105, paper: '#e60012', ink: '#fff', spine: '#e60012' },
+  'Switch 2': { w: 1.162, h: 1.9, d: .123, shell: { color: '#e4000f', opacity: .92 }, inside: '#7a0a12', band: .105, mid: true, paper: '#e60012', ink: '#fff', spine: '#e60012' }, // its logo sits in the middle of the red strip
   PC: { w: 1.3, h: 1.83, d: .135, shell: { color: '#0b0c0f', opacity: 1 }, inside: '#17181c', band: .07, paper: '#0b0c0f', ink: '#fff', label: 'PC', spine: '#0b0c0f' },
 };
 // PS5 cases have a white band, PS4 cases a blue one. A game on both says both, and one whose model is not known is taken for PS5.
@@ -346,7 +346,67 @@ const realFront = (art, g, k, look, m, q) => { const h = Math.round(1000 * (k.h 
   if (b) { x.fillStyle = k.paper; x.fillRect(0, 0, w, b); const z = b * (k.mid ? .5 : .6), a = stamp(x, mark, k.mid ? (w - mark.w * z / 24) / 2 : 40, (b - z) / 2, z, k.ink); words(x, m, k, 40 + a + z * .27, b / 2, z, k.ink); }
   else if (k.tab) { x.fillStyle = k.tab; x.fillRect(0, 0, 226, 220); const z = 140; stamp(x, mark, (226 - mark.w * z / 24) / 2, 40, z); }
   else { const f = x.createLinearGradient(0, 0, 0, 230); f.addColorStop(0, 'rgba(0,0,0,.62)'); f.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = f; x.fillRect(0, 0, w, 230); const a = stamp(x, mark, 40, 36, 84); words(x, m, k, 40 + a + 22, 78, 76, '#fff'); } }); };
-const realSpine = (title, k, look, m) => { const h = Math.round(136 * (k.h - ROUND * 2) / (k.d - .03)); return sheet(136, h, (x, w, h) => { x.fillStyle = k.spine; x.fillRect(0, 0, w, h); const mark = m[look], s = Math.min(84, 104 * 24 / mark.w), b = 36 + s + 44; stamp(x, mark, (w - mark.w * s / 24) / 2, 36, s, '#fff'); x.translate(w / 2, b); x.rotate(Math.PI / 2); x.fillStyle = '#fff'; x.textBaseline = 'middle'; let z = 50; do { x.font = `600 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(title).width > h - b - 50 && z > 24); x.fillText(title, 0, 4); }); };
+// ---- The spine, printed like the real sleeves ----
+// Switch 2: a red block with the little symbol and its 2, then the game's art with the title on it. PS5: a white block with the symbol and PS5
+// on its side (PS4: blue). Series X|S and PC: a dark block. Switch: red all the way down. A game on several consoles: just the art and the title.
+// The title reads from top to bottom, in the game's own logo when it has one that fits on a line.
+const canvasOf = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d', { willReadFrequently: true }), w, h); return c; };
+// A title logo as one long line. Empty edges go, stacked lines are set side by side, and dark logos turn white.
+export function oneLine(img) {
+  const q = Math.min(1, 900 / img.naturalWidth), w = Math.round(img.naturalWidth * q), h = Math.round(img.naturalHeight * q), src = canvasOf(w, h, (x) => x.drawImage(img, 0, 0, w, h));
+  const x = src.getContext('2d'), d = x.getImageData(0, 0, w, h), p = d.data, rows = new Array(h).fill(0); let light = 0, n = 0;
+  for (let i = 0; i < w * h; i++) if (p[i * 4 + 3] > 90) { rows[i / w | 0]++; light += p[i * 4] * .3 + p[i * 4 + 1] * .59 + p[i * 4 + 2] * .11; n++; }
+  if (!n || n > w * h * .92) return null; // empty, or a plain rectangle
+  const dark = light / n < 135; if (dark) { for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255; x.putImageData(d, 0, 0); }
+  const span = (a, b) => { let l = w, r = 0; for (let y = a; y < b; y++) for (let i = 0; i < w; i++) if (p[(y * w + i) * 4 + 3] > 90) { if (i < l) l = i; if (i > r) r = i; } return { y: a, h: b - a, x: l, w: r - l + 1 }; };
+  const a = rows.findIndex(Boolean), z = h - [...rows].reverse().findIndex(Boolean), full = span(a, z);
+  let lines = [full];
+  if (full.w / full.h < 4.2) {
+    const cut = [], thin = Math.max(w * .006, Math.max(...rows) * .07); let from = -1;
+    for (let y = a; y <= z; y++) { const on = y < z && rows[y] > thin; if (on && from < 0) from = y; if (!on && from >= 0) { cut.push([from, y]); from = -1; } }
+    const joined = cut.reduce((l, c) => { const e = l.at(-1); if (e && c[0] - e[1] < full.h * .012) e[1] = c[1]; else l.push([...c]); return l; }, []).map((c) => span(...c)), top = Math.max(...joined.map((c) => c.h));
+    const real = joined.filter((c) => c.h > top * .16 && c.w > c.h * .8); // rules and specks are left out
+    if (real.length > 1 && real.length < 5) lines = real;
+  }
+  const H2 = 120, top = Math.max(...lines.map((l) => l.h)), size = lines.map((l) => { const s = Math.min(H2 / l.h, H2 / top * 1.9); return [l.w * s, l.h * s]; }), gap = H2 * .34, W2 = size.reduce((s, l) => s + l[0], 0) + gap * (lines.length - 1);
+  if (W2 / H2 < 2.4) return null; // too square to read along a spine, so the plain name is used
+  const out = canvasOf(Math.ceil(W2), H2, (c) => { let at = 0; c.imageSmoothingQuality = 'high'; lines.forEach((l, i) => { c.drawImage(src, l.x, l.y, l.w, l.h, at, (H2 - size[i][1]) / 2, ...size[i]); at += size[i][0] + gap; }); });
+  out.light = dark ? 255 : light / n; return out;
+}
+const inked = (c, ink) => canvasOf(c.width, c.height, (x) => { x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = ink; x.fillRect(0, 0, c.width, c.height); });
+const lines = {}, lineOf = (u) => u ? lines[u] ||= pic(u).then((i) => { try { return i && oneLine(i); } catch { return null; } }) : Promise.resolve(null);
+// What stands at the head of each console's spine: [paper, ink, how tall the block is in spine widths, the wordmark that runs down it].
+const HEAD = { 'Switch 2': ['#e60012', '#fff', 0], Switch: ['#e60012', '#fff', 0], PlayStation: ['#f6f7f9', '#0b0b0d', 2.72], Xbox: ['#34373c', '#fff', 0, '#34373c'], PC: ['#0b0c0f', '#fff', 0] };
+export const spineOf = (g, k, solo, m, art, line) => { const W = 136, H2 = Math.round(W * (k.h - .055) / (k.d - .03)); return canvasOf(W, H2, (x, w, h) => {
+  // The block at the head is as tall as the strip across the top of the front, so the two meet at the fold. A PS5's is taller, as on the real sleeve.
+  const head = solo ? HEAD[solo] : null, ps4 = solo === 'PlayStation' && k.words?.[0] === 'ps4', paper = ps4 ? k.paper : head?.[0], ink = ps4 ? k.ink : head?.[1], S = w / (k.d - .03), hb = !head ? 0 : head[2] ? Math.round(head[2] * w) : k.band ? Math.round(k.band * (k.h - .055) * S) : 0, flat = solo === 'Switch' || solo === 'Xbox', red = solo === 'Switch'; let light = 0;
+  x.imageSmoothingQuality = 'high'; x.fillStyle = flat ? head[3] || paper : '#15121c'; x.fillRect(0, 0, w, h);
+  // The cover wraps round: the spine carries on from the left edge of the front, as on one printed sheet, under a veil so the title stands out.
+  if (!flat && art) { const P = 1000 / (k.w - .055), ph = P * (k.h - .055), b = solo && k.band ? Math.round(ph * k.band) : 0, kc = Math.max(1000 / art.width, (ph - b) / art.height), sw = 1000 / kc, sh = (ph - b) / kc, sx = (art.width - sw) / 2, sy = (art.height - sh) * (solo ? keep(art, 1000 / (ph - b)) : .5);
+    const row = (y) => sy + (y / S * P - b) / kc, strip = (k.d - .03) * P / kc, a = Math.max(0, row(hb)), z = Math.min(art.height, row(h));
+    x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(art, sx, a, Math.min(strip, art.width - sx), z - a, 0, hb, w, h - hb); x.restore();
+    // The art is veiled a little, and the lighter it is, the deeper the shadow the lettering gets further down, so white always stands out.
+    const d = x.getImageData(0, Math.round(hb + (h - hb) * .12), w, Math.round((h - hb) * .7)).data; let sum = 0, n = 0; for (let i = 0; i < d.length; i += 68) { sum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; } const L = sum / n; light = Math.min(1, Math.max(0, (L - 100) / 90));
+    const dim = Math.min(.36, Math.max(.1, 1 - 74 / L)), v = x.createLinearGradient(0, hb, 0, h); v.addColorStop(0, `rgba(8,7,11,${dim})`); v.addColorStop(.8, `rgba(8,7,11,${dim * .8})`); v.addColorStop(1, `rgba(8,7,11,${dim * .45})`); x.fillStyle = v; x.fillRect(0, hb, w, h - hb); }
+  let top = 0;
+  if (head) { const mark = m[LOOK[solo][2]], down = (id, y, across) => { const q = m[id], long = across * q.w / 24; x.save(); x.translate((w + across) / 2, y); x.rotate(Math.PI / 2); stamp(x, q, 0, 0, across, ink); x.restore(); return long; };
+    if (hb) { x.fillStyle = paper; x.fillRect(0, 0, w, hb); }
+    if (solo === 'Switch 2' && mark.parts) { // the symbol, and the 2 under it
+      const a = 74 / 268.7, b = 58 / 272.3, y = (hb - 74 - 20 - 58) / 2; x.fillStyle = ink;
+      x.save(); x.translate((w - 74) / 2, y - 4.13 * a); x.scale(a, a); x.fill(mark.parts[0]); x.restore();
+      x.save(); x.translate((w - 209.4 * b) / 2 - 302.6 * b, y + 74 + 20 + .4 * b); x.scale(b, b); x.fill(mark.parts[1]); x.restore(); top = hb; }
+    else if (solo === 'PlayStation') { const z = 77; stamp(x, mark, (w - mark.w * z / 24) / 2, 40, z, ink); down(ps4 ? 'ps4' : 'ps5', 40 + z + 34, 68); top = hb; }
+    else if (solo === 'Xbox') { const z = 92; stamp(x, mark, (w - mark.w * z / 24) / 2, 40, z, ink); top = 40 + z + 30; top += down('series', top, 66); }
+    else { const z = solo === 'Switch' ? 82 : 78, y = hb ? (hb - z) / 2 : 44; stamp(x, mark, (w - mark.w * z / 24) / 2, y, z, ink); top = hb || y + z; } }
+  // The title stands in the middle: of the whole spine on a Switch 2 sleeve, and of what is left under the block on a PS5, Series X|S or PC one.
+  // On a Switch sleeve it follows close under the logo.
+  const whole = !head || solo === 'Switch 2', from = red ? top + Math.round(w * .42) : top + Math.round(h * .03), end = whole && !red ? h - from : h * .93, room = end - from; let long, put;
+  if (line) { const z = Math.min(w * .58 / line.height, room / line.width), art2 = flat ? inked(line, '#fff') : line; long = line.width * z; put = () => x.drawImage(art2, 0, -line.height * z / 2, long, line.height * z); }
+  else { const t = g.title.toUpperCase(); try { x.letterSpacing = '2px'; } catch { /* older browsers */ } let z = 58; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(t).width > room && z > 26); long = Math.min(room, x.measureText(t).width); put = () => { x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t, 0, 4, room); }; }
+  x.save(); x.translate(w / 2, red ? from : (from + end - long) / 2); x.rotate(Math.PI / 2);
+  if (!flat) { x.shadowColor = `rgba(0,0,0,${.6 + .3 * light})`; x.shadowBlur = 10 + 6 * light; for (let i = Math.round(light * 2); i > 0; i--) put(); } // drawn again, the shadow builds up under the letters
+  put(); x.restore(); }); };
+const textureOf = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.03 }) {
   const m = await loadMarks(); await Promise.all(['600 50px "Instrument Sans"', '700 66px "Instrument Sans"', '500 34px "IBM Plex Mono"', AGEFONT].map((f) => document.fonts.load(f)));
@@ -364,21 +424,23 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
 
   const halves = {}; // case shapes, shared by every box of the same size
   async function build(g, kind, platform, first = [], q = 1) {
-    const [img, wide] = await Promise.all([pic(g.poster), pic(g.hero || g.wide)]), look = LOOK[platform] || LOOK.PC, group = new T.Group(), own = [];
+    // A closed case that is never turned round shows neither its back nor the wide picture printed inside, so neither is fetched or drawn for it.
+    const lean = kind === 'still' && !first.back && !first.loose && !first.turn, [img, wide0, line] = await Promise.all([pic(g.poster), lean && g.poster ? null : pic(g.hero || g.wide), first.spine ? lineOf(g.logo) : null]), wide = wide0 || (img ? null : await pic(g.hero || g.wide));
+    const look = LOOK[platform] || LOOK.PC, group = new T.Group(), own = []; // the title logo is only fetched for a case whose spine will be seen
     const mat = (x) => { own.push(x); return x; }, geos = [];
     const lookBack = (box, w, h, d, bg, cards) => { // adds the printed back; call the result again once the details have loaded
       const on = flow(first.all || g.platforms).map((q) => q.p), tall = 1000 * (h - .055) / (w - .055), geo = leaf(w - .055, h - .055), skin = mat(new T.MeshBasicMaterial({ map: backArt(g, null, wide || img, [], on, first.mine || [], m, tall, bg, cards), toneMapped: false })), p = mesh(geo, skin, 0, 0, -d / 2 - .002, false); geos.push(geo); p.rotation.y = Math.PI; box.add(p);
       return async (info) => { const shots = (await Promise.all((info.shots || []).slice(0, 6).map((q) => pic(q.small)))).filter(Boolean); const old = skin.map; skin.map = backArt(g, info, wide || img, shots, on, first.mine || [], m, tall, bg, cards); old.dispose(); };
     };
     if (['still', 'rise', 'side', 'open', 'flip', 'spread'].includes(kind)) {
-      const solo = soloOf({ ...g, platforms: first.all || g.platforms }), art = img || wide, k = { edge: EVEN, ...(solo ? { ...realOf(solo, g), ...(CARDS.includes(solo) ? SLIM : ONE) } : { ...sized({ d: D }, first.shape || shapeOf(img)), shell: { color: RIM, opacity: 1 }, inside: LINING }) }, { w: bw, h: bh, d: bd } = k, mine = first.mine || [], on = flow(first.all || g.platforms).map((q) => q.p), list = on.length ? on : ['PC'], discs = list.filter((p) => !CARDS.includes(p)), chips = list.filter((p) => CARDS.includes(p)), both = discs.length && chips.length;
+      const solo = soloOf({ ...g, platforms: first.all || g.platforms }), art = img || wide, k = { edge: EVEN, ...(solo ? { ...realOf(solo, g), ...(CARDS.includes(solo) ? SLIM : ONE) } : { ...sized({ d: .135 }, first.shape || shapeOf(img)), shell: { color: RIM, opacity: 1 }, inside: LINING }) }, { w: bw, h: bh, d: bd } = k, mine = first.mine || [], on = flow(first.all || g.platforms).map((q) => q.p), list = on.length ? on : ['PC'], discs = list.filter((p) => !CARDS.includes(p)), chips = list.filter((p) => CARDS.includes(p)), both = discs.length && chips.length;
       const shell = mat(new T.MeshPhysicalMaterial({ color: k.shell.color, roughness: .24, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8, transparent: k.shell.opacity < 1, opacity: k.shell.opacity })), inner = new T.Group(); inner.position.y = (bh - H) / 2; group.add(inner);
       const half2 = halves[[bw, bh, bd].map((v) => v.toFixed(3)).join('/')] ||= slab(bw, bh, bd / 2), look2 = solo && LOOK[solo][2];
       const print = solo ? realFront(art, g, k, look2, m, q) : sheet(Math.round(1000 * q), Math.round(1000 * q * (bh - .055) / (bw - .055)), (x, w, h) => { if (art) cover(x, art, 0, 0, w, h); else plain(x, g.title, 0, 0, w, h); });
       const flat = (map, w, h, o) => { const geo = new T.PlaneGeometry(w, h); geos.push(geo); return mesh(geo, mat(new T.MeshBasicMaterial({ map, toneMapped: false, ...o })), 0, 0, 0, false); };
       const page = (map, w, h, o) => { const p = flat(map, w, h, o); p.geometry = leaf(w, h); geos.push(p.geometry); return p; };
       const faces = () => { const e = k.edge, a = page(print, bw - e.l - e.r, bh - e.t * 2), b = mesh(a.geometry, sheen, (e.l - e.r) / 2, 0, bd / 2 + .0022, false); a.position.set((e.l - e.r) / 2, 0, bd / 2 + .0012); a.renderOrder = 1; b.renderOrder = 2; return [a, b]; };
-      const spGeo = new T.PlaneGeometry(bd - .03, bh - ROUND * 2); geos.push(spGeo); const sp = mesh(spGeo, mat(gloss(solo ? realSpine(g.title, k, look2, m) : blockSpine(g.title, [], m, '#17181c'))), -bw / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1;
+      const spGeo = new T.PlaneGeometry(bd - .03, bh - .055); geos.push(spGeo); const sp = mesh(spGeo, mat(gloss(textureOf(spineOf(g, k, solo, m, art, line)))), -bw / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1;
       const makeDisc = (how) => { const q = new T.Group(), still = new T.Group(), R = .59, ring = (a, b, material, z, seg = 128) => { const geo = new T.RingGeometry(a, b, seg); geos.push(geo); return mesh(geo, material, 0, 0, z, false); };
         const body = new T.CylinderGeometry(R, R, .012, 128, 1, true); geos.push(body); const clear = mat(new T.MeshPhysicalMaterial({ color: '#dfe6f2', roughness: .08, clearcoat: 1, transparent: true, opacity: .34, side: T.DoubleSide, envMapIntensity: 1.4, depthWrite: false })), edge = mesh(body, clear, 0, 0, -.006, false); edge.rotation.x = Math.PI / 2;
         const print = ring(.226, .574, mat(new T.MeshBasicMaterial({ map: discArt(wide || art, g, discs, mine, m, how), toneMapped: false, side: T.DoubleSide })), 0); print.castShadow = true;
@@ -410,7 +472,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         const wrap = (node, w, h, name) => { const t = new T.Group(); t.add(node); extra.loose.push({ t, node, w, h, name }); };
         if (some.some((p) => !CARDS.includes(p))) wrap(makeDisc('plain'), 1.18, 1.18, 'disc'); oneCard(some.filter((p) => CARDS.includes(p))).forEach((p) => wrap(makeCard([p]), .606, .866, p + ' game card'));
       }
-      if (kind === 'still') { whole(); back = lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); if (first.turn) pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
+      if (kind === 'still') { whole(); back = lean ? null : lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); if (first.turn) pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
       if (!solo && first.lid) {
         const L = LID.night, tw = bw - L.narrow, pw = tw - L.rim, ph = L.th - L.rim, zf = bd * L.deep / 2, cw = Math.round(1240 * pw), ch = Math.round(cw * ph / pw), cap = L.near * 1240, some = flow(g.platforms), geo = tabGeo(tw, L.th, bd * L.deep, { r: .035, flare: .012 }), p = new T.Group(); geos.push(geo); p.position.y = top; p.add(mesh(geo, shell)); inner.add(p);
         const glow = flat(sheet(cw, ch, (x, w, h) => { x.beginPath(); x.roundRect(0, 0, w, h, 32); x.clip(); x.fillStyle = '#0f1116'; x.fillRect(0, 0, w, h); GLOW.night(x, w, h, spots(some, w, cap)); }), pw, ph, { transparent: true, depthWrite: false }), marks2 = flat(sheet(cw, ch, (x, w, h) => { const q = spots(some, w, cap), z = h * L.logo; q.at.forEach((o) => row(x, m, [o.p], o.x - q.cell / 2 + 14, (h - z) / 2, q.cell - 28, z)); }), pw, ph, { transparent: true, depthWrite: false });
@@ -585,14 +647,15 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
     if (room.x < w || room.y < h) { room.set(Math.max(room.x, w), Math.max(room.y, h)); r.setSize(room.x, room.y, false); }
     r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.setScissorTest(true); r.render(scene, camera); const x = canvas.getContext('2d'); return () => { x.clearRect(0, 0, w, h); x.drawImage(r.domElement, 0, room.y - h, w, h, 0, 0, w, h); };
   };
-  // angle: how far it is turned. out: how far the disc or card has slid out, 0 to 1.
-  function paint(canvas, item, { angle = .4, out = 0, lift = 0 } = {}) {
-    const w = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)), h = Math.round(w / ratio); if (!w) return;
+  // angle: how far it is turned. out: how far the disc or card has slid out, 0 to 1. sharp: the most pixels drawn for each one on the page (a small picture can afford more).
+  // ground: 0 leaves out the shadow on the floor, for a case that stands on something of its own.
+  function paint(canvas, item, { angle = .4, out = 0, lift = 0, sharp = 2, ground = 1 } = {}) {
+    const w = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, sharp)), h = Math.round(w / ratio); if (!w) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const { group, disc } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1);
     if (item.scale) { item.pose?.(out); group.scale.setScalar(item.scale); group.position.set(item.shift, lift - H / 2 * (1 - item.scale), 0); }
     if (disc) { const c = disc.userData.card; disc.position.set((c ? .5 : .3) + out * (c ? .46 : .42), c ? .3 : 0, 0); if (!c) disc.rotation.z = -out * 1.6; group.scale.setScalar(.86); group.position.x = -.1 - out * .13; group.position.y = lift - H * .07; }
-    scene.add(group); const put = shoot(w, h, cam, canvas); scene.remove(group); put();
+    floor.material.opacity = .45 * ground; scene.add(group); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; put();
   }
   // The same box, drawn over the whole window. `view` is where a card's own canvas would sit, so it starts exactly in place.
   function stage(canvas, item, { angle = 0, out = 0, open = 0, lift = 0, view, ground = 0 }) {
@@ -603,6 +666,8 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   // Where the case sits inside its picture when it faces straight ahead, so a card can be exactly as big as the case.
   const frame = (f) => { const v = { x: 0, y: 0, w: 1 }, a = spot(v, -f.w / 2, f.h - H / 2, f.d / 2), b = spot(v, f.w / 2, -H / 2, f.d / 2); return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; };
   const spot = (view, x, y, z = 0) => { cam.updateMatrixWorld(); const v = new T.Vector3(x, y, z).project(cam); return { x: view.x + (v.x + 1) / 2 * view.w, y: view.y + (1 - v.y) / 2 * view.w / ratio }; };
+  // A case turned by `angle`: the box around it in its picture, in widths of the picture. Cases turned to show their spines are laid out with it.
+  const turned = (f, angle) => { const c = Math.cos(angle), s = Math.sin(angle), v = { x: 0, y: 0, w: 1 }, pts = []; for (const x of [-f.w / 2, f.w / 2]) for (const y of [-H / 2, f.h - H / 2]) for (const z of [-f.d / 2, f.d / 2]) pts.push(spot(v, x * c + z * s, y, z * c - x * s)); const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y); return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }; };
   const seatOf = (view, node) => { node.updateWorldMatrix(true, false); const v = node.getWorldPosition(new T.Vector3()), k = node.getWorldScale(new T.Vector3()).x, a = spot(view, v.x, v.y, v.z), b = spot(view, v.x + 1, v.y, v.z); return { x: a.x, y: a.y, px: (b.x - a.x) * k }; };
   // One loose disc or card. The square canvas shows 1.5 units, so there is room to tilt.
   const near2 = new T.PerspectiveCamera(22, 1, .1, 20); near2.position.z = .75 / Math.tan(11 * Math.PI / 180);
@@ -616,5 +681,5 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   const free = (item) => { if (old.includes(item)) return; old.push(item); if (old.length > 3) drop2(old.shift()); };
   // The browser can take 3D away at any time. Pages ask before trusting a picture.
   const lost = () => r.getContext().isContextLost(), end = () => r.dispose();
-  return { lost, end, build, paint, stage, spot, frame, seatOf, loose, free };
+  return { lost, end, build, paint, stage, spot, frame, turned, seatOf, loose, free };
 }
