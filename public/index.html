@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Amp’d</title>
-<meta name="apple-mobile-web-app-title" content="Amp’d">
+<title>Hype’d</title>
+<meta name="apple-mobile-web-app-title" content="Hype’d">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,7 +20,7 @@ h1,h2,h3,p{margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header{position:relative;z-index:2;display:flex;gap:28px;align-items:center;padding:20px var(--pad);height:84px}
 header button{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-size:18px;font-weight:600;color:#A9A0B8;white-space:nowrap;transition:color .2s}header button:is(:hover,[aria-pressed=true]){color:#FBF5FF}
-header button svg{width:22px;height:22px;flex:none}#who i{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:50%;background:#FBF5FF;color:#08070B;font-style:normal;font-size:15px}
+header button svg{width:22px;height:22px;flex:none}#who .pl.in{width:28px;height:28px}
 .find{flex:1;min-width:0;min-height:44px;padding:0 16px 0 44px;border:0;border-radius:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E9E4F0' stroke-width='2.200' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 15px 50%/20px no-repeat rgba(58,51,70,.94);transition:background-color .15s}.find:hover,.find:focus{background-color:rgba(80,71,96,.9)}.find::placeholder{color:#E9E4F0;opacity:1}
 .lead{position:relative;margin-top:-84px;height:clamp(500px,46vw,680px);display:flex;align-items:flex-end;padding:0 var(--pad) 12px;overflow:hidden}
 .lead[hidden]{display:none}
@@ -72,13 +72,13 @@ section.row{margin-top:60px}
 .card.away .box{opacity:.45;transition:opacity .2s}.card.away:hover .box,.card.away:focus-within .box{opacity:1}
 /* the end of a shortened row */.rest{flex:none;align-self:center;display:flex;align-items:center;gap:6px;min-height:52px;padding:0 20px;border-radius:12px;background:#211C2B;color:#fff;font:800 13px/1 var(--loud);font-stretch:86%;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;text-decoration:none}
 .unhide{min-height:44px;margin-top:8px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.38);font-size:15px;font-weight:600}
-.toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:50;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:5px 5px 5px 18px;border-radius:14px;background:var(--volt);color:#fff;font:800 13px/1.2 var(--loud);font-stretch:86%;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 8px 30px rgba(0,0,0,.5)}.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toast button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:#08070B;color:#fff;letter-spacing:inherit;text-transform:inherit}.toast :focus-visible{outline-color:#fff}
+.toast{position:fixed;left:16px;right:16px;bottom:24px;width:fit-content;margin:0 auto;z-index:50;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 18px;border-radius:14px;background:var(--volt);color:#fff;font:800 13px/1.2 var(--loud);font-stretch:86%;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 8px 30px rgba(0,0,0,.5)}.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toast button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:#08070B;color:#fff;letter-spacing:inherit;text-transform:inherit}.toast :focus-visible{outline-color:#fff}
 .save[aria-pressed=true]{background:#FBF5FF;color:#08070B;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .card h3{margin-top:11px;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
 .card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}
 .note{padding:0 var(--pad);color:var(--soft);max-width:46em}.note.pad{margin-top:20px}
 @media(max-width:760px){.lead{height:580px;padding-bottom:72px}.ctl{left:var(--pad);right:var(--pad);bottom:8px}.ctl .dots{margin-right:auto;order:-1}.ctl .dots button{width:32px}.dots i{width:26px}.ctl .step{display:none}}
-@media(max-width:600px){header{gap:16px}#who i{width:24px;height:24px;font-size:13px}}
+@media(max-width:600px){header{gap:16px}#who .pl.in{width:24px;height:24px}}
 @media(prefers-reduced-motion:reduce){.lead .art{transition:none}.lead.play .dots [aria-current] i::after{animation:none}}
 /* game page */
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;margin-bottom:14px}
@@ -108,7 +108,7 @@ section.row{margin-top:60px}
 .svc{display:flex;flex-wrap:wrap;gap:5px}.svc span{padding:3px 8px;border-radius:5px;background:rgba(8,7,11,.82);color:#FBF5FF;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
 .box .svc{position:absolute;left:8px;top:8px;right:8px;pointer-events:none}.lead .svc{margin-bottom:10px}.lead .svc span,.facts .svc span{background:#FBF5FF;color:#08070B;font-size:14px;line-height:20px;padding:3px 10px}.facts .svc{margin-top:5px}
 /* setup */
-.me{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;padding:20px var(--pad) 0}.me>:first-child{flex:1 1 260px}.me h2{font:900 clamp(34px,5vw,56px)/1 var(--loud);font-stretch:112%;letter-spacing:0;text-transform:uppercase}.me p{margin-top:6px;color:var(--soft)}.me .btn{margin:0}.me .acts{display:flex;flex-wrap:wrap;gap:10px;margin:0}
+.me{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;padding:20px var(--pad) 0}.me>:first-child{flex:1 1 260px;display:flex;align-items:center;gap:16px;min-width:0}.me>:first-child>div{min-width:0}.me-pic{--d:64px;flex:none;display:grid;place-items:center;width:var(--d);height:var(--d);border-radius:50%;box-shadow:inset 0 0 0 2px rgba(214,208,223,.3);color:#D6D0DF}.me-pic .pl{width:calc(var(--d)*.6);height:calc(var(--d)*.6)}.me-pic.in{box-shadow:none}.me-pic .pl.in{width:var(--d);height:var(--d)}@media(min-width:900px){.me-pic{--d:80px}}.me h2{font:900 clamp(34px,5vw,56px)/1 var(--loud);font-stretch:112%;letter-spacing:0;text-transform:uppercase}.me p{margin-top:6px;color:var(--soft);overflow-wrap:anywhere}.me .btn{margin:0}.me .acts{display:flex;flex-wrap:wrap;gap:10px;margin:0}
 /* the shelf: every item brings its own piece of the plank, so a second row gets one too */
 @media(max-width:600px){.me{padding-right:max(var(--pad),var(--side))}.me .btn{padding:0 17px}}
 /* the quick panel: every preference, over whatever you are looking at */
@@ -194,10 +194,10 @@ h2[data-loud] .row{display:block;white-space:nowrap}h2[data-loud] .w,.sw{display
 h2[data-loud] i,.sw i{display:inline-block;font-style:normal;font-variation-settings:'wdth' var(--wd,100),'wght' var(--wg,800)}h2[data-loud] .sp,.sw .sp{white-space:pre}
 h2[data-loud] i{transition:font-variation-settings .4s cubic-bezier(.3,1.5,.5,1) var(--late,0s)}h2[data-loud].snap i{transition:none}
 p.eye .sw{font-size:1.32em;line-height:.9;letter-spacing:.01em;color:#FBF5FF}
-/* Amp'd. The word gets louder as you read it: each letter is wider and heavier than the last, and the pixel bolt is its apostrophe. */
+/* Hype'd. The word gets louder as you read it: each letter is wider and heavier than the last, and the pixel bolt is its apostrophe. */
 .am{display:inline-flex;align-items:baseline;flex:none;font:900 1em/.8 var(--loud);text-transform:uppercase;text-decoration:none;white-space:nowrap;color:#FBF5FF}.am span{display:inline-block;transition:font-variation-settings .4s cubic-bezier(.3,1.5,.5,1)}
 .am svg{flex:none;align-self:flex-start;width:auto;height:.6em;margin:0 .012em 0 .03em;fill:var(--lit)}
-header>.am{font-size:31px;width:3.56em;padding:10px 0;margin-right:2px}
+header>.am{font-size:31px;width:3.9em;padding:10px 0;margin-right:2px}
 /* the dial: ten steps around the bolt. The lit ones are a game's volume, and at ten it all goes white-hot. */
 .dial{display:block;flex:none;overflow:visible}.dial rect{fill:var(--dim);transition:fill .22s}.dial rect.on,.dial path{fill:var(--lit)}.dial path{transition:fill .22s}.dial.max rect.on,.dial.max path{fill:#FBF5FF}
 header button .dial{width:28px;height:28px;transition:opacity .2s}header button[aria-pressed=false] .dial{opacity:.72}
@@ -208,12 +208,13 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 .lead .amp::before{content:"";position:absolute;z-index:-1;left:50%;top:52px;width:230px;height:230px;translate:-50% -50%;background:radial-gradient(closest-side,rgba(8,7,11,.62),rgba(8,7,11,0))}
 .lead .glow{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(60% 70% at 88% 74%,rgba(194,123,255,.5),rgba(138,28,255,0) 70%);opacity:0;transition:opacity .4s}.lead.max .glow{opacity:1}
 /* beside a game's own buttons */
-.btn[data-keep]{padding-left:16px}.btn[data-keep] svg{margin-right:5px}/* hype goes both ways: a minus and a plus beside every dial */
+.btn[data-keep]{padding-left:16px}.btn[data-keep] svg{margin-right:5px}.btn[data-keep] span,.dk-keep span{max-width:170px;overflow:hidden;text-overflow:ellipsis;line-height:1.5}.btn[data-keep] .ed,.dk-keep .ed{display:flex;flex:none;opacity:.55}.btn[data-keep] .ed{margin-left:9px}.btn[data-keep] .ed svg{margin:0;font-size:15px}/* hype goes both ways: a minus and a plus beside every dial */
 .amp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .amp .st{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color:inherit;background:color-mix(in oklab,currentColor 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,currentColor 32%,transparent);transition:opacity .2s,scale .15s,background-color .2s}
 .amp .st::after{content:"";position:absolute;inset:-6px}.amp .st svg{width:16px;height:16px;margin:0}.amp .st:active{scale:.86}.amp .st[aria-disabled=true]{opacity:.32}.amp .st:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media(hover:hover){.amp .st:not([aria-disabled=true]):hover{background:color-mix(in oklab,currentColor 22%,transparent)}}
 .facts dd small{display:block;margin-top:4px;color:var(--soft);font-size:13px;font-weight:400;line-height:1.35}
+.facts .hy-n{display:inline-flex;align-items:center;gap:6px}.facts .hy-n svg{flex:none;width:15px;height:16px;overflow:visible;color:var(--glow)}.facts .hy-n path{fill:none;stroke:currentColor;stroke-width:2}.facts .hy-n.gave path{fill:currentColor}
 /* On a game's page hype is a bar of its own: always volt purple, whatever colours the page took from the cover. Ten cells light as you give, and at ten it goes white-hot. */
 .amp.bar{position:relative;display:flex;align-items:center;gap:10px;flex:0 1 400px;min-height:48px;padding:0 7px;border-radius:12px;overflow:hidden;background:var(--volt);color:#fff;box-shadow:0 0 0 1px rgba(194,123,255,.55),0 8px 26px -6px rgba(147,39,255,.8);font:800 14px/1 var(--loud);font-stretch:88%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .3s,color .3s,box-shadow .3s}
 .amp.bar .what{display:flex;align-items:center;gap:6px}.amp.bar .bolt{flex:none;width:17px;height:19px;fill:currentColor}
@@ -276,6 +277,13 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 /* the page is not zoomed by a pinch or a double tap */
 html{touch-action:pan-x pan-y}
 .deck,.upper{display:none}
+.vt{--fill-t:0s}
+/* on wide screens the nav stays at the top while the page scrolls on beneath it. Once the page has moved, it floats on a plate of the same frosted glass as the bar on phones */
+@media(min-width:601px){body>header,.opening-now body>header{position:sticky;top:env(safe-area-inset-top,0px);z-index:48}.opening-now body>header{z-index:61}
+body{padding-top:env(safe-area-inset-top,0px)}.lead{margin-top:calc(-84px - env(safe-area-inset-top,0px))}.game{margin-top:calc(-84px - env(safe-area-inset-top,0px));padding-top:calc(104px + env(safe-area-inset-top,0px))} /* installed on a wide screen the page runs under the status bar: the nav and the words step down, the pictures still reach the top */
+@media(max-width:760px){.game{padding-top:calc(92px + env(safe-area-inset-top,0px))}}
+body>header::before{content:"";position:absolute;inset:11px calc(var(--pad) - 20px);z-index:-1;border-radius:31px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7);opacity:0;transition:opacity .28s,background-color var(--fill-t,.25s);pointer-events:none}
+.down body>header::before{opacity:1}.vt body>header::before{background-color:rgba(26,22,35,.9)}}
 /* on phones the nav floats at the bottom, within reach of a thumb: three pieces of frosted glass, together in the middle, and the page scrolls on beneath them, down to the edge of the screen. --lift raises it above the keyboard */
 @media(max-width:600px){body{--low:max(12px,calc(env(safe-area-inset-bottom) - 8px));--dock:calc(54px + var(--low));padding-top:env(safe-area-inset-top);padding-bottom:calc(var(--dock) + 40px)}
 body>header,.opening-now body>header{position:fixed;inset:auto 0 var(--low);z-index:63;height:54px;gap:8px;justify-content:center;padding:0 12px;pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
@@ -286,32 +294,35 @@ body>header>*{pointer-events:auto}
 .tabs button{justify-content:center;gap:0;min-width:44px;padding:0 10px;font-size:16px;color:#D6D0DF}.tabs button svg{width:24px;height:24px}.tabs .dial rect{fill:rgba(251,245,255,.3)}.tabs .dial rect.on,.tabs .dial path{fill:#D8B4FF}.tabs button[aria-pressed=false] .dial{opacity:.86}
 .tabs button span{max-width:0;overflow:hidden;opacity:0;transition:max-width .28s ease-out,margin .28s ease-out,opacity .2s}.tabs button[aria-pressed=true] span{max-width:90px;margin:0 4px 0 7px;opacity:1}
 /* the search is a round button until you tap it; then it opens across the bar, and the tabs give it room */
-.find{order:3;flex:0 1 54px;min-width:54px;padding:0;-webkit-appearance:none;appearance:none;background-position:17px 50%;color:transparent;cursor:pointer;transition:flex-grow .34s cubic-bezier(.3,.8,.2,1),flex-basis .34s,min-width .34s,margin .34s,opacity .2s,background-color .15s,box-shadow .2s}
+.find{order:3;flex:0 1 54px;min-width:54px;padding:0;-webkit-appearance:none;appearance:none;background-position:17px 50%;color:transparent;cursor:pointer;transition:flex-grow .34s cubic-bezier(.3,.8,.2,1),flex-basis .34s,min-width .34s,margin .34s,opacity .2s,background-color var(--fill-t,.15s),box-shadow .2s}
 .find::placeholder{color:transparent}
 .find:focus,.find:not(:placeholder-shown){flex-grow:1;padding:0 16px 0 46px;color:#FBF5FF;cursor:text}.find:focus::placeholder{color:#B5ADC2}
 .find:is(:hover,:focus),.themed .find:is(:hover,:focus){background-color:rgba(46,39,60,.62)}.find:focus-visible{outline:0;box-shadow:inset 0 0 0 1.5px rgba(251,245,255,.5),0 10px 26px -10px rgba(0,0,0,.7)}
 body>header:has(.find:focus,.find:not(:placeholder-shown)) .tabs button span{max-width:0;margin:0;opacity:0}
-/* a game's own buttons join the bar while its page is open and the ones on the page are out of sight: hype in the bar, and the library button on a row of its own above it */
-.deck{order:2;display:flex;align-items:center;gap:6px;flex:none;max-width:0;margin-left:-8px;padding:0;overflow:hidden;opacity:0;visibility:hidden;white-space:nowrap;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .2s,visibility 0s .34s}
-.deck.on{max-width:220px;margin-left:0;padding:0 5px;opacity:1;visibility:visible;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .24s .08s,visibility 0s}
+/* while one page changes into the next, the browser shows pictures of both, and on an iPhone those pictures leave the frosting out. For that moment the glass is filled in, so the bar does not flash clear. The fill arrives at once and eases off after (--fill-t) */
+.tabs{transition:background-color var(--fill-t,.25s)}.vt :is(.tabs,.deck,.find,.themed .find:is(:hover,:focus)),.vt .upper .dk-keep:not([data-on=true]){background-color:rgba(26,22,35,.9)}
+/* a game's own buttons join the bar while its page is open and the ones on the page are out of sight: hype in the bar, and the add button floating over the bar's right end */
+.deck{order:2;display:flex;align-items:center;gap:6px;flex:none;max-width:0;margin-left:-8px;padding:0;overflow:hidden;opacity:0;visibility:hidden;white-space:nowrap;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .2s,visibility 0s .34s,background-color var(--fill-t,.25s)}
+.deck.on{max-width:220px;margin-left:0;padding:0 5px;opacity:1;visibility:visible;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .24s .08s,visibility 0s,background-color var(--fill-t,.25s)}
 body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{max-width:0;margin-left:-8px;padding:0;opacity:0;visibility:hidden}
 .deck button{min-width:0;min-height:0}
+/* .upper is a seat of no width at the end of the bar, so the button over it lines up with the bar's right end however wide the bar is */
 body>header>.upper{position:absolute;left:0;right:0;bottom:calc(100% + 8px);display:flex;justify-content:center;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s,transform .34s cubic-bezier(.3,.8,.2,1),visibility 0s .34s}
 body>header>.upper.on{opacity:1;visibility:visible;transform:none;transition:opacity .24s .08s,transform .34s cubic-bezier(.3,.8,.2,1) .08s,visibility 0s}
 body>header:has(.find:focus,.find:not(:placeholder-shown))>.upper{opacity:0;visibility:hidden;transform:translateY(10px)}
-.upper .dk-keep{pointer-events:auto;gap:9px;min-height:0;height:46px;padding:0 20px 0 15px;border-radius:23px;font:800 13px/1 var(--loud);font-stretch:88%;letter-spacing:.05em;text-transform:uppercase;color:#FBF5FF;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7);transition:background-color .2s,color .2s,scale .15s}
-.upper .dk-keep:active{scale:.95}.upper .dk-keep[data-on=true]{background-color:#FBF5FF;color:#08070B;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 10px 26px -10px rgba(0,0,0,.7)}.upper .dk-keep svg{width:20px;height:20px}
+.upper .dk-keep{white-space:nowrap;pointer-events:auto;gap:9px;min-height:0;height:46px;padding:0 20px 0 15px;border-radius:23px;font:800 13px/1 var(--loud);font-stretch:88%;letter-spacing:.05em;text-transform:uppercase;color:#FBF5FF;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7);transition:background-color var(--fill-t,.2s),color .2s,scale .15s}
+.upper .dk-keep:active{scale:.95}.upper .dk-keep[data-on=true]{background-color:#FBF5FF;color:#08070B;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 10px 26px -10px rgba(0,0,0,.7)}.upper .dk-keep svg{width:20px;height:20px}.upper .dk-keep .ed svg{width:15px;height:15px}.upper .dk-keep[data-on=true]{padding-right:16px}
 .deck .amp.bar{flex:none;gap:4px;height:44px;min-height:0;padding:0 4px;border-radius:22px;box-shadow:0 0 0 1px rgba(194,123,255,.55)}.deck .amp.bar .st{width:36px;height:36px}
 .deck .amp.bar .what{gap:0;font-size:0;letter-spacing:0}.deck .amp.bar .cells{display:none}.deck .amp.bar em{flex:none;min-width:36px;text-align:center}
 /* narrower phones: everything sits a little closer, and on the very smallest the search steps aside for hype */
 @media(max-width:400px){body>header,.opening-now body>header{gap:6px;padding:0 10px}.tabs{padding:0 4px}.deck{gap:5px;margin-left:-6px}.deck.on{padding:0 4px}body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{margin-left:-6px}
 .deck .amp.bar{gap:3px}.deck .amp.bar .st{width:33px;height:33px}.deck .amp.bar em{min-width:32px}}
 @media(max-width:330px){body>header:has(.deck.on) .find:placeholder-shown:not(:focus){flex-basis:0;min-width:0;margin-left:-6px;opacity:0;visibility:hidden}}
-.lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{bottom:calc(var(--dock) + 14px);z-index:64;transition:bottom .34s cubic-bezier(.3,.8,.2,1)}body:has(#upper.on) .toast{bottom:calc(var(--dock) + 68px)}}
+.lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:12px;right:calc(var(--side) + 12px);z-index:64}.toast span{white-space:normal;text-wrap:balance} /* on phones the toast is at the top, clear of the buttons at the bottom and of the Duo's clock strip; a long one takes a second line instead of being cut */}
 </style>
 </head>
 <body>
-<header><h1 class="sr">Amp’d</h1><a class="am" href="#/" aria-label="Amp’d, to Discover"><span style="font-variation-settings:'wdth' 60,'wght' 400">A</span><span style="font-variation-settings:'wdth' 88,'wght' 620">M</span><span style="font-variation-settings:'wdth' 118,'wght' 800">P</span><svg viewBox="1 0 22 24" aria-hidden="true"><path d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span style="font-variation-settings:'wdth' 150,'wght' 900">D</span></a><button data-view="discover" aria-pressed="true"><svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true"><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-135)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-105)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-75)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-45)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(45)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(75)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(105)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(135)"/><path transform="translate(-15.6 -15.6) scale(1.3)" d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span>Discover</span></button><div class="deck" id="deck" role="group" aria-label="Hype for this game"></div><div class="upper" id="upper"></div><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
+<header><h1 class="sr">Hype’d</h1><a class="am" href="#/" aria-label="Hype’d, to Discover"><span style="font-variation-settings:'wdth' 60,'wght' 400">H</span><span style="font-variation-settings:'wdth' 80,'wght' 540">Y</span><span style="font-variation-settings:'wdth' 102,'wght' 680">P</span><span style="font-variation-settings:'wdth' 126,'wght' 800">E</span><svg viewBox="1 0 22 24" aria-hidden="true"><path d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span style="font-variation-settings:'wdth' 150,'wght' 900">D</span></a><button data-view="discover" aria-pressed="true"><svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true"><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-135)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-105)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-75)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-45)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(45)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(75)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(105)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(135)"/><path transform="translate(-15.6 -15.6) scale(1.3)" d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span>Discover</span></button><div class="deck" id="deck" role="group" aria-label="Hype for this game"></div><div class="upper" id="upper"></div><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.4a1 1 0 1 0 0 2 1 1 0 0 0 0-2M12 7.1a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6M6 9a6 6 0 0 1 12 0M5.5 8h1v3.5h-1zM17.5 8h1v3.5h-1zM6 12v.5a2.2 2.2 0 0 0 2.2 2.2h1.3M4.75 21.5C5.45 18.98 8.38 17.8 12 17.8s6.55 1.18 7.25 3.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
 <script>/* on phones the two tabs share one capsule of the floating bar */(() => { const h = document.querySelector('header'), t = document.createElement('div'), q = matchMedia('(max-width:600px)'), a = h.querySelector('[data-view=discover]'), b = h.querySelector('#who'), d = h.querySelector('#deck'); t.className = 'tabs'; const seat = () => { if (q.matches) { t.append(a, b); h.insertBefore(t, d); } else { h.insertBefore(a, d); h.append(b); t.remove(); } }; seat(); q.addEventListener('change', seat); })();</script>
 <div id="quick" popover aria-label="Preferences" role="dialog"></div>
 <section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
@@ -323,14 +334,20 @@ body>header:has(.find:focus,.find:not(:placeholder-shown))>.upper{opacity:0;visi
 <script>
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (k.startsWith('on')) n[k] = v; else n.setAttribute(k, v); } n.append(...kids.filter((x) => x != null && x !== false)); return n; };
-const mark = (on) => icon(on ? 'M5 12.5l4.500 4.500L19 7.500' : 'M12 5v14M5 12h14'); // a plus adds a game, a tick means it is in your library
+const mark = (on) => icon(on ? 'M5 12.5l4.500 4.500L19 7.500' : 'M12 5v14M5 12h14'); // a plus adds a game, a tick means it is on one of your lists
 const arrow = () => { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return t.content.firstChild; };
-/* ---------- Amp'd: the wordmark, the dial, and how loud a title speaks ---------- */
+/* ---------- Hype'd: the wordmark, the dial, and how loud a title speaks ---------- */
 const BOLT = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
 const built = (s) => { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstChild; };
+// The default avatar is a player: a head wearing a headset with its microphone. In outline while signed out, filled in on a disc once signed in.
+const PLAYER = ['M12 8.4a1 1 0 1 0 0 2 1 1 0 0 0 0-2M12 7.1a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6M6 9a6 6 0 0 1 12 0M5.5 8h1v3.5h-1zM17.5 8h1v3.5h-1zM6 12v.5a2.2 2.2 0 0 0 2.2 2.2h1.3M4.75 21.5C5.45 18.98 8.38 17.8 12 17.8s6.55 1.18 7.25 3.7', 'M12 5.5a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 0 1 0-7.4zM5.2 8.9a6.8 6.8 0 0 1 13.6 0H17a5 5 0 0 0-10 0zM6 6.5h1A1.5 1.5 0 0 1 8.5 8v2.5A1.5 1.5 0 0 1 7 12H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5zM17 6.5h1A1.5 1.5 0 0 1 19.5 8v2.5A1.5 1.5 0 0 1 18 12h-1a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 17 6.5zM7.3 11.8v.8a1.4 1.4 0 0 0 1.4 1.4h.5v1.6h-.5a3 3 0 0 1-3-3v-.8zM9.1 13.65h.8a1.15 1.15 0 0 1 0 2.3h-.8a1.15 1.15 0 0 1 0-2.3zM4.54 21.4C5.14 18.32 7.82 17 12 17s6.86 1.32 7.46 4.4A12 12 0 0 1 4.54 21.4z'];
+const player = (inn) => built(inn ? '<svg class="pl in" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#342E40"/><path d="' + PLAYER[1] + '" fill="#FBF5FF"/></svg>' : '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="' + PLAYER[0] + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+// Until the account has answered, go by whether this browser was signed in last time, so the avatar does not change a moment after the page opens.
+const signedIn = () => { const a = window.account; if (a?.known?.()) return !!a.user(); try { return !!localStorage.getItem('game-tracker-account'); } catch { return false; } };
+if (signedIn()) $('#who').firstElementChild.replaceWith(player(true));
 // Each letter is wider and heavier than the one before it, and the pixel bolt is the apostrophe.
-const WORD = [['A', 60, 400], ['M', 88, 620], ['P', 118, 800], ['D', 150, 900]];
-const wordmark = () => built('<span class="am" role="img" aria-label="Amp’d">' + WORD.map(([c, w, g], i) => (i === 3 ? '<svg viewBox="1 0 22 24" aria-hidden="true"><path d="' + BOLT + '"/></svg>' : '') + `<span aria-hidden="true" style="font-variation-settings:'wdth' ${w},'wght' ${g}">${c}</span>`).join('') + '</span>');
+const WORD = [['H', 60, 400], ['Y', 80, 540], ['P', 102, 680], ['E', 126, 800], ['D', 150, 900]];
+const wordmark = () => built('<span class="am" role="img" aria-label="Hype’d">' + WORD.map(([c, w, g], i) => (i === WORD.length - 1 ? '<svg viewBox="1 0 22 24" aria-hidden="true"><path d="' + BOLT + '"/></svg>' : '') + `<span aria-hidden="true" style="font-variation-settings:'wdth' ${w},'wght' ${g}">${c}</span>`).join('') + '</span>');
 // Its one move: squash to a whisper, then swell back one letter after the other.
 function pump(w) {
   if (calm.matches) return; const l = [...w.querySelectorAll('span')];
@@ -433,7 +450,7 @@ const day = (g) => new Date(g.date + 'T00:00:00Z');
 const left = (g) => Math.round((day(g) - today) / 864e5);
 const nice = (g, long) => g.date ? day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(long ? { weekday: 'short' } : {}), ...(day(g).getUTCFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }) : g.dateText || 'Date to be announced';
 const inDays = (n) => n <= 0 ? 'out today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days';
-// Hidden games are left out of every list and kept under Hidden in My page. A game is either saved or hidden, never both: hiding a saved game takes it off the list.
+// Hidden games are left out of every list and kept under Hidden in My page. A game is either saved or hidden, never both: hiding a saved game takes it off your lists.
 const isHidden = (id) => (setup.hidden || []).some((h) => h.id === id);
 const KEEP = ['id', 'title', 'date', 'dateText', 'poster', 'wide', 'platforms', 'ps', 'esrb', 'url'];
 async function hide(g, on = true, kept) {
@@ -447,8 +464,8 @@ function options(from, g, own) {
   if (from === shut.from && Date.now() - shut.at < 400) { shut.from = null; return; } // that same click just closed it
   const sell = shops(g), hidden = isHidden(g.id), pick = (icon, text, act) => el('button', { role: 'menuitem', onclick: () => { menu.hidePopover(); act(); } }, icon, text);
   const menu = el('div', { class: 'menu', popover: 'auto', role: 'menu', 'aria-label': 'Options for ' + g.title },
-    own ? null : pick(mark(lib[g.id]), lib[g.id] ? 'Remove from my library' : ADD, () => save(g)), lib[g.id] && window.lists ? pick(icon('M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8'), 'Lists and version', () => window.lists.sheet(g)) : null,
-    pick(hidden ? eye() : eyeOff(), hidden ? 'Unhide this game' : 'Hide this game', async () => { const kept = lib[g.id]; if (kept) { await save(g); if (lib[g.id]) return; } hide(g, !hidden, kept); }),
+    own || lib[g.id] ? null : pick(mark(false), 'Add to list', () => save(g)), !own && lib[g.id] && window.lists ? pick(icon('M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8'), 'Lists and version', () => window.lists.sheet(g)) : null, !own && lib[g.id] ? pick(icon(CROSS), 'Remove from my lists', () => save(g)) : null,
+    pick(hidden ? eye() : eyeOff(), hidden ? 'Unhide this game' : 'Hide this game', async () => { const kept = lib[g.id]; if (kept) { await save(g, true); if (lib[g.id]) return; } hide(g, !hidden, kept); }),
     ...(own || !sell.length ? [] : [el('div', { class: 'cap', role: 'presentation' }, 'Open in'), ...sell.map((x) => el('a', { role: 'menuitem', href: x.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open in ' + x.name, onclick: () => menu.hidePopover() }, el('i', {}, svgUse(x.icon)), x.name))]));
   popUp(menu, from);
 }
@@ -464,12 +481,13 @@ function popUp(menu, from) {
   menu.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') shut = { from: from.matches(':active, :hover') ? from : null, at: Date.now() }; });
 }
 let toastEnd;
-const leave = (n) => { if (!n || n.leaving) return; n.leaving = true; if (calm.matches) return n.remove(); n.animate([{}, { opacity: 0, transform: 'translateY(16px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(() => n.remove(), () => n.remove()); };
+const toastFrom = () => `translateY(${matchMedia('(max-width:600px)').matches ? -16 : 16}px)`; // on phones the toast is at the top, and comes and goes that way
+const leave = (n) => { if (!n || n.leaving) return; n.leaving = true; if (calm.matches) return n.remove(); n.animate([{}, { opacity: 0, transform: toastFrom() }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(() => n.remove(), () => n.remove()); };
 function toast(text, undo, name = 'Undo') {
   document.querySelectorAll('.toast').forEach(leave); clearTimeout(toastEnd);
   const t = el('div', { class: 'toast', role: 'status' }, el('span', { style: undo ? null : 'padding:11px 14px 11px 0' }, text), undo ? el('button', { onclick: () => { leave(t); undo(); } }, name) : null);
   document.body.append(t); const end = () => { toastEnd = setTimeout(() => t.matches(':hover,:focus-within') ? end() : leave(t), undo ? 7000 : 3500); }; end();
-  if (!calm.matches) t.animate([{ opacity: 0, transform: 'translateY(16px)' }, {}], { duration: 220, easing: 'ease-out' });
+  if (!calm.matches) t.animate([{ opacity: 0, transform: toastFrom() }, {}], { duration: 220, easing: 'ease-out' });
 }
 // Keeps a game, or lets it go. The page changes at once; several changes in a row are sent one after the other.
 let sending = Promise.resolve(), waiting = 0; const touched = new Set();
@@ -483,19 +501,50 @@ function put(game, saved) {
     return ok;
   });
 }
-// Every button that shows whether this game is kept.
-const ADD = 'Add to my library', keepKids = (on) => [mark(on), on ? 'In library' : 'Add to library'], tapKeep = (g) => lib[g.id] && window.lists ? window.lists.sheet(g) : save(g);
-const saveName = (g) => lib[g.id] ? (window.lists ? 'Lists and version of ' : 'Remove ') + g.title : 'Save ' + g.title;
-function marks(id) {
-  const on = !!lib[id];
-  document.querySelectorAll(`[data-save="${id}"]`).forEach((b) => { if (b.getAttribute('aria-pressed') === String(on)) return; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', saveName(whole(id) || { id, title: '' })); b.replaceChildren(mark(on)); if (!calm.matches && b.offsetParent) b.firstChild.animate([{ scale: .4, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,1.4,.4,1)' }); });
-  document.querySelectorAll(`[data-keep="${id}"]`).forEach((b) => { if (b.dataset.on === String(on)) return; b.dataset.on = on; b.setAttribute('aria-label', saveName(whole(id) || { id, title: '' })); b.replaceChildren(...keepKids(on)); if (!calm.matches) b.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }); });
+// Lists stand on their own: Library is a list like any other, and a game is kept by being on at least one of them. Until version 2 every kept game was in
+// "My library" and lists were picked from it. So the first time, Library is made, every game kept so far goes on it, and the starting lists that are missing are added.
+const STARTING = [['library', 'Library'], ['watchlist', 'Watchlist'], ['played', 'Played']];
+function upgraded(s, games) {
+  const had = s.lists || [], has = ([id, name]) => had.some((l) => l.id === id || l.name.trim().toLowerCase() === name.toLowerCase());
+  const lists = [...(has(STARTING[0]) ? [] : [{ id: 'library', name: 'Library' }]), ...had, ...STARTING.slice(1).filter((x) => !has(x)).map(([id, name]) => ({ id, name }))];
+  const home = (lists.find((l) => l.id === 'library') || lists.find((l) => l.name.trim().toLowerCase() === 'library')).id;
+  return { setup: { ...s, lists, v: 2 }, moved: Object.entries(games).filter(([, g]) => !(g.lists || []).includes(home)).map(([id, g]) => ({ ...g, id, lists: [...new Set([home, ...(g.lists || [])])] })) };
 }
-async function save(g) {
-  const saved = !lib[g.id];
-  if (!await put({ ...(whole(g.id) || g), lists: g.lists || [], own: g.own || [] }, saved)) return;
+// This device's own copy: shown at once, and written in the background. An account's copy is brought up to date in account.js, from what the account itself holds.
+let modern = null;
+function modernize() {
+  if (setup.v === 2) return modern || Promise.resolve(false);
+  const up = upgraded(setup, lib), post = (u, b) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => { if (!r.ok) throw new Error(u); });
+  setup = up.setup; lib = { ...lib, ...Object.fromEntries(up.moved.map((g) => [g.id, g])) };
+  return modern = (sending = sending.then(async () => { for (const g of up.moved) await post('/api/library', { game: g, saved: true }); await post('/api/setup', up.setup); return true; }).catch(() => false)).finally(() => { modern = null; });
+}
+// The lists a game is on, in their own order. A kept game that names none of them counts as on the first.
+const listsOf = (id) => { const all = setup.lists || [], on = all.filter((l) => (lib[id]?.lists || []).includes(l.id)); return on.length || !lib[id] ? on : all.slice(0, 1); };
+const whereName = (id) => { const l = listsOf(id); return l.length === 1 ? l[0].name : l.length ? l.length + ' lists' : 'Saved'; };
+// Where a game goes when it is added with one tap: Library once it is out or bought, Watchlist until then. A list that was renamed still counts, and without them it is the first list.
+const listLike = (id) => (setup.lists || []).find((l) => l.id === id) || (setup.lists || []).find((l) => l.name.trim().toLowerCase() === id);
+const homeFor = (g) => ((g.date && left(g) <= 0) || data.owned.games.some((x) => x.id === g.id) ? listLike('library') : listLike('watchlist')) || (setup.lists || [])[0] || null;
+// Every button that shows whether this game is kept. Until it is, one tap adds it. After that the button says which list it is on, and opens the sheet that changes it.
+const PENCIL = 'M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4';
+const keepKids = (id) => lib[id] ? [mark(true), el('span', {}, whereName(id)), el('i', { class: 'ed', 'aria-hidden': 'true' }, icon(PENCIL))] : [mark(false), el('span', {}, 'Add')];
+const tapKeep = (g) => lib[g.id] && window.lists ? window.lists.sheet(g) : save(g);
+const saveName = (g) => !lib[g.id] ? 'Add ' + g.title + ' to a list' : window.lists ? g.title + ', on ' + whereName(g.id) + '. Change lists' : 'Remove ' + g.title;
+const keepButton = (g, cls, id) => el('button', { class: cls, type: 'button', id, 'data-keep': g.id, 'data-on': String(!!lib[g.id]), 'data-in': lib[g.id] ? whereName(g.id) : '', 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(g.id));
+// A button that gets new words changes its width with them, so nothing beside it jumps.
+const stretch = (b, from) => { const to = b.offsetWidth; if (from === to) return; b.style.overflow = 'hidden'; b.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.catch(() => {}).then(() => { b.style.overflow = ''; }); };
+function marks(id) {
+  const on = !!lib[id], g = whole(id) || { id, title: '' }, say = on ? whereName(id) : '';
+  document.querySelectorAll(`[data-save="${id}"]`).forEach((b) => { b.setAttribute('aria-label', saveName(g)); if (b.getAttribute('aria-pressed') === String(on)) return; b.setAttribute('aria-pressed', on); b.replaceChildren(mark(on)); if (!calm.matches && b.offsetParent) b.firstChild.animate([{ scale: .4, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,1.4,.4,1)' }); });
+  document.querySelectorAll(`[data-keep="${id}"]`).forEach((b) => { if (b.dataset.on === String(on) && (b.dataset.in || '') === say) return; const was = b.offsetWidth; b.dataset.on = on; b.dataset.in = say; b.setAttribute('aria-label', saveName(g)); b.replaceChildren(...keepKids(id)); if (calm.matches || !b.offsetParent) return; b.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }); stretch(b, was); });
+}
+// One tap adds a game to the list that suits it, and says where it went. A game that is already kept is let go, and can be brought back.
+async function save(g, quiet) {
+  const had = lib[g.id], saved = !had, named = (g.lists || []).length > 0, to = saved && !named ? homeFor(g) : null;
+  if (saved && !named && !to && window.lists) return window.lists.sheet(g); // with no list to put it on, the sheet asks for one
+  if (!await put({ ...(whole(g.id) || g), lists: to ? [to.id] : g.lists || [], own: g.own || [] }, saved)) return;
   if (saved && isHidden(g.id)) return hide(g, false); // saving a hidden game brings it back
-  if (saved && window.lists) toast('Added to your library.', () => window.lists.sheet(g), 'Lists');
+  if (!quiet && saved && to && window.lists) toast('Added to ' + to.name + '.', () => window.lists.sheet(g), 'Change');
+  if (!quiet && !saved) toast('Removed from your lists.', () => save(had, true));
   if (route.game) return marks(g.id);
   const hero = document.activeElement?.closest('#hero'), row = document.activeElement?.closest('section')?.id;
   draw();
@@ -636,13 +685,13 @@ function showSlide() {
   const box = $('#hero'), g = slides[at], arts = box.querySelectorAll('.art');
   [at, (at + 1) % slides.length].forEach((i) => { if (!arts[i].getAttribute('src')) arts[i].src = slides[i].hero; }); // load the next picture early
   arts.forEach((n, i) => n.classList.toggle('on', i === at));
-  const why = lib[g.id] ? 'In your library' : g.rank != null ? (steamToo() ? 'Most wanted on Steam' : 'Most wanted') : '';
+  const why = lib[g.id] ? 'On your lists' : g.rank != null ? (steamToo() ? 'Most wanted on Steam' : 'Most wanted') : '';
   const label = g.off ? ['Top deal on Steam'] : [why ? why + ' · ' : null, ...clock(g)];
   const price = g.off ? el('p', {}, el('strong', {}, g.now), ' ', el('s', {}, g.was), ', ' + g.off + '% off') : steamToo() ? el('p', {}, g.price || 'Price not announced') : null;
   const refocus = document.activeElement?.closest('#hero .txt');
   const txt = box.querySelector('.txt'), moved = txt.dataset.id !== g.id; txt.dataset.id = g.id; txt.setAttribute('aria-label', at + 1 + ' of ' + slides.length);
   txt.replaceChildren(...[chips(g), el('p', { class: g.off ? 'eye deal' : 'eye' }, ...label), el('h2', { 'data-loud': g.id }, g.title), g.off ? null : el('p', {}, nice(g, true)), price, logos(g),
-    el('div', { class: 'acts' }, el('a', { class: 'btn', href: '#/game/' + g.id }, 'See the game'), el('button', { class: 'btn line', 'data-keep': g.id, 'data-on': !!lib[g.id], 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(!!lib[g.id])))].filter(Boolean));
+    el('div', { class: 'acts' }, el('a', { class: 'btn', href: '#/game/' + g.id }, 'See the game'), keepButton(g, 'btn line'))].filter(Boolean));
   const amp = box.querySelector('.amp'), lv = volume(g); amp.dataset.vol = g.id; tune();
   if (moved) { txt.classList.remove('in'); void txt.offsetWidth; txt.classList.add('in'); spent = 0; startClip(g);
     // the dial climbs to the game's volume, one step at a time
@@ -670,7 +719,7 @@ $('#hero').addEventListener('touchend', (e) => { if (!drag || slides.length < 2)
 calm.addEventListener('change', () => { if (calm.matches) { playing = false; if (slides.length) showSlide(); } });
 
 /* ---------- Game page ---------- */
-const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); const n = location.hash.match(/^#\/list\/(soon|trending|released|recent|popular|sale|pass|ps|switch|mine|owned|hidden)$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: ['mine', 'owned', 'hidden'].includes(n[1]) ? 'mine' : 'discover' } : { key: /^#\/(mine|setup)$/.test(location.hash) ? '#/mine' : '#/', view: /^#\/(mine|setup)$/.test(location.hash) ? 'mine' : 'discover' }; };
+const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); const n = location.hash.match(/^#\/list\/(soon|trending|released|recent|popular|sale|pass|ps|switch|mine|owned|hidden|l-[a-z0-9]{4,12})$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: /^(mine|owned|hidden|l-)/.test(n[1]) ? 'mine' : 'discover' } : { key: /^#\/(mine|setup)$/.test(location.hash) ? '#/mine' : '#/', view: /^#\/(mine|setup)$/.test(location.hash) ? 'mine' : 'discover' }; };
 let route = parse();
 const lookup = (id) => [...everywhere(data), ...data.saved, ...data.hidden].find((g) => g.id === id);
 const backButton = (home) => el('button', { class: 'back', onclick: () => { if (cameFrom) history.back(); else location.hash = home; } }, icon('M15 5l-7 7 7 7'), 'Back');
@@ -690,9 +739,13 @@ const PICKS = [...PS, ...PLAY.slice(1)], playsOn = (p) => PS.includes(p) ? setup
 const togglePlay = (p) => !PS.includes(p) ? flip('consoles', p) : change((s) => { const had = s.consoles.includes('PlayStation') ? PS.filter((m) => !s.ps?.length || s.ps.includes(m)) : [], now = PS.filter((m) => (m === p) !== had.includes(m)); return { ps: now, consoles: now.length ? [...new Set([...s.consoles, 'PlayStation'])] : s.consoles.filter((x) => x !== 'PlayStation') }; });
 const CROSS = 'M6 6l12 12M18 6L6 18';
 const tally = () => { const n = Object.keys(lib).length, h = (setup.hidden || []).length; return n + ' saved' + (h ? ', ' + h + ' hidden' : ''); };
+const meLine = () => { const a = window.account, u = a?.user(); return (u ? (u.name || u.email) + ', ' : '') + tally() + (a?.trouble() ? '. Your account cannot be reached right now, so changes are kept on this device.' : ''); };
+let picIn = null; // how the avatar was last drawn, so a change is shown as one
 function meTop() {
-  const a = window.account, u = a?.user();
-  return el('div', { class: 'me' }, el('div', {}, el('h2', {}, 'My page'), el('p', { role: 'status' }, (u ? (u.name || u.email) + ', ' : '') + tally() + (a?.trouble() ? '. Your account cannot be reached right now, so changes are kept on this device.' : ''))),
+  const a = window.account, u = a?.user(), inn = signedIn(), pic = el('span', { class: 'me-pic' + (inn ? ' in' : '') }, player(inn));
+  if (picIn !== null && picIn !== inn && !calm.matches) pic.firstChild.animate([{ opacity: 0, scale: .7 }, { opacity: 1, scale: 1 }], { duration: 260, easing: 'ease-out' });
+  picIn = inn;
+  return el('div', { class: 'me' }, el('div', {}, pic, el('div', {}, el('h2', {}, 'My page'), el('p', { role: 'status' }, meLine()))),
     el('div', { class: 'acts' }, el('button', { class: 'btn', popovertarget: 'quick' }, 'Preferences'), a && !u ? el('button', { class: 'btn line', onclick: a.enter }, 'Sign in with Google') : null));
 }
 const quick = $('#quick');
@@ -738,8 +791,8 @@ function rowOf(id, name, list, q) {
   return el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, !q ? el('a', { href: '#/list/' + id }, name, arrow()) : name)), id === 'recent' && !q ? spans() : null,
     list.length ? el('div', { class: 'rail' + (q ? ' open' : ''), 'data-id': id }, ...list.slice(0, few).map((g) => card(g, id)), list.length > few ? el('a', { class: 'rest', href: '#/list/' + id }, 'See all ' + list.length, arrow()) : null) : el('p', { class: 'note' }, 'Nothing you can play came out in this time. Try a longer one.'));
 }
-function drawList(id, name, all) {
-  drawHero([]); document.title = name + ' · Amp’d';
+function drawList(id, name, all, at, kind = id) { // `kind` is how its cards are made: one of your own lists shows the version you have
+  drawHero([]); document.title = name + ' · Hype’d';
   const dollars = (g) => Number((g.now || '').replace(/[^0-9.]/g, '')) || 0;
   let body;
   if (id === 'sale') {
@@ -749,9 +802,9 @@ function drawList(id, name, all) {
   else {
     const months = new Map();
     for (const g of all) { const k = !g.date ? 'No date yet' : left(g) < 0 && id !== 'released' ? 'Out now' : day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }); months.set(k, [...(months.get(k) || []), g]); }
-    body = [...months].flatMap(([k, l]) => [el('h3', { class: 'month' }, k), el('div', { class: 'all' }, ...l.map((g) => card(g, id)))]);
+    body = [...months].flatMap(([k, l]) => [el('h3', { class: 'month' }, k), el('div', { class: 'all' }, ...l.map((g) => card(g, kind)))]);
   }
-  $('#main').replaceChildren(el('section', { class: 'page', id }, backButton(route.view === 'mine' ? '#/mine' : '#/'), el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. The new and upcoming games people look at most on IGDB.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.', recent: '. The ones most people were waiting for come first.' }[id] || '')), ...(all.length || id === 'recent' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
+  $('#main').replaceChildren(el('section', { class: 'page', id }, backButton(route.view === 'mine' ? '#/mine' : '#/'), el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. New and upcoming games that people are watching on Twitch, buying and playing on Steam, and looking up on IGDB right now.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.', recent: '. The ones most people were waiting for come first.' }[id] || '')), ...(all.length || id === 'recent' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
 }
 /* ---------- Colours from the cover ---------- */
 const themes = {};
@@ -770,11 +823,11 @@ const colorsOf = (g) => new Promise((ok) => {
   img.onerror = () => { if (g.wide && img.getAttribute('src') !== g.wide) img.src = g.wide; else ok(); };
   img.src = src;
 });
-// On phones a game's own buttons join the floating bar: hype in the bar, and the library button on a row of its own above it. They show while the ones on its page are out of sight.
+// On phones a game's own buttons join the floating bar: hype in the bar, and the add button floating over its right end. They show while the ones on its page are out of sight.
 let deckEye = null;
 function dock(g, acts) {
   const deck = $('#deck'), upper = $('#upper'); deckEye?.disconnect(); deckEye = null; if (!g || !acts) { upper.classList.remove('on'); return deck.classList.remove('on'); }
-  upper.replaceChildren(el('button', { class: 'dk-keep', type: 'button', 'data-keep': g.id, 'data-on': !!lib[g.id], 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(!!lib[g.id])));
+  upper.replaceChildren(keepButton(g, 'dk-keep'));
   deck.replaceChildren(wire(stepper('amp bar', g.id)));
   deckEye = new IntersectionObserver((seen) => { const away = !seen[seen.length - 1].isIntersecting; deck.classList.toggle('on', away); upper.classList.toggle('on', away); }, { rootMargin: '0px 0px -76px 0px' }); deckEye.observe(acts);
 }
@@ -783,7 +836,7 @@ function drawGame() {
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
   const g = lookup(route.game), back = backButton('#/');
   if (!g) { dock(null); $('#main').replaceChildren(el('div', { class: 'game' }, back, ...(whole(route.game) ? [el('h2', { tabindex: '-1' }, 'This game is not on your consoles'), el('p', {}, 'You can change what you play on in My page.')] : [el('h2', { tabindex: '-1' }, 'This game is no longer in the lists'), el('p', {}, 'Its sale may have ended. Try searching for it.')]))); return; }
-  document.title = g.title + ' · Amp’d';
+  document.title = g.title + ' · Hype’d';
   const mineToo = data.owned.games.find((x) => x.id === g.id), dated = g.date && left(g) >= 0;
   const sellers = el('div', { class: 'shops', role: 'group', 'aria-label': 'Open in a store' });
   const about = el('p', { class: 'about' }), facts = el('dl', { class: 'facts' }), more = el('div');
@@ -791,7 +844,7 @@ function drawGame() {
   const store = { s: 'Steam', x: 'Xbox', i: 'IGDB' }[g.id[0]];
   let known = {}; const fill = (d = known) => facts.replaceChildren(...[
     ...(() => { const h = window.hype?.says(g.id); if (!h?.count) return []; const n = (x) => x.toLocaleString('en-US'), src = h.wished ? 'Steam wishlists and IGDB' : 'IGDB', from = h.start && h.here ? n(h.start) + ' from ' + src + ', ' + n(h.here) + ' given here' : h.start ? 'From ' + src : h.here ? 'All given here' : '';
-      return [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, n(h.count), ...h.ranks.map((x) => el('div', {}, x)), from ? el('small', {}, from) : null))]; })(),
+      return [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, el('span', { class: 'hy-n' + (window.hype.mine(g.id) > 0 ? ' gave' : '') }, built('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + BOLT + '"/></svg>'), n(h.count)), ...h.ranks.map((x) => el('div', {}, x)), from ? el('small', {}, from) : null))]; })(),
     fact('Release', nice(g) === '' ? '' : g.date || g.dateText ? nice(g) : ''),
     g.off ? el('div', {}, el('dt', {}, 'Price on Steam'), el('dd', {}, g.now + ' ', el('s', { style: 'font-weight:400' }, g.was))) : !steamToo() && store !== 'IGDB' ? null : fact('Price', d.price || g.price || (store === 'IGDB' ? 'No price found' : 'Not announced')),
     (g.services || []).length ? el('div', {}, el('dt', {}, dated || !g.date ? 'Coming to' : 'Included with'), el('dd', {}, el('div', { class: 'svc' }, ...g.services.map((x) => el('span', {}, x))))) : null, el('div', {}, el('dt', {}, 'Platforms'), el('dd', {}, logos(g, true))),
@@ -805,7 +858,7 @@ function drawGame() {
     el('div', { class: 'intro' }, el('div', { class: 'cover', 'data-id': g.id, 'data-as': openAs[g.id] || caseFor(g) }, picture(g, 'c', g.poster, g.wide)),
       el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off'] : dated ? clock(g, true) : [g.date ? 'Released on ' + nice(g) : mineToo ? 'In your Steam library' : /\d{4}/.test(g.dateText || '') ? 'Releasing in ' + g.dateText : 'No release date yet'])), title, about,
         el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
-          el('button', { class: 'btn' + (mineToo ? ' line' : ''), id: 'keep', 'data-keep': g.id, 'data-on': !!lib[g.id], 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(!!lib[g.id])), amp,
+          keepButton(g, 'btn' + (mineToo ? ' line' : ''), 'keep'), amp,
           mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
     facts, more),
     ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
@@ -836,8 +889,9 @@ function zoom(list, i) {
 /* ---------- Moving between pages ---------- */
 history.scrollRestoration = 'manual';
 for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false }); // Safari on an iPhone zooms on a pinch whatever the page says, unless this stops it
-const spots = {}; let cameFrom = null, swapping = false;
-addEventListener('scroll', () => { if (!swapping) spots[route.key] = scrollY; }, { passive: true });
+const spots = {}; let cameFrom = null, swapping = false, fills = 0;
+const flat = /^Apple/.test(navigator.vendor || ''); // Safari shows a page change as flat pictures of the page, and those leave the frosted glass out
+addEventListener('scroll', () => { if (!swapping) spots[route.key] = scrollY; document.documentElement.classList.toggle('down', scrollY > 40); }, { passive: true }); // `down`: on wide screens the nav floats once the page has moved
 addEventListener('hashchange', () => {
   const next = parse(); if (next.key === route.key || !data) { route = next; return; }
   const prev = route, inView = (n) => { const b = n.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; };
@@ -853,8 +907,10 @@ addEventListener('hashchange', () => {
     swapping = false;
   };
   if (!document.startViewTransition || calm.matches || document.documentElement.classList.contains('opening-now')) return change();
-  const t = document.startViewTransition(change); window.arriving = t.finished.then(() => {}, () => {}); setTimeout(() => { if (!done) t.skipTransition(); }, 400); // cases wait for `arriving` before they are built or drawn t.ready.catch(() => {}); t.updateCallbackDone.catch((e) => console.error(e));
-  t.finished.finally(() => document.querySelectorAll('.box').forEach((n) => { n.style.viewTransitionName = ''; })).catch(() => {});
+  if (flat) { fills++; document.documentElement.classList.add('vt'); } // the bar's glass is filled in while the page is shown as pictures of itself
+  const t = document.startViewTransition(change); window.arriving = t.finished.then(() => {}, () => {}); // cases wait for `arriving` before they are built or drawn
+  setTimeout(() => { if (!done) t.skipTransition(); }, 400); t.ready.catch(() => {}); t.updateCallbackDone.catch((e) => console.error(e));
+  t.finished.finally(() => { if (flat && !--fills) document.documentElement.classList.remove('vt'); document.querySelectorAll('.box').forEach((n) => { n.style.viewTransitionName = ''; }); }).catch(() => {});
 });
 
 /* ---------- Card motion ---------- */
@@ -882,7 +938,7 @@ function draw() {
   if (shownMain) { keptMain = { stamp: shownMain, nodes: [...$('#main').children], rails: [...document.querySelectorAll('#main .rail')].map((r) => [r, r.scrollLeft]) }; shownMain = null; }
   themeFor(route.game && !find.trim() ? lookup(route.game) : null);
   if (route.game) return drawGame();
-  dock(null); document.title = 'Amp’d'; view = route.view;
+  dock(null); document.title = 'Hype’d'; view = route.view;
   const plain = !find.trim() && !route.list && view === 'discover', now = plain && mainStamp();
   if (plain && featured && keptMain?.stamp.every((x, i) => x === now[i])) {
     drawHero(featured); document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
@@ -893,15 +949,16 @@ function draw() {
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const all = !!find.trim(), up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
   const sales = data.sale, on = (...p) => [...dated, ...undated].filter((g) => p.some((x) => g.platforms.includes(x)));
-  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to ' + (setup.consoles.includes('PlayStation') ? myPs()[0] : 'PS5'), on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'My library', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
-  const q = find.trim().toLowerCase(), scroll = {}, page = !q && route.list && every.find((x) => x[0] === route.list);
+  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to ' + (setup.consoles.includes('PlayStation') ? myPs()[0] : 'PS5'), on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'On my lists', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
+  const q = find.trim().toLowerCase(), scroll = {}, own = /^l-/.test(route.list || '') && (setup.lists || []).find((l) => 'l-' + l.id === route.list);
+  const page = !q && route.list && (own ? [route.list, own.name, mine.filter((g) => listsOf(g.id).includes(own)), 'mine', 'mine'] : every.find((x) => x[0] === route.list));
   if (page) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view)); return drawList(...page); }
   document.querySelectorAll('.rail').forEach((r) => { scroll[r.dataset.id] = r.scrollLeft; });
   const out = [], seen = new Set(), secs = q ? every : every.filter((x) => x[3] === view);
   if (data.problems.length) out.push(el('p', { class: 'note', role: 'status' }, 'Could not load: ' + data.problems.join(', ') + '. Everything else is up to date. Reload to try again.'));
   drawHero(q || view === 'mine' ? [] : featured || (featured = pickFeatured(mine, dated, sales)));
   if (!q && view === 'discover' && !setup.chosen) out.push(el('div', { class: 'ask' }, el('p', {}, el('strong', {}, 'What do you play on?'), ' Pick your consoles and subscriptions to see only the games you can play.'), el('button', { class: 'btn', popovertarget: 'quick' }, 'Set my preferences')));
-  if (!q && view === 'mine') { document.title = 'My page · Amp’d'; out.push(meTop()); }
+  if (!q && view === 'mine') { document.title = 'My page · Hype’d'; out.push(meTop()); }
   const shown = [];
   for (const [id, name, all] of secs) {
     if (!q && id === 'mine' && !window.noLists) { out.push(window.lists ? window.lists.node() : el('div', { style: 'min-height:420px' })); continue; }
@@ -928,7 +985,7 @@ $('header .am').onclick = (e) => { e.preventDefault(); $('[data-view=discover]')
 $('#find').oninput = (e) => { find = e.target.value; spots['#/'] = 0; if (!data) return; if (route.game || route.list) location.hash = '#/'; else { draw(); scrollTo(0, 0); } };
 // On iPhones the keyboard covers the bottom of the page, so the nav moves up to sit on top of it while you search.
 if (window.visualViewport) { const v = visualViewport, lift = () => { const gone = document.activeElement === $('#find') && v.scale < 1.05 ? innerHeight - v.height - v.offsetTop : 0; document.body.style.setProperty('--lift', (gone > 60 ? Math.round(gone) : 0) + 'px'); }; for (const n of ['resize', 'scroll']) v.addEventListener(n, lift); for (const n of ['focus', 'blur']) $('#find').addEventListener(n, lift); }
-Promise.all(['/api/games', '/api/library', '/api/setup'].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))).then(([d, l, u]) => { raw = d; lib = l; setup = u; tailor(); showTitles(); $('#credit').hidden = !d.igdb; draw(); setTimeout(() => document.querySelectorAll('.am').forEach((w) => { if (w.offsetParent) pump(w); }), 400); })
+Promise.all(['/api/games', '/api/library', '/api/setup'].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))).then(([d, l, u]) => { raw = d; lib = l; setup = u; modernize(); tailor(); showTitles(); $('#credit').hidden = !d.igdb; draw(); setTimeout(() => document.querySelectorAll('.am').forEach((w) => { if (w.offsetParent) pump(w); }), 400); })
   .catch(() => $('#main').replaceChildren(el('p', { class: 'note', role: 'alert' }, 'Could not load games. Check that the server is running, then reload.')));
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>

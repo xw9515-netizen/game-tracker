@@ -11,7 +11,7 @@ const same = (a, b) => JSON.stringify(plain(a || {})) === JSON.stringify(plain(b
 // cloud: { watch(cb), signIn(), signOut(), listen(uid, cb, fail), put(uid, change), DROP }
 export async function connect(cloud) {
   while (!raw) await new Promise((r) => setTimeout(r, 100)); // the page's own data comes first
-  let user = null, stop = null, turn = Promise.resolve(), trouble = false;
+  let user = null, stop = null, turn = Promise.resolve(), trouble = false, known = false;
   const redraw = () => { button(); if (view === 'mine' && !route.game && !route.list && !find.trim()) draw(); fillQuick(); };
   const failed = () => { if (!trouble) { trouble = true; redraw(); } };
   const put = (change) => { if (user) cloud.put(user.uid, change).then(() => { if (trouble) { trouble = false; redraw(); } }, failed); };
@@ -19,18 +19,29 @@ export async function connect(cloud) {
   // What the account holds is what this page shows. The first time here, games already saved on this device are added to it instead.
   async function take(uid, found) {
     if (user?.uid !== uid) return;
-    const first = linked() !== uid, theirs = found?.library || {};
-    // Lists made on this device before signing in are added to the account's own.
-    const added = first && found?.setup ? (setup.lists || []).filter((l) => !(found.setup.lists || []).some((t) => t.id === l.id)) : [];
-    if (added.length) found = { ...found, setup: { ...found.setup, lists: [...(found.setup.lists || []), ...added] } };
+    const fresh = typeof upgraded === 'function'; // lists that stand on their own, see upgraded() in index.html
+    if (fresh) { await modernize(); if (user?.uid !== uid) return; } // this device's own copy is brought up to date first, so the two are compared like for like
+    const first = linked() !== uid; let theirs = found?.library || {};
+    // An account from before then is brought up to date from its own copy, in one write.
+    if (fresh && found && found.setup?.v !== 2) {
+      const up = upgraded(found.setup || setup, theirs), library = Object.fromEntries(up.moved.map((g) => [g.id, g]));
+      await cloud.put(uid, { setup: up.setup, ...(up.moved.length ? { library } : {}) });
+      theirs = { ...theirs, ...library }; found = { ...found, setup: up.setup, library: theirs };
+    }
+    // Lists made on this device before signing in are added to the account's own. One the account already has, by id or by name, is that same list,
+    // and a starting list that holds nothing new is left out.
+    const had = found?.setup?.lists || [], low = (l) => l.name.trim().toLowerCase(), twin = (l) => had.find((t) => t.id === l.id) || had.find((t) => low(t) === low(l));
+    const news = Object.entries(lib).filter(([id]) => !theirs[id]), start = (l) => fresh && STARTING.some(([id]) => id === l.id);
+    const mine = first && found?.setup ? setup.lists || [] : [], added = mine.filter((l) => !twin(l) && (!start(l) || news.some(([, g]) => (g.lists || []).includes(l.id)))), as = Object.fromEntries(mine.map((l) => [l.id, (twin(l) || l).id]));
+    if (added.length) found = { ...found, setup: { ...found.setup, lists: [...had, ...added] } };
+    const extra = first || !found ? Object.fromEntries(news.map(([id, g]) => [id, { ...g, lists: [...new Set((g.lists || []).map((x) => as[x] || x))] }])) : {};
     if (first || !found) {
-      const extra = Object.fromEntries(Object.entries(lib).filter(([id]) => !theirs[id]));
       const change = { ...(Object.keys(extra).length ? { library: extra } : {}), ...(!found?.setup ? { setup } : added.length ? { setup: found.setup } : {}) };
       if (Object.keys(change).length) await cloud.put(uid, change);
       linked(uid);
     }
     let changed = false;
-    for (const [id, game] of Object.entries(theirs)) if (!lib[id] || !same({ l: lib[id].lists, o: lib[id].own }, { l: game.lists, o: game.own })) { lib = await post('/api/library', { game: { ...game, id }, saved: true }); changed = true; }
+    for (const [id, game] of Object.entries({ ...extra, ...theirs })) if (!lib[id] || !same({ l: lib[id].lists, o: lib[id].own }, { l: game.lists, o: game.own })) { lib = await post('/api/library', { game: { ...game, id }, saved: true }); changed = true; }
     if (!first && found) for (const id of Object.keys(lib)) if (!theirs[id]) { lib = await post('/api/library', { game: { id }, saved: false }); changed = true; }
     if (found?.setup && !same(found.setup, setup)) { setup = await post('/api/setup', found.setup); changed = true; }
     trouble = false;
@@ -38,8 +49,9 @@ export async function connect(cloud) {
   }
 
   function button() {
-    const old = $('#who').firstElementChild, face = user ? el('i', { 'aria-hidden': 'true' }, (user.name || user.email || '?').trim()[0].toUpperCase()) : icon('M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500');
-    old.replaceWith(face);
+    const old = $('#who').firstElementChild, inn = !!user; if (old.classList.contains('in') === inn) return; // the player, see player() in index.html
+    const face = player(inn); old.replaceWith(face);
+    if (!calm.matches) face.animate([{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 220, easing: 'ease-out' });
   }
   async function enter() {
     try { await cloud.signIn(); } catch (e) {
@@ -58,10 +70,10 @@ export async function connect(cloud) {
   window.account = {
     saved: (id) => put({ library: { [id]: lib[id] || cloud.DROP } }),
     setup: () => put({ setup }),
-    user: () => user, trouble: () => trouble, enter, leave,
+    user: () => user, known: () => known, trouble: () => trouble, enter, leave,
   };
   cloud.watch((u) => {
-    stop?.(); stop = null; user = u; trouble = false; redraw();
+    stop?.(); stop = null; user = u; known = true; trouble = false; redraw();
     if (u) stop = cloud.listen(u.uid, (found) => { turn = turn.then(() => take(u.uid, found)).catch(failed); }, failed);
   });
 }

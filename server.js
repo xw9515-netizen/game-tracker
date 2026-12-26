@@ -119,7 +119,33 @@ async function igdbSoon() {
   const open = await igdb('games', `${fields} where platforms = (48,167,130,508) & first_release_date = null & cover != null & hypes > 5; sort hypes desc; limit 40;`);
   return [...dated, ...open].map(igdbGame);
 }
-// Trending: most viewed on IGDB, kept to new or upcoming games that people follow. Popular: most marked as being played. Released: the last 60 days.
+// Trending: the new and upcoming games people care about right now. Seven lists that IGDB keeps are blended: hours watched on Twitch, Steam's best sellers,
+// pages looked up on IGDB, Steam's busiest games, games marked as being played or wanted on IGDB, and Steam's most wishlisted upcoming games.
+// A game's place in each list counts, not the raw number, so no list can drown the others: each adds weight / (12 + place). The sum is divided by the weight of
+// the lists the game could be on at all (a console game cannot be a Steam best seller), and counts for less the further the game is from its release.
+// To get in, a game has to be in the top 40 of two lists, or of one if people already follow it. Figures older than 10 days are left out.
+const SIGNAL = { 34: 1, 9: .9, 1: .8, 5: .7, 3: .6, 10: .6, 2: .5 }, LIVE = [1, 5, 9, 34];
+async function igdbTrending(now, fields, only) {
+  const day = 86400, tops = [], games = [], prim = {}, types = Object.keys(SIGNAL), rank = {};
+  for (const t of LIVE) tops.push(...await igdb('popularity_primitives', `fields game_id; where popularity_type = ${t}; sort value desc; limit 500;`));
+  const ids = [...new Set(tops.map((x) => x.game_id))];
+  for (let i = 0; i < ids.length; i += 400) games.push(...await igdb('games', `${fields.replace(';', ',game_type;')} where id = (${ids.slice(i, i + 400).join(',')}) & ${only} & game_type = (0,1,2,4,8,9,10,11) & (first_release_date > ${now - 120 * day} | first_release_date = null); limit 500;`));
+  for (let i = 0; i < games.length; i += 200) for (let off = 0; ; off += 500) {
+    const rows = await igdb('popularity_primitives', `fields game_id,popularity_type,value,calculated_at; where game_id = (${games.slice(i, i + 200).map((g) => g.id).join(',')}) & popularity_type = (${types.join(',')}); limit 500; offset ${off};`);
+    for (const r of rows) (prim[r.game_id] ||= {})[r.popularity_type] = r;
+    if (rows.length < 500) break;
+  }
+  for (const t of types) rank[t] = new Map(games.filter((g) => prim[g.id]?.[t] && now - prim[g.id][t].calculated_at < 10 * day).sort((a, b) => prim[b.id][t].value - prim[a.id][t].value).map((g, i) => [g.id, i + 1]));
+  const out = (g) => g.first_release_date && g.first_release_date <= now, near = (g) => g.first_release_date && g.first_release_date > now - 120 * day && g.first_release_date < now + 60 * day, pc = (g) => (g.platforms || []).some((p) => [6, 14, 3].includes(p));
+  const fits = (g, t) => t === '1' || t === '2' ? true : t === '34' || t === '3' ? out(g) : t === '9' ? pc(g) : t === '5' ? pc(g) && out(g) : pc(g) && !out(g); // which lists could say anything about this game
+  return games.map((g) => {
+    const parts = types.filter((t) => rank[t].has(g.id) && (near(g) || LIVE.includes(+t))), sum = parts.reduce((s, t) => s + SIGNAL[t] / (12 + rank[t].get(g.id)), 0);
+    const norm = types.filter((t) => rank[t].size && (fits(g, t) || parts.includes(t))).reduce((s, t) => s + SIGNAL[t], 0) || 1, d = g.first_release_date ? (g.first_release_date - now) / day : null;
+    const heat = d == null ? .75 : d <= 0 ? (d > -30 ? 1 : 1 - .4 * (-d - 30) / 90) : d <= 14 ? 1 : d <= 60 ? 1 - .3 * (d - 14) / 46 : .6, strong = parts.filter((t) => rank[t].get(g.id) <= 40).length;
+    return { g, score: sum / norm * heat, ok: strong >= 2 || (strong === 1 && ((g.hypes || 0) >= 15 || (g.total_rating_count || 0) >= 20)) };
+  }).filter((r) => r.ok).sort((a, b) => b.score - a.score).slice(0, 30).map((r) => r.g);
+}
+// Popular: most marked as being played. Released: the last 60 days.
 // Recent: the past year, the most followed games first. Asked for in steps, so a short range has enough games too.
 async function igdbCharts() {
   if (!igdbReady()) return { trending: [], popular: [], released: [], recent: [] };
@@ -127,7 +153,9 @@ async function igdbCharts() {
   const only = 'cover != null & version_parent = null & (themes = null | themes != (42)) & platforms = (6,14,3,48,167,49,169,130,508)';
   const ranked = async (type, extra) => { const top = await igdb('popularity_primitives', `fields game_id,value; where popularity_type = ${type}; sort value desc; limit 400;`), ids = [...new Set(top.map((x) => x.game_id))]; if (!ids.length) return []; const l = await igdb('games', `${fields} where id = (${ids.join(',')}) & ${only}${extra}; limit 400;`); return l.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).slice(0, 40); };
   const tidy = (g) => { const x = igdbGame(g), first = g.first_release_date; return first && first <= now ? { ...x, date: new Date(first * 1000).toISOString().slice(0, 10), dateText: '' } : x; };
-  const trending = await ranked(1, ` & (first_release_date > ${now - 180 * day} | (first_release_date = null & hypes > 40)) & hypes > 8`), popular = await ranked(3, ` & first_release_date <= ${now}`);
+  let trending = await igdbTrending(now, fields, only).catch((e) => { console.error('Trending blend failed: ' + e.message); return []; });
+  if (trending.length < 8) trending = await ranked(1, ` & (first_release_date > ${now - 180 * day} | (first_release_date = null & hypes > 40)) & hypes > 8`); // not enough to go on: the most looked up on IGDB, as before
+  const popular = await ranked(3, ` & first_release_date <= ${now}`);
   const released = await igdb('games', `${fields} where ${only} & first_release_date > ${now - 60 * day} & first_release_date <= ${now} & hypes > 5; sort hypes desc; limit 60;`);
   const recent = [], steps = [0, 14, 31, 92, 183, 365];
   for (let i = 1; i < steps.length; i++) recent.push(...await igdb('games', `${fields} where ${only} & first_release_date > ${now - steps[i] * day} & first_release_date <= ${now - steps[i - 1] * day} & hypes > 3; sort hypes desc; limit 40;`));
@@ -264,7 +292,7 @@ async function allData() {
     safe('Your Steam library', cached('owned', HOUR, ownedGames), { connected: false, games: [], failed: true }),
     safe('PlayStation and Switch games from IGDB', cached('igdb', 6 * HOUR, igdbSoon), []),
     safe('PS Plus games', cached('psplus', 24 * HOUR, psPlus), []),
-    safe('Trending and popular games from IGDB', cached('charts2', 6 * HOUR, igdbCharts), { trending: [], popular: [], released: [], recent: [] }),
+    safe('Trending and popular games from IGDB', cached('charts3', 6 * HOUR, igdbCharts), { trending: [], popular: [], released: [], recent: [] }),
   ]);
   const appids = [...new Set([...soon, ...sale].map((g) => g.appid))].sort((a, b) => a - b);
   const extra = problems.some((p) => p.includes('IGDB')) ? {} : await safe('Extra platforms from IGDB', cached('plat:' + appids.join(), 24 * HOUR, () => igdbPlatforms(appids)), {});
@@ -309,7 +337,7 @@ http.createServer(async (req, res) => {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
       const b = await readBody(req), pick = (all, l) => all.filter((x) => Array.isArray(l) && l.includes(x));
       const next = { consoles: pick(ORDER, b.consoles), ps: pick(['PS5', 'PS4'], b.ps), services: pick(SERVICES, b.services), titles: b.titles !== false, dates: b.dates !== false }; const how = (v) => ['sticker', 'text', 'off'].includes(v) ? v : 'sticker';
-      next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.hidden = (Array.isArray(b.hidden) ? b.hidden : []).filter((g) => /^[sxi][A-Za-z0-9]{1,20}$/.test(g?.id || '')).slice(0, 500).map((g) => Object.fromEntries(FIELDS.filter((f) => g[f] != null).map((f) => [f, g[f]]))); next.lists = (Array.isArray(b.lists) ? b.lists : []).filter((l) => /^[a-z0-9]{4,12}$/.test(l?.id || '') && typeof l.name === 'string' && l.name.trim()).slice(0, 30).map((l) => ({ id: l.id, name: l.name.trim().slice(0, 40) })); next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0;
+      next.prefer = ORDER.includes(b.prefer) && (!next.consoles.length || next.consoles.includes(b.prefer)) ? b.prefer : ''; next.hidden = (Array.isArray(b.hidden) ? b.hidden : []).filter((g) => /^[sxi][A-Za-z0-9]{1,20}$/.test(g?.id || '')).slice(0, 500).map((g) => Object.fromEntries(FIELDS.filter((f) => g[f] != null).map((f) => [f, g[f]]))); next.lists = (Array.isArray(b.lists) ? b.lists : []).filter((l) => /^[a-z0-9]{4,12}$/.test(l?.id || '') && typeof l.name === 'string' && l.name.trim()).slice(0, 30).map((l) => ({ id: l.id, name: l.name.trim().slice(0, 40) })); next.news = how(b.news); next.badges = how(b.badges); next.chosen = !!readSetup().chosen || next.consoles.length + next.services.length > 0; if (b.v === 2) next.v = 2; // lists that stand on their own, see upgraded() in index.html
       fs.mkdirSync(path.dirname(SETUP), { recursive: true }); fs.writeFileSync(SETUP, JSON.stringify(next, null, 1));
       return send(res, 200, next);
     }

@@ -1,7 +1,7 @@
 {
- "name": "Amp’d",
- "short_name": "Amp’d",
- "description": "Upcoming games and your own library. The closer a game gets, the louder it gets.",
+ "name": "Hype’d",
+ "short_name": "Hype’d",
+ "description": "Upcoming game releases, and your own lists of games.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
