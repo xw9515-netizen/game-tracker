@@ -75,7 +75,7 @@ section.row{margin-top:60px}
 .box a:focus-visible{outline-offset:-4px}
 .box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .off{position:absolute;left:8px;bottom:14px;padding:4px 9px;border-radius:4px;background:#C6F24E;color:#08070B;font-size:15px;font-weight:700}
-.save{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(6px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(88,80,104,.9);color:#FBF5FF;display:flex;align-items:center;justify-content:center}
+.save{position:absolute;right:calc(7px + var(--rr,0%));bottom:calc(7px + var(--rb,0%));width:30px;height:30px;border-radius:15px;background:rgba(40,35,50,.88);box-shadow:inset 0 0 0 1px rgba(251,245,255,.26),0 2px 8px rgba(0,0,0,.4);color:#FBF5FF;display:flex;align-items:center;justify-content:center;transition:background-color .2s,color .2s,box-shadow .2s}.save::after{content:"";position:absolute;inset:-7px}.save svg{width:17px;height:17px}
 /* the options menu: its button shows on the cover on hover with a mouse */
 .opts{position:absolute;right:calc(6px + var(--rr,0%));bottom:calc(56px + var(--rb,0%));width:44px;height:44px;border-radius:22px;background:rgba(8,7,11,.72);color:#FBF5FF;display:flex;align-items:center;justify-content:center;z-index:1;opacity:0;transition:opacity .15s,background .15s}
 .card:hover .opts,.card:focus-within .opts,.opts[aria-expanded=true]{opacity:1}.opts:hover,.opts[aria-expanded=true]{background:#08070B}.opts path,.more path{stroke-width:3.6}@media(hover:none){.opts{opacity:1}
@@ -92,7 +92,7 @@ section.row{margin-top:60px}
 /* the end of a shortened row */.rest{flex:none;align-self:center;display:flex;align-items:center;gap:6px;min-height:52px;padding:0 20px;border-radius:12px;background:#211C2B;color:#fff;font:800 13px/1 var(--loud);font-stretch:86%;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;text-decoration:none}
 .unhide{min-height:44px;margin-top:8px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.38);font-size:15px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:50;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:5px 5px 5px 18px;border-radius:14px;background:var(--volt);color:#fff;font:800 13px/1.2 var(--loud);font-stretch:86%;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 8px 30px rgba(0,0,0,.5)}.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toast button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:#08070B;color:#fff;letter-spacing:inherit;text-transform:inherit}.toast :focus-visible{outline-color:#fff}
-.save[aria-pressed=true]{background:var(--volt);color:#fff}
+.save[aria-pressed=true]{background:#FBF5FF;color:#08070B;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .card h3{margin-top:11px;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
 .card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}
 .note{padding:0 var(--pad);color:var(--soft);max-width:46em}.note.pad{margin-top:20px}
@@ -157,7 +157,7 @@ body{transition:background-color .6s}
 .themed .intro .when,.themed .back svg,.themed .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
 .themed .facts{background:var(--panel);border-radius:14px;padding:24px 26px}.themed .facts .svc span{background:var(--second);color:var(--on2)}
 .themed .find{background-color:color-mix(in oklab,var(--accent) 24%,var(--bg))}.themed .find:is(:hover,:focus){background-color:color-mix(in oklab,var(--accent) 34%,var(--bg))}
-.themed .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .save[aria-pressed=true]{background:var(--accent);color:var(--on)}.themed .trailer{accent-color:var(--accent)}
+.themed .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .trailer{accent-color:var(--accent)}
 .themed #zoom button{background:var(--panel);color:var(--accent)}
 .game .btn,.facts{transition:background-color .6s,color .3s,box-shadow .3s,transform .15s}
 /* covers as real boxes; shelf.js draws them, and without it the flat covers stay */
@@ -180,13 +180,13 @@ body{transition:background-color .6s}
 .rail:has(.hy){padding-top:38px}.all:has(.hy),.rail.open:has(.hy){row-gap:68px}.rail.open:has(.hy),.all:has(.hy){padding-top:26px}.rail.open:has(.hy){overflow:visible}
 .box:has(.hy) a{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.hyping .box a{touch-action:none}
 .hy{position:absolute;z-index:1;left:0;right:0;bottom:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-height:34px;padding:0 1px 7px;text-align:left;white-space:nowrap;color:var(--glow);transition:opacity .16s .12s}.hyping .hy{transition:opacity .08s}.hy::after{content:"";position:absolute;inset:-6px 0 0}
-.hy span{display:flex;align-items:center;gap:5px;min-width:0;font:800 15px/17px var(--loud);font-stretch:92%;color:#FBF5FF}.hy b{font-weight:800}.hy-rank{display:block;overflow:hidden;font:700 10px/12px var(--loud);font-stretch:80%;letter-spacing:.07em;text-transform:uppercase;color:#BBA8D6}.hy-rank b{color:#FBF5FF}.hy-rank[hidden]{display:none}
+.hy span{display:flex;align-items:center;gap:5px;min-width:0;font:800 15px/17px var(--loud);font-stretch:92%;color:#FBF5FF}.hy b{font-weight:800}.hy .hy-me{margin-left:auto;font:800 12px/17px var(--loud);font-stretch:88%;letter-spacing:.03em;font-style:normal;color:var(--glow)}.hy-rank{display:block;overflow:hidden;font:700 10px/12px var(--loud);font-stretch:80%;letter-spacing:.07em;text-transform:uppercase;color:#BBA8D6}.hy-rank b{color:#FBF5FF}.hy-rank[hidden]{display:none}
 .hy svg{flex:none;width:13px;height:14px;overflow:visible;color:var(--glow)}.hy path,.hy-ic path{fill:none;stroke:currentColor;stroke-width:2}.hy.gave path{fill:currentColor}
 /* what a place means is always written out; on a narrow case the words are set tighter, so the line never runs past its case */
 .box:has(.hy){container-type:inline-size}@container (max-width:150px){.hy-rank{font-stretch:68%;letter-spacing:.03em}}
 .hy .hy-ask{display:none;font-size:12.5px;font-stretch:84%;letter-spacing:.06em;text-transform:uppercase}.hy.asks .hy-at{display:none}.hy.asks .hy-ask{display:flex;animation:hy-in .22s ease-out}
 @keyframes hy-in{from{transform:translateY(70%);opacity:0}}
-.hyping .hy,.hyping .box :is(.save,.opts),.hyping .under{opacity:0!important;pointer-events:none}.under{transition:opacity .18s}.box:has(.hy) :is(.save,.opts){transition:opacity .18s,background .15s}
+.hyping .hy,.hyping .box :is(.save,.opts),.hyping .under{opacity:0!important;pointer-events:none}.under{transition:opacity .18s}.box:has(.hy) .opts{transition:opacity .18s,background .15s}.box:has(.hy) .save{transition:opacity .18s,background-color .2s,color .2s,box-shadow .2s}
 .hy-layer{position:absolute;z-index:40;pointer-events:none}.hy-layer canvas{position:absolute;z-index:2}
 .hy-panel{position:absolute;z-index:1;width:max(calc(100% + 16px),166px);height:104px;padding:10px 13px 0;border-radius:15px 15px 0 0;background:linear-gradient(#3A1D66,#291546 62%,rgba(41,21,70,0));color:#FBF5FF;opacity:0;clip-path:inset(var(--tab,60px 20% 10px) round 12px);transition:clip-path .26s cubic-bezier(.4,0,.2,1),opacity .14s .14s}.live .hy-panel{opacity:1;clip-path:inset(-24px -24px 0 round 15px);transition:clip-path .3s cubic-bezier(.2,.9,.25,1),opacity .06s}.hy-panel>*{transition:transform .26s cubic-bezier(.4,0,.2,1),opacity .16s}.hy-panel>p{transform:translateY(46px) scale(.5);transform-origin:50% 0}.hy-panel>div{opacity:0}.live .hy-panel>*{opacity:1;transform:none;transition:transform .3s cubic-bezier(.2,1.1,.3,1),opacity .2s .08s}
 .hy-panel p{display:flex;align-items:baseline;font:900 31px/34px var(--loud);font-stretch:106%;text-shadow:0 0 14px #9327FF}.hy-panel b,.hy-panel i{display:inline-block;font-weight:400;font-style:normal}.hy-panel i{margin-left:auto}.hy-ic{margin-right:7px}.hy-ic svg{width:.72em;height:.72em;overflow:visible}
@@ -203,6 +203,11 @@ body{transition:background-color .6s}
 .hy-pad button[aria-disabled=true]{color:#7E7690;box-shadow:0 0 0 1.5px rgba(251,245,255,.16),0 6px 18px rgba(0,0,0,.55)}.hy-pad .hy-hold[aria-disabled=true] svg{fill:#5A5366}
 .live .hy-pad.on button.over:not([aria-disabled=true]){scale:1.2;background:#FBF5FF;color:#1E1038;transition-delay:0s}.hy-pad .hy-hold.over:not([aria-disabled=true]) svg{fill:#9327FF}
 .hy-pad button:focus-visible{outline:2px solid #FBF5FF;outline-offset:3px}
+/* the tenth hype: a bolt strikes the case. shelf.js lays this strip over the page for that one moment (see strike() there) */
+.strike{position:absolute;left:0;width:100%;z-index:45;overflow:hidden;pointer-events:none;contain:layout paint style}
+.strike>*{position:absolute;opacity:0;will-change:transform,opacity}
+.sk-glow{box-shadow:0 0 64px 16px rgba(160,84,255,.46)}
+.sk-ring{border:2px solid rgba(226,196,255,.95);box-shadow:0 0 16px rgba(172,98,255,.55),inset 0 0 16px rgba(172,98,255,.35)}
 /* The swell: one box per letter, each wider and heavier than the one before. A game's title is cut into lines once, and its letters move when its hype does. */
 h2[data-loud] .row{display:block;white-space:nowrap}h2[data-loud] .w,.sw{display:inline-block;white-space:nowrap}h2[data-loud].free .w{display:inline;white-space:normal}
 h2[data-loud] i,.sw i{display:inline-block;font-style:normal;font-variation-settings:'wdth' var(--wd,100),'wght' var(--wg,800)}h2[data-loud] .sp,.sw .sp{white-space:pre}
@@ -316,11 +321,10 @@ body>header:has(.find:focus,.find:not(:placeholder-shown))>.upper{opacity:0;visi
 .upper .dk-keep{pointer-events:auto;gap:9px;min-height:0;height:46px;padding:0 20px 0 15px;border-radius:23px;font:800 13px/1 var(--loud);font-stretch:88%;letter-spacing:.05em;text-transform:uppercase;color:#FBF5FF;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7);transition:background-color .2s,color .2s,scale .15s}
 .upper .dk-keep:active{scale:.95}.upper .dk-keep[data-on=true]{background-color:#FBF5FF;color:#08070B;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 10px 26px -10px rgba(0,0,0,.7)}.upper .dk-keep svg{width:20px;height:20px}
 .deck .amp.bar{flex:none;gap:4px;height:44px;min-height:0;padding:0 4px;border-radius:22px;box-shadow:0 0 0 1px rgba(194,123,255,.55)}.deck .amp.bar .st{width:36px;height:36px}
-.deck .amp.bar .what{gap:5px}.deck .amp.bar .cells{display:none}.deck .amp.bar em{flex:none;min-width:36px;text-align:center}
-/* narrower phones: everything sits a little closer, then hype loses its name, and on the very smallest the search steps aside for it */
+.deck .amp.bar .what{gap:0;font-size:0;letter-spacing:0}.deck .amp.bar .cells{display:none}.deck .amp.bar em{flex:none;min-width:36px;text-align:center}
+/* narrower phones: everything sits a little closer, and on the very smallest the search steps aside for hype */
 @media(max-width:400px){body>header,.opening-now body>header{gap:6px;padding:0 10px}.tabs{padding:0 4px}.deck{gap:5px;margin-left:-6px}.deck.on{padding:0 4px}body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{margin-left:-6px}
 .deck .amp.bar{gap:3px}.deck .amp.bar .st{width:33px;height:33px}.deck .amp.bar em{min-width:32px}}
-@media(max-width:374px){.deck .amp.bar .what{gap:0;font-size:0;letter-spacing:0}}
 @media(max-width:330px){body>header:has(.deck.on) .find:placeholder-shown:not(:focus){flex-basis:0;min-width:0;margin-left:-6px;opacity:0;visibility:hidden}}
 .lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{bottom:calc(var(--dock) + 14px);z-index:64;transition:bottom .34s cubic-bezier(.3,.8,.2,1)}body:has(#upper.on) .toast{bottom:calc(var(--dock) + 68px)}}
 </style>
@@ -503,7 +507,7 @@ const ADD = 'Add to my library', keepKids = (on) => [mark(on), on ? 'In library'
 const saveName = (g) => lib[g.id] ? (window.lists ? 'Lists and version of ' : 'Remove ') + g.title : 'Save ' + g.title;
 function marks(id) {
   const on = !!lib[id];
-  document.querySelectorAll(`[data-save="${id}"]`).forEach((b) => { if (b.getAttribute('aria-pressed') === String(on)) return; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', saveName(whole(id) || { id, title: '' })); b.replaceChildren(mark(on)); });
+  document.querySelectorAll(`[data-save="${id}"]`).forEach((b) => { if (b.getAttribute('aria-pressed') === String(on)) return; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', saveName(whole(id) || { id, title: '' })); b.replaceChildren(mark(on)); if (!calm.matches && b.offsetParent) b.firstChild.animate([{ scale: .4, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,1.4,.4,1)' }); });
   document.querySelectorAll(`[data-keep="${id}"]`).forEach((b) => { if (b.dataset.on === String(on)) return; b.dataset.on = on; b.setAttribute('aria-label', saveName(whole(id) || { id, title: '' })); b.replaceChildren(...keepKids(on)); if (!calm.matches) b.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }); });
 }
 async function save(g) {
