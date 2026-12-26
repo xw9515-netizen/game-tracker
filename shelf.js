@@ -29,7 +29,7 @@ function reuse(box) {
   const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); box.shown = key; box.amp = ampNow(box); return true;
 }
 /* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
-const BUILD = '63ecd3b90d', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const BUILD = 'b964c2744b', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
 const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
 // Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
 const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : '', box.dataset.turn ? g.logo : ''].join('|')); };
@@ -61,12 +61,13 @@ async function work() {
   if (busy > (touch ? 0 : 1)) return; busy++; // two at a time, because most of the wait is for pictures
   await hyped;
   while (queue.length) {
+    await window.arriving; // nothing is drawn while one page gives way to another
     if (touch) await still();
     let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b) + (b.dataset.turn ? .5 : 0); if (d < least) { least = d; first = i; } }); // of two on screen, a card comes before a case on a shelf
     const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || (!box.hit && (reuse(box) || await recall(box)))) continue;
     if (!await need()) { box.classList.add('flat'); continue; } if (!box.isConnected || !near.has(box)) continue;
     if (gone()) { box.classList.add('flat'); continue; }
-    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } let mine = true; // false once a hit has taken the case over: the hit lets go of it when it has landed
+    try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } await kit?.ready(item); if (!kit) continue; let mine = true; // false once a hit has taken the case over: the hit lets go of it when it has landed
       if (box.isConnected && sizeOf(box) && (!box.dataset.turn || box.offsetWidth)) {
         const turn = +box.dataset.turn || 0, seat = turn ? seatTurned(item.front, turn) : seatIn(item.front), name = nameOf(box), key = keyOf(box), redo = box.classList.contains('real'), bare = box.shown === 'plain', to = ampNow(box), from = box.hit; box.hit = null;
         const hit = !!(from && to && item.amp && !turn && !calm.matches && !away(box) && from.mine !== to.mine); // your hype for it changed: the case is drawn as it was, and the change lands on it
@@ -176,7 +177,9 @@ async function spin(box) {
   const me = big = { box, angle: big?.box.dataset.id === box.dataset.id ? big.angle : TURNED, to: null, speed: 0, grab: null }; me.to = me.angle;
   const landed = landing?.id === box.dataset.id ? landing : null; landing = null; if (landed) { me.angle = TURNED + 1.5; me.to = TURNED; }
   if (!await need() || !box.isConnected) return;
+  if (!landed) { await window.arriving; if (!box.isConnected) return; } // the change of page goes first: building a case in the middle of it holds it up
   let item; try { item = await (landed?.item || make(box, true)); } catch (e) { console.error(e); } if (!item) return;
+  await kit?.ready(item); if (!kit) return;
   const draw = () => kit.paint(canvasIn(box), item, { angle: me.angle });
   me.draw = draw; if (!box.isConnected) return kit.free(item); draw(); if (gone()) { canvasIn(box).remove(); box.style.visibility = ''; return; } box.classList.add('real'); box.tabIndex = 0; box.setAttribute('role', 'img'); box.setAttribute('aria-label', lookup(box.dataset.id).title + ' box. Drag it, or use the left and right arrow keys, to turn it around.'); if (landed) box.style.visibility = 'hidden'; scatter(box, item, landed?.from, landed?.ready); if (landed) { await landed.ready; box.style.visibility = ''; }
   let run = false, last = 0;
