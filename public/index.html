@@ -313,27 +313,24 @@ function pump(w) {
 }
 const dial = () => built('<svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true">' + Array.from({ length: 10 }, (_, i) => `<rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(${-135 + i * 30})"/>`).join('') + '<path transform="translate(-15.6 -15.6) scale(1.3)" d="' + BOLT + '"/></svg>');
 const setDial = (d, n) => { d.querySelectorAll('rect').forEach((r, i) => r.classList.toggle('on', i < n)); d.classList.toggle('max', n >= 10); };
-// A dial shows what you gave a game, 0 to 10, and nothing (null) for a game that cannot be hyped. On its release day a game is at ten for everyone.
-const live = (g) => !!g.date && !g.off && left(g) === 0;
-const volume = (g) => live(g) ? 10 : window.hype?.mine?.(g.id) ?? null;
-// How loud a title speaks, 0 to 1: a little for a close date and a crowd, and the rest for what you gave (see hype.js). Quiet until that is known.
-const tone = (g) => live(g) ? 1 : window.hype?.tone?.(g.id) ?? .15;
-// Only a game that is not out yet can be hyped. Known here too, so a dial has its place before hype.js arrives.
-const hypeable = (g) => !g.off && !(g.date && left(g) <= 0) && (!!raw?.upcoming.some((x) => x.id === g.id) || (!!g.date && !!lib[g.id]));
+// A dial shows what you gave a game, 0 to 10. Every game can be hyped, so it is nothing (null) only until hype.js has arrived.
+const volume = (g) => window.hype?.mine?.(g.id) ?? null;
+// How loud a title speaks, 0 to 1: a start for a close date and a crowd, or for being out, and the rest for what you gave (see hype.js). Quiet until that is known.
+const tone = (g) => window.hype?.tone?.(g.id) ?? .15;
 // The clock's own words swell like the wordmark: tomorrow, and the day itself. Read aloud, the word is said once and whole.
 const swell = (t) => { const n = [...t].filter((c) => c !== ' ').length; let k = 0; return [el('span', { class: 'sr' }, t), el('span', { class: 'sw', 'aria-hidden': 'true' }, ...[...t].map((c) => { const q = n > 1 ? Math.min(1, (c === ' ' ? k - .5 : k++) / (n - 1)) : 1; return el('i', { class: c === ' ' ? 'sp' : null, style: `--wd:${(74 + 76 * q).toFixed(1)};--wg:${Math.round(620 + 280 * q)}` }, c); }))]; };
 // When a game comes out, said plainly: "Releasing in 13 days". On the game's own page the date follows.
 const clock = (g, date) => { const n = left(g), on = date ? ['\u2002·\u2002' + nice(g)] : []; return n > 1 ? ['Releasing in ' + n + ' days', ...on] : n === 1 ? ['Releasing ', ...swell('tomorrow'), ...on] : n === 0 ? ['Out ', ...swell('today')] : ['Out now']; };
 // A big title speaks at its game's tone the way the wordmark does: each letter is wider and heavier than the one before it, and more so the louder the game is.
-// A game that cannot be hyped keeps an even voice. The lines are set once, for the loudest the title can get, so turning it up never moves what is below it.
+// The lines are set once, for the loudest the title can get, so turning it up never moves what is below it.
 let anybody = false;
-const QUIET = [59.75, 475], STEADY = [82.5, 650];
+const QUIET = [59.75, 475];
 const glyphs = (w) => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(w)].map((x) => x.segment); } catch { return [...w]; } };
 // One letter's width and weight. q is how far along the title it stands, s how loud the title is from 0 to 1, and wide the most its last letter may take.
 const voiceAt = (q, s, wide, flat) => { const w0 = Math.min(flat[0], wide), from = w0 + 14.25 * Math.max(0, wide - QUIET[0]) / 90.25; return [w0 + s * (from + (wide - from) * q - w0), flat[1] + s * (620 + 280 * q - flat[1])]; };
 const voice = (h, s, wide, flat) => h.all.forEach((i) => { const [w, g] = voiceAt(i.q, s, wide, flat); i.style.setProperty('--wd', w.toFixed(1)); i.style.setProperty('--wg', Math.round(g)); });
-function loud(h, t, move, can) {
-  const say = h.dataset.say ?? (h.dataset.say = h.textContent), room = h.parentElement.clientWidth, most = room < 520 ? 3 : 2, key = [say, room, anybody, can].join('|'), flat = can ? QUIET : STEADY;
+function loud(h, t, move) {
+  const say = h.dataset.say ?? (h.dataset.say = h.textContent), room = h.parentElement.clientWidth, most = room < 520 ? 3 : 2, key = [say, room, anybody].join('|'), flat = QUIET;
   let fresh = false; if (!say.trim()) return;
   if (h.dataset.key !== key || !h.all) {
     h.dataset.key = key; fresh = true; h.setAttribute('aria-label', say); h.classList.remove('free'); h.classList.add('snap');
@@ -344,7 +341,7 @@ function loud(h, t, move, can) {
     const body = el('span', { 'aria-hidden': 'true' }, ...words); h.replaceChildren(body); h.all = words.flatMap((w) => [...w.children]);
     const rows = () => { const out = []; let top = null; for (const w of words) { const gap = w.lastChild.className === 'sp' ? w.lastChild.offsetWidth : 0; if (w.offsetWidth - gap > room + .5) return null; if (top === null || w.offsetTop - top > 4) { out.push([w]); top = w.offsetTop; } else out[out.length - 1].push(w); } return out.length <= most ? out : null; };
     // It fits when it has no line too many and no word is wider than the room. At its loudest it is narrowed a little, then made smaller, then narrowed all the way.
-    let wide = 150, fit = 1, l; const set = () => { h.style.setProperty('--fit', fit); voice(h, can ? 1 : 0, wide, flat); l = rows(); };
+    let wide = 150, fit = 1, l; const set = () => { h.style.setProperty('--fit', fit); voice(h, 1, wide, flat); l = rows(); };
     set(); while (!l && wide > 100) { wide -= 10; set(); }
     while (!l && fit > .72) { fit = Math.round((fit - .07) * 100) / 100; set(); }
     while (!l && wide > 50) { wide = Math.max(50, wide - 10); set(); }
@@ -352,20 +349,20 @@ function loud(h, t, move, can) {
     if (l) body.replaceChildren(...l.map((r) => { r[r.length - 1].querySelector('.sp')?.remove(); return el('span', { class: 'row' }, ...r); })); else h.classList.add('free'); // a name that still does not fit wraps as it likes
     h.dataset.wide = wide;
   }
-  const s = can ? Math.min(1, Math.max(0, (t - .15) / .85)) : 0, still = fresh || !move || calm.matches;
+  const s = Math.min(1, Math.max(0, (t - .15) / .85)), still = fresh || !move || calm.matches;
   if (still) h.classList.add('snap'); voice(h, s, +h.dataset.wide, flat); // otherwise it swells from where it was, one letter after the other
   if (still) { void h.offsetWidth; h.classList.remove('snap'); }
 }
 // Every big title follows its game's tone, and every dial and its label what you gave.
 let stepping = 0;
 function tune(move) {
-  document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move, volume(g) != null || hypeable(g)); });
+  document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move); });
   document.querySelectorAll('[data-vol]').forEach((b) => {
-    const g = whole(b.dataset.vol), lv = g ? volume(g) : null, on = lv != null || (!!g && hypeable(g)); b.classList.toggle('off', !on); if (!on) return;
-    const n = lv || 0, set = live(g); // on its release day a game is at ten for everyone, and stays there
+    const g = whole(b.dataset.vol); b.classList.toggle('off', !g); if (!g) return;
+    const n = volume(g) || 0;
     const bar = b.classList.contains('bar'); if (bar) { b.querySelectorAll('.cells i').forEach((c, i) => c.classList.toggle('on', i < n)); b.classList.toggle('max', n >= 10); } else setDial(b.querySelector('.dial'), n);
     b.querySelector('em').textContent = n >= 10 ? 'Max' : bar || n ? n + '/10' : 'Hype'; // the bar says Hype itself
-    b.querySelector('.less').setAttribute('aria-disabled', set || n <= 0); b.querySelector('.more').setAttribute('aria-disabled', set || n >= 10);
+    b.querySelector('.less').setAttribute('aria-disabled', n <= 0); b.querySelector('.more').setAttribute('aria-disabled', n >= 10);
     b.setAttribute('aria-label', 'Your hype for ' + g.title + ': ' + n + ' of 10');
   });
   const g = slides[at]; $('#hero').classList.toggle('max', !!g && volume(g) >= 10);
@@ -379,7 +376,7 @@ const stepper = (cls, id) => { const bar = cls === 'amp bar'; return el('div', {
 // One step up or down, at most ten from you. At ten it only shakes its head. Answers whether anything changed.
 function step(g, b, by) {
   const gave = window.hype?.give?.(g.id, by), bar = b.classList.contains('bar'), face = b.querySelector(bar ? '.cells' : '.dial');
-  if (gave == null) { if (by > 0 && volume(g) >= 10) { toast(live(g) ? 'Out today, so its hype is already at 10.' : 'You gave all 10.'); if (!calm.matches) face.animate([{ translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }); } return false; }
+  if (gave == null) { if (by > 0 && volume(g) >= 10) { toast('You gave all 10.'); if (!calm.matches) face.animate([{ translate: '-4px 0' }, { translate: '4px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' }); } return false; }
   if (by > 0) document.querySelectorAll('.am').forEach((w) => { if (w.offsetParent) pump(w); });
   if (calm.matches) return true;
   if (bar && by > 0) { // the new cell strikes, the bolt jumps, and a flash crosses the bar
@@ -538,7 +535,7 @@ function card(g, kind, v) {
   const [as, ps] = caseAs(g, kind, v);
   const on = !!lib[g.id], line = kind === 'owned' ? (g.hours ? g.hours + ' hours played' : 'Not played yet') : null;
   const only = as || (g.platforms.length === 1 ? g.platforms[0] : ''), slim = /^Switch/.test(only); // Switch cases are narrower
-  const away = kind === 'hidden', hot = !away && kind !== 'owned' && (g.date ? left(g) > 0 : kind !== 'sale' && kind !== 'popular'); // hype is for games that are not out yet
+  const away = kind === 'hidden', hot = !away; // every game can be hyped, out or not. Only the ones you hid are left alone
   return el('article', { class: away ? 'card away' : 'card', style: slim ? '--wide:.874;--shape:.612' : null },
     el('div', { class: 'box', 'data-id': g.id, 'data-as': as, 'data-ps': ps },
       el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title, ontouchmove: hot ? (e) => { if (window.hyping) e.preventDefault(); } : null }, g.title, picture(g, null, g.poster, g.wide)),
@@ -759,7 +756,7 @@ function drawGame() {
   const fact = (k, v) => v && v.length ? el('div', {}, el('dt', {}, k), el('dd', {}, v)) : null;
   const store = { s: 'Steam', x: 'Xbox', i: 'IGDB' }[g.id[0]];
   let known = {}; const fill = (d = known) => facts.replaceChildren(...[
-    ...(() => { const h = window.hype?.says(g.id); if (!h) return []; const n = (x) => x.toLocaleString('en-US'), src = h.wished ? 'Steam wishlists and IGDB' : 'IGDB', from = h.start && h.here ? n(h.start) + ' from ' + src + ', ' + n(h.here) + ' given here' : h.start ? 'From ' + src : h.here ? 'All given here' : '';
+    ...(() => { const h = window.hype?.says(g.id); if (!h?.count) return []; const n = (x) => x.toLocaleString('en-US'), src = h.wished ? 'Steam wishlists and IGDB' : 'IGDB', from = h.start && h.here ? n(h.start) + ' from ' + src + ', ' + n(h.here) + ' given here' : h.start ? 'From ' + src : h.here ? 'All given here' : '';
       return [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, n(h.count), ...h.ranks.map((x) => el('div', {}, x)), from ? el('small', {}, from) : null))]; })(),
     fact('Release', nice(g) === '' ? '' : g.date || g.dateText ? nice(g) : ''),
     g.off ? el('div', {}, el('dt', {}, 'Price on Steam'), el('dd', {}, g.now + ' ', el('s', { style: 'font-weight:400' }, g.was))) : !steamToo() && store !== 'IGDB' ? null : fact('Price', d.price || g.price || (store === 'IGDB' ? 'No price found' : 'Not announced')),
@@ -769,7 +766,7 @@ function drawGame() {
   const sell = (more) => { const l = shops(g, more); sellers.hidden = !l.length && store !== 'IGDB'; sellers.replaceChildren(el('p', {}, l.length ? 'Open in' : 'No store page found yet'), ...(l.length ? l : [{ name: 'See it on IGDB', url: g.url }]).map((x) => el('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.icon ? svgUse(x.icon) : null, x.name))); };
   fill(); sell(); refill = () => { if (facts.isConnected) fill(); };
   const near = dated ? data.upcoming.filter((x) => x.id !== g.id && x.date && left(x) >= 0).sort((a, b) => Math.abs(day(a) - day(g)) - Math.abs(day(b) - day(g))).slice(0, 8).sort((a, b) => a.date.localeCompare(b.date)) : [];
-  const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = hypeable(g) || volume(g) != null ? wire(stepper('amp bar', g.id)) : null;
+  const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = wire(stepper('amp bar', g.id));
   $('#main').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
     el('div', { class: 'intro' }, el('div', { class: 'cover', 'data-id': g.id, 'data-as': openAs[g.id] || caseFor(g) }, picture(g, 'c', g.poster, g.wide)),
       el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off'] : dated ? clock(g, true) : [g.date ? 'Released on ' + nice(g) : mineToo ? 'In your Steam library' : /\d{4}/.test(g.dateText || '') ? 'Releasing in ' + g.dateText : 'No release date yet'])), title, about,

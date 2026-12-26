@@ -1,4 +1,4 @@
-// Hype: hold the cover of a game that is not out yet. Glowing bolts slam onto the case and are collected into a count, up to 10 per person.
+// Hype: hold the cover of any game. Glowing bolts slam onto the case and are collected into a count, up to 10 per person.
 // Counts start from a baseline the server works out from Steam wishlists and IGDB (see baseline() in server.js), plus the hype given here. Games are only ranked against others out the same week or in the same genre.
 // The dials show what you gave a game, 0 to 10, and its title gets louder with it.
 /* global raw, lib, el, toast, everywhere, left, calm */
@@ -20,18 +20,19 @@ function pools() { // worked out once, until a count changes
   for (const g of Object.values(lib)) book.base.set(g.id, g.base ?? g.hypes ?? 0);
   const fresh = new Set(); for (const g of everywhere(raw)) { const n = g.base ?? g.hypes ?? 0; book.base.set(g.id, fresh.has(g.id) ? Math.max(n, book.base.get(g.id)) : n); fresh.add(g.id); }
   const add = (m, k, id) => m.set(k, [...(m.get(k) || []), id]);
-  // Every game that is not out yet can be hyped: the ones on the way, and anything you saved that has a date still to come.
-  for (const g of [...raw.upcoming, ...Object.values(lib).filter((x) => x.date)]) { if (book.of.has(g.id) || (g.date && left(g) <= 0)) continue; book.of.set(g.id, g); if (g.date) add(book.weeks, week(g.date), g.id); for (const n of g.genres || []) add(book.genres, n, g.id); }
+  // Every game can be hyped: the ones on the way, the ones that are out, and anything you saved.
+  for (const g of [...everywhere(raw), ...Object.values(lib)]) { if (book.of.has(g.id)) continue; book.of.set(g.id, g); if (g.date) add(book.weeks, week(g.date), g.id); for (const n of g.genres || []) add(book.genres, n, g.id); }
   return book;
 }
 const count = (id) => Math.max(0, (pools().base.get(id) || 0) + (totals[id] || 0) - (sent[id] || 0) + given(id));
-// What you gave a game, 0 to 10. Null for a game that cannot be hyped, because it is out.
+// What you gave a game, 0 to 10. Null only for a game the page does not know.
 const mine = (id) => typeof raw === 'object' && raw && pools().of.has(id) ? given(id) : null;
-// How loud its title speaks, 0 to 1. A close date and a crowd give it a start of up to half; the rest is yours, so ten from you is always the loudest.
-const NEAR = [[7, 3], [30, 2], [90, 1]];
+// How loud its title speaks, 0 to 1. A close date and a crowd give a game on its way a start of up to half, and a game that is out starts at half.
+// The rest is yours, so ten from you is always the loudest. On the day it comes out a game is at its loudest for everyone.
+const NEAR = [[7, 3], [30, 2], [90, 1]], isOut = (g) => !!g.off || g.hours != null || (!!g.date && left(g) < 0);
 function tone(id) {
-  if (mine(id) == null) return null; const g = pools().of.get(id), days = g.date ? left(g) : Infinity, close = (NEAR.find((x) => days <= x[0]) || [0, 0])[1];
-  const crowd = Math.min(3, Math.floor(Math.log2(count(id) - given(id) + 1) / 2.5)), start = Math.min(.5, .15 + close * .09 + crowd * .04);
+  if (mine(id) == null) return null; const g = pools().of.get(id), days = g.date ? left(g) : Infinity; if (days === 0) return 1;
+  const close = (NEAR.find((x) => days <= x[0]) || [0, 0])[1], crowd = Math.min(3, Math.floor(Math.log2(count(id) - given(id) + 1) / 2.5)), start = isOut(g) ? .5 : Math.min(.5, .15 + close * .09 + crowd * .04);
   return start + (1 - start) * given(id) / MAX;
 }
 const place = (list, id, mine) => 1 + list.filter((x) => x !== id && count(x) > mine).length;
@@ -143,7 +144,7 @@ const say = (t) => { if (tip.textContent === t) return; tip.textContent = t; if 
 // Bolts still on the case shrink away one after the other, and the layer goes only when everything has faded.
 const fizz = () => { stars.filter((q) => q.go === undefined && q.t >= T).forEach((q, i) => ghosts.push({ x: q.x, y: q.y, r: q.r, a: q.a, t: -i * .025 })); stars = []; };
 const shut = () => { clearTimeout(ending); ending = setTimeout(() => { if (!open && !down && !raf) layer.hidden = true; }, 420); };
-function record() { if (given(id) === n) return; if (n) store.mine[id] = n; else delete store.mine[id]; store.dirty[id] = 1; keep(); book = null; }
+function record() { if (given(id) === n) return; if (n) store.mine[id] = n; else delete store.mine[id]; store.dirty[id] = 1; keep(); book = null; window.caseHype?.(box, n); } // the case is dyed as far as you have given
 function more() { // one more bolt slams onto the case
   if (n >= MAX) return false;
   n++; record(); share(); const [u, v] = SPOT[n - 1], d = Math.hypot(u, v), b = n === MAX;

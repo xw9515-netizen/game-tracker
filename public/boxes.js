@@ -20,6 +20,13 @@ const slab = (w, h, d, r = ROUND, soft = .024, steps = 5) => { const edge = arou
 const openEdge = (w, h, page) => { const r = ROUND - .0275, n = 6, top = [], arc = (cx, side, from, square) => { for (let i = 0; i <= n; i++) { const a = (from + side * i / n) * Math.PI / 2, x = cx + Math.cos(a) * r; top.push([x, r - Math.sin(a) * r, square ?? x, 0]); } };
   arc(r, -1, 2, 0); arc(page - r, -1, 1); arc(w - page + r, -1, 2); arc(w - r, -1, 1, w); return [...top, ...top.map(([x, y, a]) => [x, h - y, a, h]).reverse()].map(([x, y, a, b]) => [x / w, y / h, a / w, b / h].map((v) => +(v * 100).toFixed(3))); };
 // A printed sheet cut to the same corners.
+// The top left part of a leaf, w2 wide and h2 tall, with a picture of its own laid across it. Its outer corner is round as the leaf's is.
+const leafPart = (w, h, w2, h2, r = ROUND - .0275) => { const x1 = -w / 2 + w2, y0 = h / 2 - h2, cut = (pts, inside, cross) => { const out = []; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], ia = inside(a); if (ia) out.push(a); if (ia !== inside(b)) out.push(cross(a, b)); }); return out; };
+  let pts = around(w, h, r).map(([x, y]) => [x, y]);
+  pts = cut(pts, (p) => p[0] <= x1, (a, b) => [x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])]); pts = cut(pts, (p) => p[1] >= y0, (a, b) => [a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0]);
+  const mid = [pts.reduce((n, p) => n + p[0], 0) / pts.length, pts.reduce((n, p) => n + p[1], 0) / pts.length], pos = [], nor = [], uv = [], idx = [];
+  [mid, ...pts].forEach(([x, y], i) => { pos.push(x, y, 0); nor.push(0, 0, 1); uv.push((x + w / 2) / w2, (y - y0) / h2); if (i) idx.push(0, i, i % pts.length + 1); });
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); return geo; };
 const leaf = (w, h, r = ROUND - .0275) => { const edge = around(w, h, r), pos = [0, 0, 0], nor = [0, 0, 1], uv = [.5, .5], idx = []; edge.forEach(([x, y], i) => { pos.push(x, y, 0); nor.push(0, 0, 1); uv.push(x / w + .5, y / h + .5); idx.push(0, i + 1, (i + 1) % edge.length + 1); }); const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); return geo; };
 const LOOK = { PlayStation: ['#0c3f9f', '#0a4fc4', 'playstation'], Xbox: ['#0d5f0d', '#107C10', 'xbox'], Switch: ['#a3000d', '#E60012', 'nintendoswitch'], 'Switch 2': ['#a3000d', '#E60012', 'switch2'], PC: ['#15171c', '#23262e', 'windows'], Mac: ['#15171c', '#23262e', 'apple'], Linux: ['#15171c', '#23262e', 'steamdeck'] };
 const pics = {}, pic = (u) => u ? pics[u] ||= new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }) : Promise.resolve(null);
@@ -265,6 +272,8 @@ const cutout = (g, s, f = 'anton', plain = false, Q = 3) => {
 // purple type once you have amped the game (amp.mine), and white on purple at ten of ten.
 // A sticker is a flat cut-out with a thin dark line round it, and it throws no shadow. Sizes are in px on a case 300 wide.
 const AMPD = { ink: '#08070B', volt: '#9327FF', lit: '#B45CFF', ember: '#FF6A2B', white: '#FBF5FF' }, CAPH = .675, LOUDFONT = '700 40px "Anybody"';
+// The purple a case is dyed with as your hype for it grows. Plastic is lit, which makes a colour lighter and pinker, so it is dyed deeper and shines a little by itself: at ten it comes out as volt.
+const NEON = new T.Color('#5B10E0'), GLOWS = .55, INKED = '#6418EC';
 const WIDTHS = [[50, 'ultra-condensed'], [62.5, 'extra-condensed'], [75, 'condensed'], [87.5, 'semi-condensed'], [100, 'normal'], [112.5, 'semi-expanded'], [125, 'expanded'], [150, 'extra-expanded']];
 let stretches = false; // can this browser's canvas set how wide the letters are? Where it cannot, they are squeezed and pulled instead.
 const voice = (z, wd, wg) => {
@@ -319,12 +328,11 @@ function layOf(g, s, S) {
   else { const big = typeset('NO DATE YET', 19, 52, 520, .04), at = stack(big, null); say(big, at.r, at.yB, 'ink'); }
   return { W, H, edge, type: (x, look) => rows.forEach((r) => r(x, look)) };
 }
-// A sticker's colours. A game on its way is black on white until you amp it, then its type is purple, and at ten of ten it is white on purple.
-// The day a game comes out is everyone's ten. A sale is ember.
+// A sticker's colours. It is black on white until you amp its game, then its type is purple, and at ten of ten it is white on purple. A sale is ember.
 const lookOf = (s, mine) => {
   if (s.kind === 'sale') return { vinyl: AMPD.ember, ink: AMPD.ink, cap: AMPD.ink };
-  if (s.kind === 'wait' ? mine >= 10 : s.kind === 'out' && s.big === 'TODAY') return { vinyl: AMPD.volt, ink: AMPD.white, cap: AMPD.white };
-  return { vinyl: AMPD.white, ink: s.kind === 'wait' && mine > 0 ? AMPD.volt : AMPD.ink, cap: AMPD.ink };
+  if (mine >= 10) return { vinyl: AMPD.volt, ink: AMPD.white, cap: AMPD.white };
+  return { vinyl: AMPD.white, ink: mine > 0 ? AMPD.volt : AMPD.ink, cap: AMPD.ink };
 };
 const out3 = (t) => 1 - (1 - t) ** 3, inOut = (t) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, part01 = (v) => Math.min(1, Math.max(0, v));
 // What a sticker shows at moment p (0 to 1) of a change from one hype to another (each { s, mine }). The change lands with a hit: the sticker pumps
@@ -337,10 +345,10 @@ const hitOf = (s, a, b, p) => {
   return { S: a.s + (b.s - a.s) * out3(part01(p / .36)), look: from, next: same ? null : to, wipe: inOut(part01(p / .42)), dir: up, scale: 1 + (up > 0 ? .08 : -.045) * hit, ring: up > 0 ? part01((p - .06) / .94) : 0 };
 };
 // A sticker on a canvas of its own, drawn again whenever it changes: once at rest, and for every frame while a change of hype lands.
-// `fit(W)` says how large a sticker W wide is on its case, as a share of the largest a sticker gets. Only a game on its way has hype to grow, so only its sticker keeps room for the ring.
-function tagOf(g, s, Q, fit, amp) {
-  const k = Q * 1.548, moves = s.kind === 'wait', room = moves ? ROOM : 3, most = (moves ? [0, .5, 1] : [amp.s]).map((S) => layOf(g, s, S));
-  const c = document.createElement('canvas'); c.width = Math.ceil((Math.max(...most.map((l) => l.W)) + (moves ? 2 : 0) + room * 2) * k); c.height = Math.ceil((Math.max(...most.map((l) => l.H)) + (moves ? 2 : 0) + room * 2) * k);
+// `fit(W)` says how large a sticker W wide is on its case, as a share of the largest a sticker gets. Every game can be hyped, so every sticker keeps room for the ring.
+function tagOf(g, s, Q, fit) {
+  const k = Q * 1.548, room = ROOM, most = [0, .5, 1].map((S) => layOf(g, s, S));
+  const c = document.createElement('canvas'); c.width = Math.ceil((Math.max(...most.map((l) => l.W)) + 2 + room * 2) * k); c.height = Math.ceil((Math.max(...most.map((l) => l.H)) + 2 + room * 2) * k);
   const x = c.getContext('2d'), map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   // f: the voice (S), the colours (look) and, while they change, the colours they turn into (next), how far those have come (wipe) and from which side (dir), and how far the ring has gone (0 to 1)
   const paint = (f) => {
@@ -399,6 +407,16 @@ const realFront = (art, g, k, look, m, q) => { const h = Math.round(1000 * (k.h 
   if (b) { x.fillStyle = k.paper; x.fillRect(0, 0, w, b); const z = b * (k.mid ? .5 : .6), a = stamp(x, mark, k.mid ? (w - mark.w * z / 24) / 2 : 40, (b - z) / 2, z, k.ink); words(x, m, k, 40 + a + z * .27, b / 2, z, k.ink); }
   else if (k.tab) { x.fillStyle = k.tab; x.fillRect(0, 0, 226, 220); const z = 140; stamp(x, mark, (226 - mark.w * z / 24) / 2, 40, z); }
   else { const f = x.createLinearGradient(0, 0, 0, 230); f.addColorStop(0, 'rgba(0,0,0,.62)'); f.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = f; x.fillRect(0, 0, w, 230); const a = stamp(x, mark, 40, 36, 84); words(x, m, k, 40 + a + 22, 78, 76, '#fff'); } }); };
+// The part of a console's front that is printed in the console's own colour (the band across the top, or the Switch's tab), once more in hype purple.
+// It lies over the print and shows as far as the case is dyed. A PS5's band is white paper, so it has none.
+// Answers the picture, and where it lies on the print: from its left edge and from its top, as shares of the print's width and height.
+const realDye = (k, look, m, q) => { const h = Math.round(1000 * (k.h - k.edge.t * 2) / (k.w - k.edge.l - k.edge.r)), b = k.band ? Math.round(h * k.band) : 0, mark = m[look];
+  if (!(b ? k.paper && k.paper !== REAL.PlayStation.paper : k.tab)) return null;
+  const wide = b ? 1000 : 228, tall = (b || 220) + 2; // a hair over the print's own edge, so none of its colour is left along it
+  const map = sheet(Math.round(wide * q), Math.round(tall * q), (x) => { x.scale(q, q); x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = AMPD.volt; x.fillRect(0, 0, wide, tall);
+    if (b) { const z = b * (k.mid ? .5 : .6), a = stamp(x, mark, k.mid ? (1000 - mark.w * z / 24) / 2 : 40, (b - z) / 2, z, '#fff'); words(x, m, k, 40 + a + z * .27, b / 2, z, '#fff'); }
+    else { const z = 140; stamp(x, mark, (226 - mark.w * z / 24) / 2, 40, z); } });
+  return { map, w: wide / 1000, h: tall / h }; };
 // ---- The spine, printed like the real sleeves ----
 // Switch 2: a red block with the little symbol and its 2, then the game's art with the title on it. PS5: a white block with the symbol and PS5
 // on its side (PS4: blue). Series X|S and PC: a dark block. Switch: red all the way down. A game on several consoles: just the art and the title.
@@ -430,10 +448,11 @@ const inked = (c, ink) => canvasOf(c.width, c.height, (x) => { x.drawImage(c, 0,
 const lines = {}, lineOf = (u) => u ? lines[u] ||= pic(u).then((i) => { try { return i && oneLine(i); } catch { return null; } }) : Promise.resolve(null);
 // What stands at the head of each console's spine: [paper, ink, how tall the block is in spine widths, the wordmark that runs down it].
 const HEAD = { 'Switch 2': ['#e60012', '#fff', 0], Switch: ['#e60012', '#fff', 0], PlayStation: ['#f6f7f9', '#0b0b0d', 2.72], Xbox: ['#34373c', '#fff', 0, '#34373c'], PC: ['#0b0c0f', '#fff', 0] };
-export const spineOf = (g, k, solo, m, art, line) => { const W = 136, H2 = Math.round(W * (k.h - .055) / (k.d - .03)); return canvasOf(W, H2, (x, w, h) => {
+// `dyed`: the colour to print the console's own block in, in place of its own, for a case that is dyed with hype.
+export const spineOf = (g, k, solo, m, art, line, dyed) => { const W = 136, H2 = Math.round(W * (k.h - .055) / (k.d - .03)); return canvasOf(W, H2, (x, w, h) => {
   // The block at the head is as tall as the strip across the top of the front, so the two meet at the fold. A PS5's is taller, as on the real sleeve.
-  const head = solo ? HEAD[solo] : null, ps4 = solo === 'PlayStation' && k.words?.[0] === 'ps4', paper = ps4 ? k.paper : head?.[0], ink = ps4 ? k.ink : head?.[1], S = w / (k.d - .03), hb = !head ? 0 : head[2] ? Math.round(head[2] * w) : k.band ? Math.round(k.band * (k.h - .055) * S) : 0, flat = solo === 'Switch' || solo === 'Xbox', red = solo === 'Switch'; let light = 0;
-  x.imageSmoothingQuality = 'high'; x.fillStyle = flat ? head[3] || paper : '#15121c'; x.fillRect(0, 0, w, h);
+  const head = solo ? HEAD[solo] : null, ps4 = solo === 'PlayStation' && k.words?.[0] === 'ps4', paper = dyed || (ps4 ? k.paper : head?.[0]), ink = dyed ? '#fff' : ps4 ? k.ink : head?.[1], S = w / (k.d - .03), hb = !head ? 0 : head[2] ? Math.round(head[2] * w) : k.band ? Math.round(k.band * (k.h - .055) * S) : 0, flat = solo === 'Switch' || solo === 'Xbox', red = solo === 'Switch'; let light = 0;
+  x.imageSmoothingQuality = 'high'; x.fillStyle = flat ? dyed || head[3] || paper : '#15121c'; x.fillRect(0, 0, w, h);
   // The cover wraps round: the spine carries on from the left edge of the front, as on one printed sheet, under a veil so the title stands out.
   if (!flat && art) { const P = 1000 / (k.w - .055), ph = P * (k.h - .055), b = solo && k.band ? Math.round(ph * k.band) : 0, kc = Math.max(1000 / art.width, (ph - b) / art.height), sw = 1000 / kc, sh = (ph - b) / kc, sx = (art.width - sw) / 2, sy = (art.height - sh) * (solo ? keep(art, 1000 / (ph - b)) : .5);
     const row = (y) => sy + (y / S * P - b) / kc, strip = (k.d - .03) * P / kc, a = Math.max(0, row(hb)), z = Math.min(art.height, row(h));
@@ -488,12 +507,21 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
     if (['still', 'rise', 'side', 'open', 'flip', 'spread'].includes(kind)) {
       const solo = soloOf({ ...g, platforms: first.all || g.platforms }), art = img || wide, k = { edge: EVEN, ...(solo ? { ...realOf(solo, g), ...(CARDS.includes(solo) ? SLIM : ONE) } : { ...sized({ d: .135 }, first.shape || shapeOf(img)), shell: { color: RIM, opacity: 1 }, inside: LINING }) }, { w: bw, h: bh, d: bd } = k, mine = first.mine || [], on = flow(first.all || g.platforms).map((q) => q.p), list = on.length ? on : ['PC'], discs = list.filter((p) => !CARDS.includes(p)), chips = list.filter((p) => CARDS.includes(p)), both = discs.length && chips.length;
       const shell = mat(new T.MeshPhysicalMaterial({ color: k.shell.color, roughness: .24, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8, transparent: k.shell.opacity < 1, opacity: k.shell.opacity })), inner = new T.Group(); inner.position.y = (bh - H) / 2; group.add(inner);
+      // The case takes on your hype: for each one its plastic is dyed a tenth further from its own colour to neon purple, and near ten it starts to shine.
+      // What is printed in the console's colour goes with it: the band or tab on the front, and the block on the spine, once that is seen.
+      const plastic = new T.Color(k.shell.color), dyes = [], dye = (n) => { const d = part01(n / 10); shell.color.copy(plastic).lerp(NEON, d); shell.emissive.copy(NEON).multiplyScalar(GLOWS * d * d); if (d) { dyeHead?.(); dyeSpine?.(); } for (const q of dyes) { q.opacity = d; q.visible = d > 0; } };
+      const over = (map, o) => { const q = mat(o ? gloss(map, { transparent: true, opacity: 0, depthWrite: false, ...o }) : new T.MeshBasicMaterial({ map, toneMapped: false, transparent: true, opacity: 0, depthWrite: false })); q.visible = false; dyes.push(q); return q; };
+      let dyeHead = null, dyeSpine = null; // both are printed the first time the case is dyed: most cases never are
       const half2 = halves[[bw, bh, bd].map((v) => v.toFixed(3)).join('/')] ||= slab(bw, bh, bd / 2), look2 = solo && LOOK[solo][2];
       const print = solo ? realFront(art, g, k, look2, m, q) : sheet(Math.round(1000 * q), Math.round(1000 * q * (bh - .055) / (bw - .055)), (x, w, h) => { if (art) cover(x, art, 0, 0, w, h); else plain(x, g.title, 0, 0, w, h); });
       const flat = (map, w, h, o) => { const geo = new T.PlaneGeometry(w, h); geos.push(geo); return mesh(geo, mat(new T.MeshBasicMaterial({ map, toneMapped: false, ...o })), 0, 0, 0, false); };
       const page = (map, w, h, o) => { const p = flat(map, w, h, o); p.geometry = leaf(w, h); geos.push(p.geometry); return p; };
-      const faces = () => { const e = k.edge, a = page(print, bw - e.l - e.r, bh - e.t * 2), b = mesh(a.geometry, sheen, (e.l - e.r) / 2, 0, bd / 2 + .0022, false); a.position.set((e.l - e.r) / 2, 0, bd / 2 + .0012); a.renderOrder = 1; b.renderOrder = 2; return [a, b]; };
+      const faces = () => { const e = k.edge, fw = bw - e.l - e.r, fh = bh - e.t * 2, a = page(print, fw, fh), b = mesh(a.geometry, sheen, (e.l - e.r) / 2, 0, bd / 2 + .0022, false); a.position.set((e.l - e.r) / 2, 0, bd / 2 + .0012); a.renderOrder = 1; b.renderOrder = 2;
+        if (solo) dyeHead = () => { dyeHead = null; const hd = realDye(k, look2, m, q); if (!hd) return; const part = leafPart(fw, fh, fw * hd.w, fh * hd.h), c = mesh(part, over(hd.map), 0, 0, .0004, false); geos.push(part); c.renderOrder = 1.5; a.add(c); };
+        return [a, b]; };
       const spGeo = new T.PlaneGeometry(bd - .03, bh - .055); geos.push(spGeo); const sp = mesh(spGeo, mat(gloss(textureOf(spineOf(g, k, solo, m, art, line)))), -bw / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1;
+      // The same spine with its block in purple lies over it. It is printed the first time the case is dyed, and only where the spine is seen.
+      if (solo && first.spine && !(solo === 'PlayStation' && k.paper === REAL.PlayStation.paper)) dyeSpine = () => { dyeSpine = null; const p = mesh(spGeo, over(textureOf(spineOf(g, k, solo, m, art, line, INKED)), {}), 0, 0, .0004, false); p.renderOrder = 1.5; sp.add(p); };
       const makeDisc = (how) => { const q = new T.Group(), still = new T.Group(), R = .59, ring = (a, b, material, z, seg = 128) => { const geo = new T.RingGeometry(a, b, seg); geos.push(geo); return mesh(geo, material, 0, 0, z, false); };
         const body = new T.CylinderGeometry(R, R, .012, 128, 1, true); geos.push(body); const clear = mat(new T.MeshPhysicalMaterial({ color: '#dfe6f2', roughness: .08, clearcoat: 1, transparent: true, opacity: .34, side: T.DoubleSide, envMapIntensity: 1.4, depthWrite: false })), edge = mesh(body, clear, 0, 0, -.006, false); edge.rotation.x = Math.PI / 2;
         const print = ring(.226, .574, mat(new T.MeshBasicMaterial({ map: discArt(wide || art, g, discs, mine, m, how), toneMapped: false, side: T.DoubleSide })), 0); print.castShadow = true;
@@ -506,9 +534,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       // Clear cases show the pale tray inside through the plastic.
       const tray = () => { if (solo !== 'Switch') return []; const geo = slab(bw - .05, bh - .05, bd - .03, ROUND - .025, .01); geos.push(geo); return [mesh(geo, mat(new T.MeshStandardMaterial({ color: '#b9c0ca', roughness: .7 })), 0, 0, 0, false)]; };
       const whole = () => inner.add(...tray(), mesh(half2, shell, 0, 0, bd / 4), mesh(half2, shell, 0, 0, -bd / 4), ...faces(), sp);
-      let pose = () => {}, back = null, top = bh / 2, holder = inner, extra = {};
-      if (kind === 'spread') { // The case opens flat like a book. One picture is printed across the inside, seen through tinted plastic.
-        let only = 'all'; const tint = TINT[solo] || '#8f9bf0', src = wide || art, gap = .036, full = 2 * bw + gap - .055, ph = bh - .055, U = 760, mineFirst = list.filter((p) => mine.includes(p)), some = mineFirst.length ? mineFirst : list, hasDisc = some.some((p) => !CARDS.includes(p)), cards = oneCard(some.filter((p) => CARDS.includes(p)));
+      let pose = () => {}, back = null, top = bh / 2, holder = inner, extra = {}, tagShow = null; // tagShow: how the release sticker takes a change of hype, where the case has one
+      if (kind === 'spread') { // The case opens flat like a book. One picture is printed across the inside, seen through tinted plastic, which is dyed with hype too.
+        let only = 'all'; const tint = '#' + new T.Color(TINT[solo] || '#8f9bf0').lerp(new T.Color('#b88aff'), part01((first.amp?.mine || 0) / 10)).getHexString(), src = wide || art, gap = .036, full = 2 * bw + gap - .055, ph = bh - .055, U = 760, mineFirst = list.filter((p) => mine.includes(p)), some = mineFirst.length ? mineFirst : list, hasDisc = some.some((p) => !CARDS.includes(p)), cards = oneCard(some.filter((p) => CARDS.includes(p)));
         const f = Math.min(1, bh / 1.75), seats = []; if (hasDisc) seats.push(cards.length ? { x: -.06, y: top - .105 - .59 * .8 * f, k: .8 * f } : { x: 0, y: 0, k: Math.min(.98, (bh - .1) / 1.18) }); cards.forEach((p) => seats.push(hasDisc ? { x: .3, y: -bh / 2 + .105 + .43 * .68 * f, k: .68 * f, card: p } : { x: 0, y: 0, k: 1.15 * f, card: p }));
         const part = (from, w, more) => sheet(Math.round(w * U), Math.round(ph * U), (x, a, b) => { cover(x, src, -from * U, 0, full * U, b, .25); x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, a, b); x.globalCompositeOperation = 'source-over'; const l = x.createLinearGradient(0, 0, a, b); l.addColorStop(0, 'rgba(255,255,255,.16)'); l.addColorStop(.35, 'rgba(255,255,255,0)'); l.addColorStop(1, 'rgba(0,0,0,.2)'); x.fillStyle = l; x.fillRect(0, 0, a, b); more?.(x, a, b); });
         const pw = bw - .055, right = part(full - pw, pw, (x, a, b) => seats.forEach((q) => { const cx = a / 2 + q.x * U, cy = b / 2 - q.y * U; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 34; x.shadowOffsetY = 12; x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); if (q.card) x.roundRect(cx - .3 * q.k * U, cy - .43 * q.k * U, .6 * q.k * U, .86 * q.k * U, 40 * q.k); else x.arc(cx, cy, .6 * q.k * U, 0, 7); x.fill(); x.restore(); }));
@@ -576,13 +604,11 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
           const ax = bw / 2 - k.edge.r - .01, ay = top - k.edge.t - .02 - (k.mid ? (k.band || 0) * bh : 0), lean = s.kind === 'out' ? -.045 : .045;
           if (first.face) { const c = cutout(g, s, first.face, !!first.skin, small ? 2 : 3), u = Math.min(.0028, .6 * bw / c.w), w = c.w * u, h = c.h * u, p = vinyl(c.map, w, h); p.renderOrder = 30; p.position.set(ax - w / 2, ay - h / 2, z); p.rotation.z = lean; box.add(p); drop(c.map, p, w, h); } // the older cut-out lettering
           else { // the site's own: it is drawn again while a change of hype lands on it. `unit` is how large the sticker's own px are on the case, at most; a sticker wider than six tenths of its case is made smaller
-            const unit = .0028 * 1.548, quiet = { s: .15, mine: 0 }; let on = first.amp || quiet;
-            const tag = tagOf(g, s, small ? 2 : 3, (W2) => Math.min(1, .6 * bw / ((W2 + 6) * unit)), on), hold = new T.Group(), p = vinyl(tag.map, tag.CW * unit, tag.CH * unit); p.renderOrder = 30; hold.add(p); hold.rotation.z = lean; box.add(hold);
+            const unit = .0028 * 1.548;
+            const tag = tagOf(g, s, small ? 2 : 3, (W2) => Math.min(1, .6 * bw / ((W2 + 6) * unit))), hold = new T.Group(), p = vinyl(tag.map, tag.CW * unit, tag.CH * unit); p.renderOrder = 30; hold.add(p); hold.rotation.z = lean; box.add(hold);
             // The sticker hangs from its top right corner, and turns and pumps about its own middle. Its canvas has room round it, so the plane is placed by where the sticker is on it.
             const show = (a, b, t) => { const d = tag.show(a, b, t), u = unit * d.size, w = d.W * u, h = d.H * u; hold.position.set(ax - 3 * u - w / 2, ay - 3 * u - h / 2, z); hold.scale.setScalar(d.scale); p.position.set(w / 2 - (tag.CW / 2 - tag.room) * unit, h / 2 - (tag.CH / 2 - tag.room) * unit, 0); };
-            show(on, on, 1);
-            // show(a, b, t): the sticker at moment t (0 to 1) of a change from hype a to hype b, each { s, mine }
-            extra.sticker = { time: tag.time, amp: () => on, show: (a, b, t) => { show(a || quiet, b || quiet, t); on = b || quiet; } }; }
+            tagShow = show; }
         }
         if (kindOf === 'burst') { const p = sheetOf(PAPER.burst(g, s), .68, .68, .012); p.position.set(bw / 2 - .33, low + .4, z); box.add(p); pose = (out) => { p.rotation.z = .16 - out * .16; }; }
         if (kindOf === 'fold') { const h = .36, p = sheetOf(PAPER.fold(g, s), .86, h), e = sheetOf(PAPER.edge(g, s), bd + .016, h); p.position.set(left + .43 - .006, low + .36, z); e.position.set(left - .006, low + .36, 0); e.rotation.y = -Math.PI / 2; box.add(p, e); pose = () => {}; }
@@ -595,7 +621,12 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       if (kind === 'open') { const door = new T.Group(), lid = new T.Group(), lining = flat(sheet(8, 8, (x, w, h) => { x.fillStyle = k.inside; x.fillRect(0, 0, w, h); }), bw - .055, bh - .055); lining.geometry = leaf(bw - .055, bh - .055); geos.push(lining.geometry); lid.add(mesh(half2, shell, 0, 0, bd / 4), ...faces(), lining); lining.rotation.y = Math.PI; lining.position.z = -.0012; lid.position.x = bw / 2; door.position.x = -bw / 2; door.add(lid); const ins = inside(.002, false); inner.add(mesh(half2, shell, 0, 0, -bd / 4), sp, door, ins);
         pose = (out) => { door.rotation.y = -out * 2.25; inner.position.x = out * .2; inner.scale.setScalar(1 - out * .08 - Math.sin(Math.min(1, Math.max(0, out)) * Math.PI) * .1); ins.visible = out > .01; }; }
       if (kind === 'flip') { whole(); inner.add(inside(-bd / 2 - .002, true)); pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
-      return { group, own, geos, pose, back, ...extra, drawn: !!img, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
+      // The case follows your hype for its game. show(a, b, t): the case at moment t (0 to 1) of a change from hype a to hype b, each { s, mine }.
+      // Its plastic is dyed a step further, and its release sticker takes the hit. `dyed` on a: how far the plastic is dyed already, when that is not a's own.
+      const QUIETLY = { s: .15, mine: 0 }; let ampAt = first.amp || QUIETLY;
+      const amp = { time: HIT, now: () => ampAt, show: (a, b, t) => { a ||= QUIETLY; b ||= QUIETLY; const from = a.dyed ?? a.mine; dye(from + (b.mine - from) * inOut(part01(t))); tagShow?.(a, b, t); ampAt = b; } };
+      amp.show(ampAt, ampAt, 1);
+      return { group, own, geos, pose, back, ...extra, amp, drawn: !!img, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
     }
     if (['band', 'split', 'fan', 'tabs', 'mould', 'cards', 'clear', 'sign', 'wave', 'melt', 'glow', 'crown', 'lamp', 'ink', 'rise', 'spill', 'hush', 'line', 'wake', 'slim', 'slimmer', 'flush', 'wide', 'snug', 'inset', 'match', 'pop', 'night', 'snow', 'jet'].includes(kind)) {
       const fam = families(g.platforms.length ? g.platforms : ['PC'], first), dark = '#20242c', every = [{ color: dark, on: fam.flatMap((f) => f.on) }];
