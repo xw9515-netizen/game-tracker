@@ -29,7 +29,8 @@ const leafPart = (w, h, w2, h2, r = ROUND - .0275) => { const x1 = -w / 2 + w2, 
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); return geo; };
 const leaf = (w, h, r = ROUND - .0275) => { const edge = around(w, h, r), pos = [0, 0, 0], nor = [0, 0, 1], uv = [.5, .5], idx = []; edge.forEach(([x, y], i) => { pos.push(x, y, 0); nor.push(0, 0, 1); uv.push(x / w + .5, y / h + .5); idx.push(0, i + 1, (i + 1) % edge.length + 1); }); const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); return geo; };
 const LOOK = { PlayStation: ['#0c3f9f', '#0a4fc4', 'playstation'], Xbox: ['#0d5f0d', '#107C10', 'xbox'], Switch: ['#a3000d', '#E60012', 'nintendoswitch'], 'Switch 2': ['#a3000d', '#E60012', 'switch2'], PC: ['#15171c', '#23262e', 'windows'], Mac: ['#15171c', '#23262e', 'apple'], Linux: ['#15171c', '#23262e', 'steamdeck'] };
-const pics = {}, pic = (u) => u ? pics[u] ||= new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }) : Promise.resolve(null);
+// A picture is unpacked before it is handed on, away from the page's own work: the first thing drawn with it would otherwise stop to do that.
+const pics = {}, pic = (u) => u ? pics[u] ||= new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { if (i.decode) i.decode().then(() => ok(i), () => ok(i)); else ok(i); }; i.onerror = () => ok(null); i.src = u; }) : Promise.resolve(null);
 const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const cover = (x, img, l, t, w, h, fy = .5) => { if (!img) { x.fillStyle = '#23262e'; x.fillRect(l, t, w, h); return; } const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k; x.drawImage(img, (img.width - sw) / 2, (img.height - sh) * fy, sw, sh, l, t, w, h); };
 let marks = null;
@@ -234,7 +235,9 @@ const ruler = document.createElement('canvas').getContext('2d'), capsOf = (f) =>
 // Phones and tablets: small cases get stickers drawn at the size they are seen, which is several times less work.
 const TOUCH = matchMedia('(hover: none)').matches;
 const lighter = (c, w, most) => { const k = most / (c.width / w); if (k >= 1) return c; const o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k); const x = o.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, o.width, o.height); return o; };
-const smooth = (c, r) => { const w = c.width, h = c.height, o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d', { willReadFrequently: true }); x.shadowColor = '#000'; x.shadowBlur = r * 2; x.shadowOffsetX = w * 2; x.drawImage(c, -w * 2, 0); const d = x.getImageData(0, 0, w, h), a = d.data; for (let i = 3; i < a.length; i += 4) { const v = Math.max(0, Math.min(1, (a[i] / 255 - .44) / .12)); a[i - 3] = a[i - 2] = a[i - 1] = 255; a[i] = v * 255; } x.putImageData(d, 0, 0); return o; };
+// It is worked out on a small copy, at most 360 across, and brought back to size: the line is smooth, so nothing is lost, and softening a big picture is slow.
+const smooth = (c, r) => { const k = Math.min(1, 360 / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k)), o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.shadowColor = '#000'; x.shadowBlur = r * 2 * k; x.shadowOffsetX = w * 2; x.drawImage(c, -w * 2, 0, w, h); const d = x.getImageData(0, 0, w, h), a = d.data; for (let i = 3; i < a.length; i += 4) { const v = Math.max(0, Math.min(1, (a[i] / 255 - .44) / .12)); a[i - 3] = a[i - 2] = a[i - 1] = 255; a[i] = v * 255; } x.putImageData(d, 0, 0);
+  if (k === 1) return o; const big = document.createElement('canvas'); big.width = c.width; big.height = c.height; const y = big.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(o, 0, 0, big.width, big.height); return big; };
 const cutout = (g, s, f = 'anton', plain = false, Q = 3) => {
   const caps = capsOf(f), K = FACES[f][2], wide = (t, z, k = K) => { ruler.font = faceFont(f, z * caps); return ruler.measureText(t).width * k; };
   const words = [], under = [], over = [], P = 22; let W = 0, H = 0;
@@ -274,16 +277,19 @@ const cutout = (g, s, f = 'anton', plain = false, Q = 3) => {
 const AMPD = { ink: '#08070B', volt: '#9327FF', lit: '#B45CFF', ember: '#FF6A2B', white: '#FBF5FF' }, CAPH = .675, LOUDFONT = '700 40px "Anybody"';
 // The purple a case is dyed with as your hype for it grows. Plastic is lit, which makes a colour lighter and pinker, so it is dyed deeper and shines a little by itself: at ten it comes out as volt.
 const NEON = new T.Color('#5B10E0'), GLOWS = .55, INKED = '#6418EC';
-// With hype the case lights up as well, a tenth more with each one: a halo of neon purple stands behind it, and its cover takes on the colour, as under a purple lamp.
-const HALO = .17, WASH = .5, BOLT = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
-// The halo for a case w by h. It reaches HALO past the sides and the foot, and `up` past the top, where a tall case has less room in its picture. It is drawn once for each size, as gradients: nothing is blurred.
-const halos = new Map(), haloOf = (w, h, up) => { const key = [w, h, up].map((v) => v.toFixed(3)).join('/'); if (halos.has(key)) return halos.get(key);
-  const U = 180, R = HALO * U, V = up * U, cw = w * U, ch = h * U, r = ROUND * U, t = sheet(Math.round(cw + R * 2), Math.round(ch + R + V), (x) => {
-    const fade = (g) => { [[0, 'rgba(190,110,255,.95)'], [.28, 'rgba(147,39,255,.55)'], [.62, 'rgba(110,20,240,.16)'], [1, 'rgba(90,0,220,0)']].forEach(([at, c]) => g.addColorStop(at, c)); return g; };
+// With hype the case lights up as well, a tenth more with each one: neon purple light comes from behind it, and its cover takes on the colour, as under a purple lamp.
+const HALO = .24, FOOT = .19, WASH = .5, BOLT = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
+// That light: a thin bright edge, then a long soft fall. It reaches `out` past the sides, FOOT past the foot and `up` past the top, where a tall case has less room in its picture.
+// It is one small sheet of three by three pieces: the corners keep their size and the pieces between them stretch, so it fits a case of any size, turned any way. It is drawn as gradients: nothing is blurred.
+const AURA = [[0, 'rgba(222,184,255,.52)'], [.05, 'rgba(198,136,255,.36)'], [.14, 'rgba(172,98,255,.27)'], [.32, 'rgba(151,71,252,.175)'], [.56, 'rgba(137,55,246,.09)'], [.8, 'rgba(127,47,241,.03)'], [1, 'rgba(120,40,238,0)']];
+const halos = new Map(), haloOf = (up, out) => { const key = up.toFixed(3) + '/' + out.toFixed(3); if (halos.has(key)) return halos.get(key);
+  const U = 240, R = Math.round(out * U), F = Math.round(FOOT * U), V = Math.round(up * U), r = Math.round(ROUND * U), mid = 8, cw = r * 2 + mid, ch = cw, tw = cw + R * 2, th = ch + F + V, t = sheet(tw, th, (x) => {
+    const fade = (g) => { AURA.forEach(([at, c]) => g.addColorStop(at, c)); return g; };
     const side = (x0, y0, x1, y1, l, t2, w2, h2) => { x.fillStyle = fade(x.createLinearGradient(x0, y0, x1, y1)); x.fillRect(l, t2, w2, h2); };
-    side(R, 0, 0, 0, 0, V + r, R, ch - r * 2); side(R + cw, 0, R * 2 + cw, 0, R + cw, V + r, R, ch - r * 2); side(0, V, 0, 0, R + r, 0, cw - r * 2, V); side(0, V + ch, 0, V + ch + R, R + r, V + ch, cw - r * 2, R);
-    for (const [cx, cy, sx, sy, reach] of [[R + r, V + r, -1, -1, V], [R + cw - r, V + r, 1, -1, V], [R + r, V + ch - r, -1, 1, R], [R + cw - r, V + ch - r, 1, 1, R]]) { x.save(); x.translate(cx, cy); x.scale(sx, sy * (r + reach) / (r + R)); x.fillStyle = fade(x.createRadialGradient(0, 0, r, 0, 0, r + R)); x.fillRect(0, 0, r + R, r + R); x.restore(); }
-    x.fillStyle = 'rgba(190,110,255,.95)'; x.beginPath(); x.roundRect(R, V, cw, ch, r); x.fill(); }); halos.set(key, t); return t; };
+    side(R, 0, 0, 0, 0, V + r, R, ch - r * 2); side(R + cw, 0, R * 2 + cw, 0, R + cw, V + r, R, ch - r * 2); side(0, V, 0, 0, R + r, 0, cw - r * 2, V); side(0, V + ch, 0, V + ch + F, R + r, V + ch, cw - r * 2, F);
+    for (const [cx, cy, sx, sy, reach] of [[R + r, V + r, -1, -1, V], [R + cw - r, V + r, 1, -1, V], [R + r, V + ch - r, -1, 1, F], [R + cw - r, V + ch - r, 1, 1, F]]) { x.save(); x.translate(cx, cy); x.scale(sx, sy * (r + reach) / (r + R)); x.fillStyle = fade(x.createRadialGradient(0, 0, r, 0, 0, r + R)); x.fillRect(0, 0, r + R, r + R); x.restore(); }
+    x.fillStyle = AURA[0][1]; x.beginPath(); x.roundRect(R, V, cw, ch, r); x.fill(); });
+  t.userData.cut = { u: [0, (R + r) / tw, (R + r + mid) / tw, 1], v: [1, 1 - (V + r) / th, (F + r) / th, 0] }; halos.set(key, t); return t; };
 // A cover in purple alone: its light and dark stay, its colours go. It is laid over the cover and shows as far as the case is dyed.
 const BLENDS = (() => { const x = document.createElement('canvas').getContext('2d'); x.globalCompositeOperation = 'color'; return x.globalCompositeOperation === 'color'; })();
 const wash = (x, l, t, w, h, o = 1) => { if (!BLENDS) return; x.save(); x.globalCompositeOperation = 'color'; x.globalAlpha = o; x.fillStyle = AMPD.volt; x.fillRect(l, t, w, h); x.restore(); };
@@ -549,11 +555,24 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       const shell = mat(new T.MeshPhysicalMaterial({ color: k.shell.color, roughness: .24, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8, transparent: k.shell.opacity < 1, opacity: k.shell.opacity })), inner = new T.Group(); inner.position.y = (bh - H) / 2; group.add(inner);
       // The case takes on your hype: for each one its plastic is dyed a tenth further from its own colour to neon purple, and near ten it starts to shine.
       // What is printed in the console's colour goes with it: the band or tab on the front, and the block on the spine, once that is seen.
-      // It also lights up: the halo behind it grows brighter, and the cover and the art on the spine are washed with purple, up to half at ten.
-      // lit: how far it is dyed, 0 to 1. shut: 1 while the case is closed, the halo goes as it opens. dim: what a picture wants of the halo (none on a shelf of spines).
-      let lit = 0, shut = 1, dim = first.glow === false ? 0 : 1, halo = null; const shine = () => { if (!halo) return; halo.material.opacity = lit ** .8 * shut * dim; halo.visible = halo.material.opacity > .004; };
-      if (first.glow !== false) { const up = Math.max(.03, Math.min(HALO, roof - bh - .03)), geo = new T.PlaneGeometry(bw + HALO * 2, bh + HALO + up), skin = mat(new T.MeshBasicMaterial({ map: haloOf(bw, bh, up), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); skin.userData.shared = true; geos.push(geo);
-        halo = mesh(geo, skin, 0, (up - HALO) / 2, -bd / 2 - .004, false); halo.receiveShadow = false; halo.renderOrder = -1; halo.visible = false; inner.add(halo); }
+      // It also lights up: the light behind it grows brighter, and the cover and the art on the spine are washed with purple, up to half at ten.
+      // lit: how far it is dyed, 0 to 1. shut: 1 while the case is closed, the light goes as it opens. dim: what a picture wants of the light (none on a shelf of spines).
+      let lit = 0, shut = 1, dim = first.glow === false ? 0 : 1, halo = null, aim = null; const shine = () => { if (!halo) return; halo.material.opacity = lit ** .8 * shut * dim; halo.visible = halo.material.opacity > .004; };
+      if (first.glow !== false) { const up = Math.max(.03, Math.min(HALO, roof - bh - .02)), out = Math.max(.05, Math.min(HALO, Math.tan(11 * Math.PI / 180) * view.z * ratio - bw / 2 - .012)), map = haloOf(up, out), cut = map.userData.cut, geo = new T.PlaneGeometry(1, 1, 3, 3), spots = geo.attributes.position, skin = mat(new T.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); skin.userData.shared = true; geos.push(geo);
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) geo.attributes.uv.setXY(j * 4 + i, cut.u[i], cut.v[j]);
+        halo = new T.Mesh(geo, skin); halo.matrixAutoUpdate = halo.matrixWorldAutoUpdate = false; halo.frustumCulled = false; halo.renderOrder = -1; halo.visible = false; inner.add(halo);
+        // The sheet does not turn with the case. Before each picture it is laid out behind the case as the camera sees it: as wide as the case looks from there, and as tall at each side as the edge that stands there. So the light stays all the way round, and narrows to the spine.
+        const P = new T.Vector3();
+        aim = (camera) => { if (!halo.visible) return; inner.updateWorldMatrix(true, false);
+          const m = inner.matrixWorld, e = m.elements, s = Math.hypot(e[0], e[1], e[2]), C = camera.position, ends = []; let back = Infinity;
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) { P.set(sx * bw / 2, bh / 2, sz * bd / 2).applyMatrix4(m); const x = P.x, z = P.z, yt = P.y; P.set(sx * bw / 2, -bh / 2, sz * bd / 2).applyMatrix4(m); ends.push({ x, z, yt, yb: P.y }); back = Math.min(back, z); }
+          const zh = back - .004 * s, q = s * (C.z - zh) / (C.z - P.set(0, 0, 0).applyMatrix4(m).z), rq = ROUND * q;
+          const cast = ends.map((p) => { const t = (C.z - zh) / (C.z - p.z); return { x: C.x + (p.x - C.x) * t, yt: C.y + (p.yt - C.y) * t, yb: C.y + (p.yb - C.y) * t }; }).sort((a, b) => a.x - b.x);
+          // the edge furthest to a side sets the height there; while another is passing it the lower of the two does, so nothing jumps
+          const side = (a, b) => { const w = Math.min(1, Math.abs(b.x - a.x) / (.03 * s)), yt = Math.min(a.yt, b.yt), yb = Math.max(a.yb, b.yb); return { x: a.x, yt: yt + (a.yt - yt) * w, yb: yb + (a.yb - yb) * w }; };
+          const L = side(cast[0], cast[1]), R = side(cast[3], cast[2]), half = (L.x + R.x) / 2, xs = [L.x - out * q, Math.min(L.x + rq, half), Math.max(R.x - rq, half), R.x + out * q];
+          for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const o = i < 2 ? L : R; spots.setXYZ(j * 4 + i, xs[i], [o.yt + up * q, o.yt - rq, o.yb + rq, o.yb - FOOT * q][j], zh); }
+          spots.needsUpdate = true; }; }
       const plastic = new T.Color(k.shell.color), dyes = [], dye = (n) => { const d = part01(n / 10); lit = d; shell.color.copy(plastic).lerp(NEON, d); shell.emissive.copy(NEON).multiplyScalar(GLOWS * d * d); if (d) { dyeHead?.(); dyeSpine?.(); dyeArt?.(); } for (const q of dyes) { q.opacity = d * (q.userData.most ?? 1); q.visible = d > 0; } shine(); };
       const over = (map, o) => { const q = mat(o ? gloss(map, { transparent: true, opacity: 0, depthWrite: false, ...o }) : new T.MeshBasicMaterial({ map, toneMapped: false, transparent: true, opacity: 0, depthWrite: false })); q.visible = false; dyes.push(q); return q; };
       let dyeHead = null, dyeSpine = null, dyeArt = null; // all are printed the first time the case is dyed: most cases never are
@@ -688,7 +707,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         arm: (t) => { armed = true; boltShow?.(0, ampAt.mine, t); } };
       amp.show(ampAt, ampAt, 1);
       { const was = pose; pose = (out, open = 0) => { was(out, open); const s = 1 - part01(open * 2.5); if (s !== shut) { shut = s; shine(); } }; }
-      return { group, own, geos, pose, back, ...extra, amp, lit: () => lit * shut, glows: (v) => { const d = first.glow === false ? 0 : v; if (d !== dim) { dim = d; shine(); } }, drawn: !!img, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
+      return { group, own, geos, pose, back, ...extra, amp, aim, lit: () => lit * shut, glows: (v) => { const d = first.glow === false ? 0 : v; if (d !== dim) { dim = d; shine(); } }, drawn: !!img, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
     }
     if (['band', 'split', 'fan', 'tabs', 'mould', 'cards', 'clear', 'sign', 'wave', 'melt', 'glow', 'crown', 'lamp', 'ink', 'rise', 'spill', 'hush', 'line', 'wake', 'slim', 'slimmer', 'flush', 'wide', 'snug', 'inset', 'match', 'pop', 'night', 'snow', 'jet'].includes(kind)) {
       const fam = families(g.platforms.length ? g.platforms : ['PC'], first), dark = '#20242c', every = [{ color: dark, on: fam.flatMap((f) => f.on) }];
@@ -805,9 +824,11 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   }
   // Every picture is drawn in a corner of one big surface. Resizing that surface for each picture made the motion stutter.
   const room = new T.Vector2(1, 1);
+  // A shader program is kept once it is built. Left alone, the last case that uses one takes it along when it goes, and the next game page has to build them all over again, which holds everything up for a moment.
+  const pinned = new WeakSet(); let pins = 0; const pin = () => { const all = r.info.programs; if (!all || all.length === pins) return; for (const p of all) if (!pinned.has(p)) { pinned.add(p); p.usedTimes++; } pins = all.length; };
   const shoot = (w, h, camera, canvas) => {
     if (room.x < w || room.y < h) { room.set(Math.max(room.x, w), Math.max(room.y, h)); r.setSize(room.x, room.y, false); }
-    r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.setScissorTest(true); r.render(scene, camera); const x = canvas.getContext('2d'); return () => { x.clearRect(0, 0, w, h); x.drawImage(r.domElement, 0, room.y - h, w, h, 0, 0, w, h); };
+    r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.setScissorTest(true); r.render(scene, camera); pin(); const x = canvas.getContext('2d'); return () => { x.clearRect(0, 0, w, h); x.drawImage(r.domElement, 0, room.y - h, w, h, 0, 0, w, h); };
   };
   // angle: how far it is turned. out: how far the disc or card has slid out, 0 to 1. sharp: the most pixels drawn for each one on the page (a small picture can afford more).
   // ground: 0 leaves out the shadow on the floor, for a case that stands on something of its own.
@@ -818,13 +839,13 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
     const { group, disc } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1);
     if (item.scale) { item.pose?.(out); group.scale.setScalar(item.scale); group.position.set(item.shift, lift - H / 2 * (1 - item.scale), 0); }
     if (disc) { const c = disc.userData.card; disc.position.set((c ? .5 : .3) + out * (c ? .46 : .42), c ? .3 : 0, 0); if (!c) disc.rotation.z = -out * 1.6; group.scale.setScalar(.86); group.position.x = -.1 - out * .13; group.position.y = lift - H * .07; }
-    item.glows?.(glow); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0) * glow); scene.add(group); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; put();
+    item.glows?.(glow); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0) * glow); scene.add(group); item.aim?.(cam); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; put();
   }
   // The same box, drawn over the whole window. `view` is where a card's own canvas would sit, so it starts exactly in place.
   function stage(canvas, item, { angle = 0, out = 0, open = 0, lift = 0, view, ground = 0 }) {
     const q = Math.min(devicePixelRatio, 1.5), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const { group } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1); item.pose(out, open);
-    cam.setViewOffset(view.w, view.w / ratio, -view.x, -view.y, innerWidth, innerHeight); floor.material.opacity = .45 * ground; scene.add(group); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix(); put();
+    cam.setViewOffset(view.w, view.w / ratio, -view.x, -view.y, innerWidth, innerHeight); floor.material.opacity = .45 * ground; scene.add(group); item.aim?.(cam); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix(); put();
   }
   // Where the case sits inside its picture when it faces straight ahead, so a card can be exactly as big as the case.
   const frame = (f) => { const v = { x: 0, y: 0, w: 1 }, a = spot(v, -f.w / 2, f.h - H / 2, f.d / 2), b = spot(v, f.w / 2, -H / 2, f.d / 2); return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; };
@@ -844,5 +865,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   const free = (item) => { if (old.includes(item)) return; old.push(item); if (old.length > 3) drop2(old.shift()); };
   // The browser can take 3D away at any time. Pages ask before trusting a picture.
   const lost = () => r.getContext().isContextLost(), end = () => r.dispose();
-  return { lost, end, build, paint, stage, spot, frame, turned, seatOf, loose, free };
+  // The programs a case still needs are built before it is first drawn, in the background where the browser can do that. Drawing it straight away would wait for them with everything else at a standstill.
+  const apart = r.extensions.has('KHR_parallel_shader_compile'), ready = (item) => apart && item?.group ? r.compileAsync(item.group, cam, scene).then(() => {}, () => {}) : Promise.resolve();
+  return { lost, end, build, paint, stage, spot, frame, turned, seatOf, loose, free, ready };
 }
