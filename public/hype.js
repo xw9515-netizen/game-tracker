@@ -1,4 +1,4 @@
-// Hype: hold the cover of any game. Glowing bolts slam onto the case and are collected into a count, up to 10 per person.
+// Hype: hold the cover of any game. Glowing bolts slam onto the case and are collected into a count, up to 10 per person. The tenth comes down as a strike.
 // Counts start from a baseline the server works out from Steam wishlists and IGDB (see baseline() in server.js), plus the hype given here. Games are only ranked against others out the same week or in the same genre.
 // The dials show what you gave a game, 0 to 10, and its title gets louder with it.
 /* global raw, lib, el, toast, everywhere, left, calm */
@@ -51,10 +51,14 @@ const bolt = () => { const t = document.createElement('template'); t.innerHTML =
 function tab(b) {
   const id = b.dataset.hy, n = count(id), r = inWeek(id), me = given(id), key = [n, r, me].join(); if (b.dataset.at === key) return; b.dataset.at = key;
   b.setAttribute('aria-label', (n === 1 ? '1 hype' : n + ' hypes') + (r ? ', number ' + r + ' in its release week' : '') + (me ? ', ' + me + ' of ' + MAX + ' from you' : '') + '. Press Enter to add one.'); b.classList.toggle('gave', me > 0);
-  // Only the count shows here; how much you gave shows once you are hyping. A place always says what it is a place in.
+  // The count, and at the far end how much of it is yours. A place always says what it is a place in.
   if (!b.firstChild) b.append(el('small', { class: 'hy-rank' }), el('span', { class: 'hy-at' }), el('span', { class: 'hy-ask' }, 'Hold to hype'));
   b.firstChild.replaceChildren(...(r ? [el('b', {}, '#' + r), ' in its release week'] : [])); b.firstChild.hidden = !r;
-  b.children[1].replaceChildren(bolt(), el('b', {}, n ? n.toLocaleString('en-US') : 'Hype'));
+  const old = +b.dataset.me || 0, first = b.dataset.me === undefined, you = me || old ? el('em', { class: 'hy-me' }, (me || old) + '/' + MAX) : null; b.dataset.me = me;
+  b.children[1].replaceChildren(bolt(), el('b', {}, n ? n.toLocaleString('en-US') : 'Hype'), ...(you ? [you] : []));
+  if (you && me !== old) { const live = !first && !still() && !!b.offsetParent; // your share comes, changes and goes without a jump
+    if (!me) { if (live) you.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => you.remove(), () => you.remove()); else you.remove(); }
+    else if (live) you.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); }
 }
 const tabs = () => { if (raw) document.querySelectorAll('#main .hy').forEach(tab); };
 // `id`: the game you gave to just now, so its stickers can land the change. Left out when hype changed some other way (the crowd's count, another device of yours).
@@ -70,9 +74,11 @@ function give(id, by) {
 let art = null;
 const paint = (s, f) => { const c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'); x.translate(s / 2, s / 2); f(x); return c; };
 const cut = (r) => { const p = new Path2D(), k = r / 10.6; p.addPath(new Path2D(SHAPE), new DOMMatrix([k, 0, 0, k, -12 * k, -12 * k])); return p; };
+// A bolt at white heat in its purple light, as a picture s px wide. The bolt takes up 58% of it and the light the rest.
+const hot = (s) => paint(s, (x) => { const k = s / 240, p = cut(62 * k); x.lineJoin = 'miter'; x.shadowColor = '#8A1CFF'; x.shadowBlur = 50 * k; x.strokeStyle = x.fillStyle = '#B45CFF'; x.lineWidth = 20 * k; x.stroke(p); x.fill(p); x.shadowBlur = 16 * k; x.shadowColor = '#fff'; x.strokeStyle = x.fillStyle = '#FBF5FF'; x.lineWidth = 7 * k; x.stroke(p); x.fill(p); });
 const ready = () => art ||= {
   tube: paint(240, (x) => { const p = cut(66); x.lineJoin = 'miter'; x.fillStyle = 'rgba(33,6,71,.88)'; x.fill(p); x.shadowColor = '#8A1CFF'; x.shadowBlur = 44; x.strokeStyle = '#9327FF'; x.lineWidth = 17; x.stroke(p); x.shadowBlur = 18; x.strokeStyle = '#C27BFF'; x.lineWidth = 10; x.stroke(p); x.shadowBlur = 0; x.strokeStyle = '#F8F0FF'; x.lineWidth = 4.6; x.stroke(p); }),
-  hot: paint(240, (x) => { const p = cut(62); x.lineJoin = 'miter'; x.shadowColor = '#8A1CFF'; x.shadowBlur = 50; x.strokeStyle = x.fillStyle = '#B45CFF'; x.lineWidth = 20; x.stroke(p); x.fill(p); x.shadowBlur = 16; x.shadowColor = '#fff'; x.strokeStyle = x.fillStyle = '#FBF5FF'; x.lineWidth = 7; x.stroke(p); x.fill(p); }),
+  hot: hot(240),
   halo: paint(256, (x) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, 128); g.addColorStop(0, 'rgba(190,110,255,.95)'); g.addColorStop(.28, 'rgba(147,39,255,.55)'); g.addColorStop(.62, 'rgba(110,20,240,.16)'); g.addColorStop(1, 'rgba(90,0,220,0)'); x.fillStyle = g; x.fillRect(-128, -128, 256, 256); }),
 };
 const stamp = (x, im, cx, cy, r, a = 0, o = 1) => { if (o <= 0 || r <= 0) return; x.globalAlpha = Math.min(1, o); const s = r * (im === art.halo ? 2 : 240 / 62); x.translate(cx, cy); if (a) x.rotate(a); x.drawImage(im, -s / 2, -s / 2, s, s); if (a) x.rotate(-a); x.translate(-cx, -cy); x.globalAlpha = 1; };
@@ -91,10 +97,10 @@ const key5 = (k) => { const [x, y, name, art] = PAD[k], t = document.createEleme
 const keys5 = Object.fromEntries(Object.keys(PAD).map((k) => [k, key5(k)])), pad = el('div', { class: 'hy-pad' }, ...Object.values(keys5));
 const canvas = el('canvas', { 'aria-hidden': 'true' }), layer = el('div', { class: 'hy-layer', role: 'group', 'aria-label': 'Hype', hidden: '' }, canvas, panel, acts, pad), f = canvas.getContext('2d');
 document.body.append(layer);
-const SPOT = [[.8, -.8], [-.9, -.42], [.94, .2], [-.74, .84], [.2, -.95], [-.96, .22], [.76, .78], [-.6, -.9], [.98, -.34], [.02, .5]], T = .12, OVER = 180;
+const SPOT = [[.8, -.8], [-.9, -.42], [.94, .2], [-.74, .84], [.2, -.95], [-.96, .22], [.76, .78], [-.6, -.9], [.98, -.34], [.02, .5]], T = .12, OVER = 180, FALL = .17; // FALL: how long the strike of the tenth takes to come down
 let box = null, id = '', w = 0, h = 0, X0 = 0, n = 0, got = 0, base = 0, open = false, on = false, down = false, keys = false, wait = 0, press = 0, ending = 0, held = 0, at = null, block = 0, was = 0;
 let zone = '', bye = false, rep = 0, spot = null, home = null, sunk = 0; // zone: the button the finger is on, spot: where it went down, home: the same while it has not let go, sunk: how far under the finger the bolt had to go
-let raf = 0, last = 0, heat = 0, sc = 1, vs = 0, px = 0, vx = 0, py = 0, vy = 0, squash = false, stars = [], bits = [], rings = [], arcs = [], arcT = 0, ghosts = [], tally = 0;
+let raf = 0, last = 0, heat = 0, sc = 1, vs = 0, px = 0, vx = 0, py = 0, vy = 0, squash = false, stars = [], bits = [], rings = [], arcs = [], arcT = 0, ghosts = [], tally = 0, boom = -1, dip = -1, seen = 0, jy = 0, js = 1, jr = 0; // boom and dip: seconds since the strike of the tenth landed, for the light and for the case. jy, js, jr: where that knocks the case
 const still = () => calm.matches;
 // Points are measured from the middle of the case.
 const local = (e) => { const a = e.getBoundingClientRect(), b = layer.getBoundingClientRect(); return [a.left - b.left + a.width / 2 - w / 2, a.top - b.top + a.height / 2 - h / 2]; };
@@ -129,7 +135,7 @@ function follow() {
 }
 const watch = new ResizeObserver(() => follow());
 function seat(b) { // lay the layer over this case
-  if (box && box !== b) { box.style.translate = box.style.rotate = box.style.scale = ''; sc = 1; px = py = vx = vy = vs = 0; } clearTimeout(ending); ghosts = []; rings = []; bits = [];
+  if (box && box !== b) { box.style.translate = box.style.rotate = box.style.scale = ''; sc = 1; px = py = vx = vy = vs = 0; } clearTimeout(ending); ghosts = []; rings = []; bits = []; boom = dip = -1; jy = jr = 0; js = 1;
   if (box !== b) { watch.disconnect(); watch.observe(b); watch.observe(main); }
   box = b; id = b.dataset.id; lay(lie(b)); layer.hidden = false;
 }
@@ -145,11 +151,23 @@ const say = (t) => { if (tip.textContent === t) return; tip.textContent = t; if 
 const fizz = () => { stars.filter((q) => q.go === undefined && q.t >= T).forEach((q, i) => ghosts.push({ x: q.x, y: q.y, r: q.r, a: q.a, t: -i * .025 })); stars = []; };
 const shut = () => { clearTimeout(ending); ending = setTimeout(() => { if (!open && !down && !raf) layer.hidden = true; }, 420); };
 function record() { if (given(id) === n) return; if (n) store.mine[id] = n; else delete store.mine[id]; store.dirty[id] = 1; keep(); book = null; window.caseHype?.(box, n); } // the case is dyed as far as you have given
-function more() { // one more bolt slams onto the case
+function more() { // one more bolt slams onto the case. The tenth is a strike: far bigger, and straight down onto the middle of it
   if (n >= MAX) return false;
-  n++; record(); share(); const [u, v] = SPOT[n - 1], d = Math.hypot(u, v), b = n === MAX;
-  stars.push({ i: n - 1, x: u * w * .48, y: v * h * .48, dx: u / d, dy: v / d, r: b ? 25 : 13 + n * 7 % 4, a: rnd(-.3, .3), t: 0, big: b }); navigator.vibrate?.(b ? 40 : 12); run(); return true;
+  n++; record(); share(); const [u, v] = SPOT[n - 1], d = Math.hypot(u, v), b = n === MAX, hit = b && !still();
+  if (n >= MAX - 1 && !still()) art.big ||= hot(Math.round(Math.min(640, Math.max(240, w * 1.4 * Math.min(devicePixelRatio, 2))))); // its picture is made a hype early, so the strike waits for nothing
+  stars.push(hit ? { i: n - 1, x: 0, y: 0, dx: 0, dy: -1, r: 25, a: 0, t: T - FALL, big: true, hit: true } : { i: n - 1, x: u * w * .48, y: v * h * .48, dx: u / d, dy: v / d, r: b ? 25 : 13 + n * 7 % 4, a: rnd(-.3, .3), t: 0, big: b }); navigator.vibrate?.(b ? 40 : 12); run(); return true;
 }
+// The tenth has come down. The case flashes and dips, a ring in its shape leaves it, the light behind it swells, and eight small bolts fly out.
+// The page does the same to a case outside hype mode (see strike() in shelf.js): what changes here changes there.
+// All of it keeps true time (`wall`), where the rest of this scene has a clock of its own that runs ahead.
+function struck(q) {
+  dip = boom = 0; spray(q.x, q.y, 12, 520);
+  rings.push({ wall: 1, after: 1, x: q.x, y: q.y, r: w * .36, t: 0, l: .24 }, { wall: 1, plate: 1, t: 0, l: .42 }, { wall: 1, frame: 1, t: 0, l: .6 });
+  for (let i = 0; i < 8; i++) { const a = (i * 45 + 22) * Math.PI / 180; rings.push({ wall: 1, fly: 1, x: q.x, y: q.y, cos: Math.cos(a), sin: Math.sin(a), far: w * (.72 + i % 3 * .134), turn: (i % 2 ? 1 : -1) * .87, t: -i * .01, l: .64 + i * .018 }); }
+}
+// How the case takes it: knocked down and a little askew, back up past where it lay, and home. Each step is [when, how far down, how big, how many degrees]; t is seconds since the strike landed.
+const DIP = [[0, 0, 1, 0], [.2, 1, .96, 1.6], [.5, -.46, 1.02, -1], [.75, .15, 1, 0], [1, 0, 1, 0]];
+const dipAt = (t) => { const p = 1 - (1 - clamp(t / .56)) ** 1.6; let i = 1; while (i < DIP.length - 1 && DIP[i][0] < p) i++; const a = DIP[i - 1], b = DIP[i], k = (p - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * k); };
 function less() { // the last one comes off again: its bolt if that is still around, otherwise the count gives it back
   if (!n) return false;
   n--; record(); share(); cells[n].classList.remove('f'); tube.classList.remove('over'); navigator.vibrate?.(10);
@@ -222,11 +240,12 @@ function reset() {
 function rank() { const r = inWeek(id, base + got); if (r && r !== was) { roll(pos, '#' + r); if (!was || r < was) { const p = local(pos); flash(p[0], p[1], 52, .24); spray(p[0], p[1], 14, 320); } } if (!r) pos.textContent = ''; where.style.visibility = r ? '' : 'hidden'; was = r; }
 function land() { clearInterval(tally); got++; tube.classList.remove('over'); num.textContent = (base + got).toLocaleString('en-US'); again(num, 'hit'); rank(); }
 
-function scene(dt) {
+function scene(dt, wall) {
   let moving = false; const aim = on ? .38 + .62 * n / MAX : stars.length ? .5 : squash ? .3 : 0; heat += (aim - heat) * (1 - Math.exp(-(aim > heat ? 16 : 7) * dt)); if (heat < .01) heat = 0;
-  const body = () => { f.translate(px, py); f.rotate(px * .22 * Math.PI / 180); f.scale(sc, sc); };
+  const body = () => { f.translate(px, py + jy); f.rotate((px * .22 + jr) * Math.PI / 180); f.scale(sc * js, sc * js); };
+  let swell = 0; if (boom >= 0) { boom += wall; if (boom >= .64) boom = -1; else { swell = boom < .16 ? 1 - (1 - boom / .16) ** 2 : (1 - (boom - .16) / .48) ** 2; moving = true; } }
   if (heat) { // the glow is behind the case, so the shape of the case is cut out of it
-    f.save(); f.scale(1, 1.3); stamp(f, art.halo, 0, 0, w * .76 + heat * 75, 0, heat); f.restore();
+    f.save(); f.scale(1, 1.3); stamp(f, art.halo, 0, 0, (w * .76 + heat * 75) * (1 + .22 * swell), 0, heat); f.restore();
     f.save(); body(); f.globalCompositeOperation = 'destination-out'; f.beginPath(); f.roundRect(-w / 2, -h / 2, w, h, w * .085); f.fill(); f.restore(); moving = true;
   }
   f.save(); body(); const stuck = stars.filter((q) => q.go === undefined && q.t >= T);
@@ -238,9 +257,10 @@ function scene(dt) {
   for (let i = ghosts.length; i--;) { const q = ghosts[i]; q.t += dt; moving = true; const e = clamp(q.t / .2); if (e >= 1) { ghosts.splice(i, 1); spray(q.x, q.y, 4, 150); continue; } stamp(f, art.tube, q.x, q.y, q.r * (1 + .25 * Math.sin(Math.min(1, e * 2) * Math.PI)) * (1 - e * e), q.a + e * .5, 1 - e * e); }
   f.restore();
   for (let i = stars.length; i--;) { const q = stars[i];
-    if (q.go === undefined) { const old = q.t; q.t += dt;
-      if (q.t < T) { moving = true; const pt = (t) => { const e = 1 - clamp(t / T); return [q.x + q.dx * e * 340, q.y + q.dy * e * 340]; }, p = pt(q.t), pts = []; for (let j = 0; j <= 10; j++) pts.push(pt(q.t - j * .009)); beam(f, pts, q.r * .9); stamp(f, art.hot, p[0], p[1], q.r * (1 + .7 * (1 - q.t / T)), q.a + (T - q.t) * 20); }
-      else if (old < T) { const p = q.big ? 1.8 : 1; moving = true; kick(-q.dx * 230 * p, -q.dy * 230 * p, -1.6 * p); spray(q.x, q.y, q.big ? 22 : 9, q.big ? 560 : 360); ring(q.x, q.y, q.big ? 130 : 46, q.big ? .34 : .22, q.big ? 7 : 4);
+    if (q.go === undefined) { const old = q.t; q.t += q.hit && old < T ? wall : dt;
+      if (q.t < T && q.hit) { moving = true; const far = Math.max(260, h * 1.1), R = w * .36, pt = (t) => [q.x, q.y - (1 - clamp((t - T + FALL) / FALL) ** 2.4) * far], p = pt(q.t), pts = []; for (let j = 0; j <= 10; j++) pts.push(pt(q.t - j * .011)); beam(f, pts, R * .4); stamp(f, art.big, p[0], p[1], R); } // the strike falls faster and faster, upright, with its light trailing behind
+      else if (q.t < T) { moving = true; const pt = (t) => { const e = 1 - clamp(t / T); return [q.x + q.dx * e * 340, q.y + q.dy * e * 340]; }, p = pt(q.t), pts = []; for (let j = 0; j <= 10; j++) pts.push(pt(q.t - j * .009)); beam(f, pts, q.r * .9); stamp(f, art.hot, p[0], p[1], q.r * (1 + .7 * (1 - q.t / T)), q.a + (T - q.t) * 20); }
+      else if (old < T) { const p = q.big ? 1.8 : 1; moving = true; if (q.hit) struck(q); else { kick(-q.dx * 230 * p, -q.dy * 230 * p, -1.6 * p); spray(q.x, q.y, q.big ? 22 : 9, q.big ? 560 : 360); ring(q.x, q.y, q.big ? 130 : 46, q.big ? .34 : .22, q.big ? 7 : 4); }
         const c = cells[q.i], s = local(c); c.classList.add('f'); flash(s[0], s[1], 30, .2); spray(s[0], s[1], 4, 170); if (q.big) { tube.classList.add('over'); cells.forEach((e) => { const a = local(e); spray(a[0], a[1], 3, 300); }); } }
       if (q.leave !== undefined) { moving = true; if (q.t >= T + .07) q.go = -.02 - q.leave; }
     } else { moving = true; q.go += dt; if (q.go < 0) { stamp(f, art.tube, q.x, q.y, q.r * (1 + .12 * Math.sin(q.go * 60)), q.a); continue; }
@@ -248,18 +268,24 @@ function scene(dt) {
       if (q.go >= L) { stars.splice(i, 1); ring(to[0], to[1], 26, .2, 3); flash(to[0], to[1], 34, .18); spray(to[0], to[1], 6, 240); land(); if (!stars.length && !on) { if (n >= MAX || held > 2) { ring(to[0], to[1], 150, .42, 6); spray(to[0], to[1], 20, 440); } if (!down) finish(bye ? 450 : undefined); } continue; }
       const pts = []; for (let j = 0; j <= 10; j++) pts.push(pt(q.go - j * .012)); if (q.go > .1) beam(f, pts, q.r * .8); stamp(f, art.hot, p[0], p[1], q.r * (1 - .35 * clamp(q.go / L)), q.a + q.go * 14); } }
   f.globalCompositeOperation = 'lighter';
-  for (let i = rings.length; i--;) { const q = rings[i]; q.t += dt; const e = q.t / q.l; if (e >= 1) { rings.splice(i, 1); continue; } if (q.flash) { stamp(f, art.halo, q.x, q.y, q.r, 0, .8 * (1 - e) ** 1.6); continue; } const o = 1 - (1 - e) ** 3; f.beginPath(); f.arc(q.x, q.y, q.r * o, 0, TAU); f.strokeStyle = `rgba(147,39,255,${.6 * (1 - e)})`; f.lineWidth = q.w * 2.4 * (1 - e); f.stroke(); f.strokeStyle = `rgba(240,220,255,${1 - e})`; f.lineWidth = q.w * .7 * (1 - e); f.stroke(); }
+  for (let i = rings.length; i--;) { const q = rings[i]; q.t += q.wall ? wall : dt; const e = q.t / q.l; if (e >= 1) { rings.splice(i, 1); continue; } if (e < 0) continue; // one that starts a moment later
+    if (q.after) { stamp(f, art.big, q.x, q.y, q.r * (1 + .55 * e), 0, 1 - e); continue; } // what is left of the strike grows and fades
+    if (q.plate) { f.save(); body(); f.globalAlpha = .85 * (e < .14 ? e / .14 : (1 - (e - .14) / .86) ** 2); f.fillStyle = '#FBF5FF'; f.beginPath(); f.roundRect(-w / 2, -h / 2, w, h, w * .05); f.fill(); f.restore(); continue; } // the flash, over the whole cover
+    if (q.frame) { const o = 1 + .46 * (1 - (1 - e) ** 3), W = w * o, H = h * o; f.beginPath(); f.roundRect(-W / 2, -H / 2, W, H, w * .06 * o); f.strokeStyle = `rgba(160,70,255,${.4 * (1 - e)})`; f.lineWidth = 11; f.stroke(); f.strokeStyle = `rgba(232,208,255,${.95 * (1 - e)})`; f.lineWidth = 2.2 * o; f.stroke(); continue; } // the ring, in the shape of the case
+    if (q.fly) { const u = 1 - (1 - e) ** 3, d = q.far * u; stamp(f, art.hot, q.x + q.cos * d, q.y + q.sin * d, w * (.04 + .045 * u), q.turn * u, e < .55 ? 1 : 1 - (e - .55) / .45); continue; } // a small bolt on its way out
+    if (q.flash) { stamp(f, art.halo, q.x, q.y, q.r, 0, .8 * (1 - e) ** 1.6); continue; } const o = 1 - (1 - e) ** 3; f.beginPath(); f.arc(q.x, q.y, q.r * o, 0, TAU); f.strokeStyle = `rgba(147,39,255,${.6 * (1 - e)})`; f.lineWidth = q.w * 2.4 * (1 - e); f.stroke(); f.strokeStyle = `rgba(240,220,255,${1 - e})`; f.lineWidth = q.w * .7 * (1 - e); f.stroke(); }
   f.lineCap = 'round'; for (let i = bits.length; i--;) { const q = bits[i]; q.t += dt; const e = q.t / q.l; if (e >= 1) { bits.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= Math.exp(-4 * dt); q.vy *= Math.exp(-4 * dt); f.beginPath(); f.moveTo(q.x, q.y); f.lineTo(q.x - q.vx * .045, q.y - q.vy * .045); f.strokeStyle = `rgba(147,39,255,${.7 * (1 - e)})`; f.lineWidth = q.w * 3; f.stroke(); f.strokeStyle = `rgba(245,230,255,${1 - e})`; f.lineWidth = q.w; f.stroke(); }
   f.globalCompositeOperation = 'source-over'; return moving || bits.length > 0 || rings.length > 0;
 }
 function frame(t) {
-  raf = 0; const dt = Math.min(Math.max(0, (t - last) / 1000), .034); last = t;
-  if (!box?.isConnected) { stars = []; ghosts = []; bits = []; rings = []; down = on = window.hyping = false; clearTimeout(wait); clearTimeout(rep); if (open) finish(0, true); layer.hidden = true; return; }
+  raf = 0; const dt = Math.min(Math.max(0, (t - last) / 1000), .034), wall = t - seen > 100 ? .016 : Math.max(0, (t - seen) / 1000); last = seen = t; // dt is the scene's own clock: run() sets `last` back before every frame, so it runs ahead of the wall clock, and everything here is timed to that. `wall` is true time, for the strike
+  if (!box?.isConnected) { stars = []; ghosts = []; bits = []; rings = []; boom = dip = -1; jy = jr = 0; js = 1; down = on = window.hyping = false; clearTimeout(wait); clearTimeout(rep); if (open) finish(0, true); layer.hidden = true; return; }
   const q = Math.min(devicePixelRatio, 2); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, canvas.width, canvas.height); f.setTransform(q, 0, 0, q, (w / 2 - X0) * q, (h / 2 + OVER) * q);
   const goal = squash ? .95 : 1; vs += ((goal - sc) * 1100 - vs * 30) * dt; sc += vs * dt; vx += (-px * 1100 - vx * 30) * dt; px += vx * dt; vy += (-py * 1100 - vy * 30) * dt; py += vy * dt;
   const rest = Math.abs(sc - goal) < .002 && Math.abs(vs) < .02 && Math.abs(px) + Math.abs(py) < .1 && Math.abs(vx) + Math.abs(vy) < 2; if (rest) { sc = goal; px = py = vx = vy = vs = 0; }
-  const s = box.style, home = rest && goal === 1; s.translate = home ? '' : `${px}px ${py}px`; s.rotate = home ? '' : px * .22 + 'deg'; s.scale = home ? '' : sc;
-  if (scene(dt) || !rest) run(); else if (!open && !down) shut();
+  if (dip >= 0) { dip += wall; if (dip >= .56) { dip = -1; jy = jr = 0; js = 1; } else { const [y, k, r] = dipAt(dip); jy = y * h * .053; js = k; jr = r; } }
+  const s = box.style, home = rest && goal === 1 && dip < 0; s.translate = home ? '' : `${px}px ${py + jy}px`; s.rotate = home ? '' : px * .22 + jr + 'deg'; s.scale = home ? '' : sc * js;
+  if (scene(dt, wall) || !rest || dip >= 0) run(); else if (!open && !down) shut();
 }
 const run = () => { if (!raf && art) { last = performance.now() - 16; raf = requestAnimationFrame(frame); } };
 
@@ -310,5 +336,5 @@ function join(c) {
     } catch (e) { console.warn('Shared hype is not available yet:', e.code || e); }
   });
 }
-window.hype = { says, mine, tone, level: mine, give, join, flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } } };
+window.hype = { says, mine, tone, level: mine, give, join, flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } }, bolt: hot };
 dispatchEvent(new Event('hype')); // the dials were drawn before this file arrived

@@ -76,7 +76,9 @@ async function work() {
         if (turn) cast(c); box.classList.remove('flat'); box.classList.add('real'); box.shown = key; box.amp = to;
         if (!calm.matches && !away(box) && !redo) (turn ? c : box).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
         const keep = () => { const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.seat = seat; copy.getContext('2d').drawImage(c, 0, 0); remember(box, copy, key); if (item.drawn) store(name, copy); };
-        if (hit) { mine = false; land(box, c, item, from, to, bare ? 150 : 0).then((whole) => { if (whole) keep(); kit.free(item); }); } else keep();
+        // The tenth, given from elsewhere on the page, is struck onto the card, and the card takes the hit when the bolt has come down. One given in hype mode was struck there already: `dyed` says the case comes back from that.
+        const boom = hit && to.mine >= 10 && from.mine < 10 && from.dyed == null && !!strike(box, box.getBoundingClientRect(), c, (o) => kit.paint(o, item, { ...REST, ground: 0, glow: 0 }));
+        if (hit) { mine = false; land(box, c, item, from, to, (bare ? 150 : 0) + (boom ? FALL : 0)).then((whole) => { if (whole) keep(); kit.free(item); }); } else keep();
       } else box.hit = null;
       if (mine) kit.free(item); } catch (e) { box.classList.add('flat'); console.error(e); }
     await new Promise((ok) => setTimeout(ok, touch ? 30 : 12)); // let the page and the graphics chip breathe between boxes
@@ -171,6 +173,44 @@ window.plainCase = (box, on) => {
 // Your hype for the game changed while its case is in hype mode: n of ten now.
 window.caseHype = (box, n) => { const me = plain; if (me?.box !== box) return; me.to = n; me.dye?.(); };
 
+/* ---------- The tenth hype: a bolt strikes the case ---------- */
+// A big bolt comes straight down on the middle of the case. The case flashes and dips, a ring in its shape leaves it, the light behind it swells, and eight small bolts fly out.
+// All of it is laid over the page for that one moment and moved by the browser alone, so nothing is drawn again for it frame by frame.
+// Hype mode draws the same with its other bolts (see struck() in hype.js): what changes here changes there.
+// r: where the case is on the screen. pic: its picture. alone(canvas): draws the case by itself into a canvas that lies exactly over that picture, for the flash.
+// Answers a function that draws the flash again, for a case that has turned meanwhile, or null when nothing was struck.
+const FALL = 170; let striking = null;
+function strike(box, r, pic, alone) {
+  const paintBolt = window.hype?.bolt, W = r.width, H = r.height; if (striking || !paintBolt || calm.matches || !(W > 0) || !box.isConnected) return null;
+  if (Math.min(r.top + H, innerHeight) - Math.max(r.top, 0) < H * .3 || r.left + W < 0 || r.left > innerWidth) return null; // too little of the case is on the screen
+  const q = Math.min(devicePixelRatio, 2), cx = r.left + W / 2, cy = r.top + H / 2, far = Math.max(260, H * 1.1), big = W * 1.25, small = W * .32;
+  // One strip of the page, as wide as the page: what flies past its sides is cut off there, so the page never gets wider.
+  const top = Math.max(0, cy + scrollY - far - big), low = Math.min(document.documentElement.scrollHeight, cy + scrollY + Math.max(H * .75 + 40, W * 1.05 + small)), x0 = cx + scrollX, y0 = cy + scrollY - top;
+  const layer = document.createElement('div'), me = striking = { anims: [], timer: 0 }; layer.className = 'strike'; layer.setAttribute('aria-hidden', 'true'); layer.style.top = top + 'px'; layer.style.height = low - top + 'px';
+  const put = (tag, cls, l, t, w, h) => { const n = document.createElement(tag); n.className = cls; Object.assign(n.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' }); layer.append(n); return n; };
+  const play = (n, frames, o) => me.anims.push(n.animate(frames, o));
+  // From the back: the light, the ring, the flash, the bolt, and the small bolts.
+  const glow = put('i', 'sk-glow', x0 - W / 2, y0 - H / 2, W, H), ring = put('i', 'sk-ring', x0 - W / 2, y0 - H / 2, W, H); glow.style.borderRadius = ring.style.borderRadius = W * .06 + 'px';
+  const p = pic.getBoundingClientRect(), b = box.getBoundingClientRect(), flash = put('canvas', 'sk-flash', p.left + scrollX, p.top + scrollY - top, p.width, p.height); flash.style.transformOrigin = `${b.left + b.width / 2 - p.left}px ${b.top + b.height / 2 - p.top}px`; // it dips with the case, about the same point
+  const copy = (src, size) => { const c = put('canvas', 'sk-bolt', x0 - size / 2, y0 - size / 2, size, size); c.width = c.height = src.width; c.getContext('2d').drawImage(src, 0, 0); return c; };
+  const bolt = copy(paintBolt(Math.round(big * q)), big), bit = paintBolt(Math.round(small * q)), bits = Array.from({ length: 8 }, () => copy(bit, small));
+  document.body.append(layer);
+  // The flash is the case's own shape in white: the case drawn alone, with only its shape kept.
+  const glint = () => { if (striking !== me) return; try { alone(flash); const x = flash.getContext('2d'); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#FBF5FF'; x.fillRect(0, 0, flash.width, flash.height); x.globalCompositeOperation = 'source-over'; } catch (e) { console.error(e); } };
+  glint();
+  const d = H * .053, px = (v) => v.toFixed(1) + 'px', dip = [{ translate: '0 0', scale: '1', rotate: '0deg' }, { translate: '0 ' + px(d), scale: '.96', rotate: '1.6deg', offset: .2, easing: 'ease-out' }, { translate: '0 ' + px(-d * .46), scale: '1.02', rotate: '-1deg', offset: .5 }, { translate: '0 ' + px(d * .15), scale: '1', rotate: '0deg', offset: .75 }, { translate: '0 0', scale: '1', rotate: '0deg' }], dipped = { duration: 560, delay: FALL, easing: 'ease-out' };
+  play(bolt, [{ opacity: 1, transform: `translateY(${px(-far)}) scale(1.1)`, easing: 'cubic-bezier(.6,0,1,.6)' }, { opacity: 1, transform: 'translateY(-6px) scale(1.1)', offset: .42, easing: 'ease-out' }, { opacity: 0, transform: 'translateY(0px) scale(1.7)' }], { duration: FALL / .42 });
+  play(flash, [{ opacity: 0 }, { opacity: .85, offset: .14 }, { opacity: 0 }], { duration: 420, delay: FALL - 10, easing: 'ease-out' }); play(flash, dip, dipped); play(box, dip, dipped);
+  play(ring, [{ opacity: .95, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.46)' }], { duration: 600, delay: FALL, easing: 'cubic-bezier(.1,.6,.3,1)' });
+  play(glow, [{ opacity: 0, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1.1)', offset: .25 }, { opacity: 0, transform: 'scale(1)' }], { duration: 640, delay: FALL, easing: 'ease-out' });
+  bits.forEach((n, i) => { const a = (i * 45 + 22) * Math.PI / 180, to = W * (.72 + i % 3 * .134); play(n, [{ opacity: 1, transform: 'translate(0px,0px) scale(.5) rotate(0deg)' }, { opacity: 1, offset: .55 }, { opacity: 0, transform: `translate(${px(Math.cos(a) * to)},${px(Math.sin(a) * to)}) scale(1.05) rotate(${(i % 2 ? 1 : -1) * 50}deg)` }], { duration: 640 + i * 18, delay: FALL + i * 10, easing: 'cubic-bezier(.1,.7,.3,1)' }); });
+  // It ends by itself, and at once when the page changes or the row its case stands in is scrolled away under it.
+  const end = () => { if (striking !== me) return; striking = null; clearTimeout(me.timer); removeEventListener('scroll', moved, true); removeEventListener('hashchange', end); for (const a of me.anims) a.cancel(); layer.remove(); };
+  const moved = (e) => { if (e.target !== document && e.target.contains?.(box)) end(); };
+  addEventListener('scroll', moved, { capture: true, passive: true }); addEventListener('hashchange', end); me.timer = setTimeout(end, FALL + 900);
+  return glint;
+}
+
 /* ---------- The box on a game page: drag it all the way round ---------- */
 let big = null;
 async function spin(box) {
@@ -180,7 +220,9 @@ async function spin(box) {
   if (!landed) { await window.arriving; if (!box.isConnected) return; } // the change of page goes first: building a case in the middle of it holds it up
   let item; try { item = await (landed?.item || make(box, true)); } catch (e) { console.error(e); } if (!item) return;
   await kit?.ready(item); if (!kit) return;
-  const draw = () => kit.paint(canvasIn(box), item, { angle: me.angle });
+  const draw = () => { kit.paint(canvasIn(box), item, { angle: me.angle }); me.glint?.(); };
+  // Where the case itself is on the screen, turned as it is now: its picture has room round it for its light and its shadow.
+  const where = () => { const c = canvasIn(box).getBoundingClientRect(), t = kit.turned(item.front, me.angle); return { left: c.left + t.l * c.width, top: c.top + t.t * c.width, width: (t.r - t.l) * c.width, height: (t.b - t.t) * c.width }; };
   me.draw = draw; if (!box.isConnected) return kit.free(item); draw(); if (gone()) { canvasIn(box).remove(); box.style.visibility = ''; return; } box.classList.add('real'); box.tabIndex = 0; box.setAttribute('role', 'img'); box.setAttribute('aria-label', lookup(box.dataset.id).title + ' box. Drag it, or use the left and right arrow keys, to turn it around.'); if (landed) box.style.visibility = 'hidden'; scatter(box, item, landed?.from, landed?.ready); if (landed) { await landed.ready; box.style.visibility = ''; }
   let run = false, last = 0;
   const go = () => { if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } };
@@ -193,8 +235,10 @@ async function spin(box) {
     const tag = item.amp, g = lookup(box.dataset.id), to = g && ampOf(g); if (!tag || !to || hitting || !box.isConnected) return;
     const from = tag.now(); if (from.s === to.s && from.mine === to.mine) return;
     if (calm.matches || from.mine === to.mine || !gave(g.id)) { melt(box); tag.show(to, to, 1); draw(); return; }
-    hitting = true; let t0 = 0;
-    const beat = (now) => { if (!box.isConnected) return; t0 ||= now; const p = Math.min(1, (now - t0) / tag.time); tag.show(from, to, p); if (!run) draw(); if (p < 1) return requestAnimationFrame(beat); hitting = false; me.restick(); };
+    hitting = true; let t0 = 0, lag = 0;
+    // The tenth is struck onto the case, and the case takes the hit when the bolt has come down. If the case turns meanwhile, the flash is drawn again to fit.
+    if (to.mine >= 10 && from.mine < 10 && !gone()) { let at = me.angle; const redo = strike(box, where(), canvasIn(box), (c) => kit.paint(c, item, { angle: me.angle, ground: 0, glow: 0 })); if (redo) { lag = FALL; me.glint = () => { if (me.angle !== at) { at = me.angle; redo(); } }; } }
+    const beat = (now) => { if (!box.isConnected) return; t0 ||= now + lag; const p = Math.max(0, Math.min(1, (now - t0) / tag.time)); if (p > 0) { tag.show(from, to, p); if (!run) draw(); } if (p < 1) return requestAnimationFrame(beat); hitting = false; me.restick(); };
     requestAnimationFrame(beat);
   };
   // Your bolts come onto the case once it stands there, one after the other. A change of hype waits for them.
