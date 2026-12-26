@@ -10,7 +10,7 @@ const done = new Map(), stood = new Map(); // finished pictures by game, so redr
 const kept = (box) => (box.dataset.turn ? stood : done).get(keyOf(box));
 const remember = (box, v, k = keyOf(box)) => { const m = box.dataset.turn ? stood : done; m.delete(k); m.set(k, v); if (m.size > (box.dataset.turn ? 160 : touch ? 48 : 140)) m.delete(m.keys().next().value); };
 // data-turn: the case stands turned by that much, to show its spine, and data-w says how wide its picture is.
-const sizeOf = (box) => Math.round(+box.dataset.w || box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (box.dataset.ps || '') + (setup.news || '') + (setup.badges || '') + setup.services.join() + (box.dataset.turn ? 't' + box.dataset.turn : '') + ampKey(lookup(box.dataset.id));
+const sizeOf = (box) => Math.round(+box.dataset.w || box.clientWidth), keyOf = (box) => box.dataset.id + '@' + sizeOf(box) + setup.consoles.join() + (setup.ps || []).join() + (box.dataset.as || '') + (box.dataset.ps || '') + (box.dataset.card || '') + (setup.news || '') + (setup.badges || '') + setup.services.join() + (box.dataset.turn ? 't' + box.dataset.turn : '') + ampKey(lookup(box.dataset.id));
 const near = new Set(), queue = []; let kit, busy = 0;
 // How far a box is from the screen, so the ones about to be seen are built first.
 const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };
@@ -29,10 +29,10 @@ function reuse(box) {
   const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); box.shown = key; box.amp = ampNow(box); return true;
 }
 /* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
-const BUILD = 'a1d5411bb0', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const BUILD = '0e2b0670fc', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
 const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
 // Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
-const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : '', box.dataset.turn ? [g.logo, g.hero || g.wide] : ''].join('|')); };
+const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : '', box.dataset.turn ? [g.logo, g.hero || g.wide] : '', box.dataset.card ? [g.now || g.price] : ''].join('|')); };
 async function recall(box) {
   try { const c = await drawer, hit = c && await c.match(nameOf(box)); if (!hit) return false;
     const pic = await createImageBitmap(await hit.blob()); pic.seat = JSON.parse(hit.headers.get('x-seat')); remember(box, pic); return box.isConnected && reuse(box); } catch { return false; }
@@ -52,11 +52,12 @@ const ampNow = (box) => { const g = lookup(box.dataset.id); return g ? ampOf(g) 
 const hyped = new Promise((ok) => { if (window.hype) return ok(); addEventListener('hype', ok, { once: true }); setTimeout(ok, 3000); });
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
 // d: what a box says about itself (its game, and the console and model whose case it comes in). The spine gets its title logo only where it will be seen.
+// data-card: the game is a download, and comes as the card of the shop named there instead of a case. A card has nothing loose inside and no spine.
 const makeOf = (d, size, back, kind = 'still', plain) => { const found = lookup(d.id); if (!found) return null; const g = d.as ? { ...found, platforms: [d.as], ...(d.ps ? { ps: [d.ps] } : {}) } : found; // data-ps: the PlayStation model you own
-  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, spine: !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'line', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found), bolts: !plain && (!!back || kind === 'spread') }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back && !d.card, card: d.card ? { shop: d.card, price: found.now || found.price || '' } : null, spine: !d.card && !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'line', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found), bolts: !plain && (!!back || kind === 'spread') }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
 const make = (box, back, kind, plain) => makeOf(box.dataset, sizeOf(box), back, kind, plain);
 // For the sheet on My page: the same case as on a card, to turn by hand.
-window.caseToTurn = async (id, as, ps) => { if (!await need() || gone()) return null; const item = await makeOf({ id, as, ps, turn: '1' }, 420); return item && { draw: (canvas, angle) => { if (kit && !kit.lost()) kit.paint(canvas, item, { angle }); }, end: () => kit?.free(item) }; };
+window.caseToTurn = async (id, as, ps, card) => { if (!await need() || gone()) return null; const item = await makeOf({ id, as, ps, card, turn: '1' }, 420); return item && { draw: (canvas, angle) => { if (kit && !kit.lost()) kit.paint(canvas, item, { angle }); }, end: () => kit?.free(item) }; };
 async function work() {
   if (busy > (touch ? 0 : 1)) return; busy++; // two at a time, because most of the wait is for pictures
   await hyped;
@@ -64,7 +65,8 @@ async function work() {
     await window.arriving; // nothing is drawn while one page gives way to another
     if (touch) await still();
     let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b) + (b.dataset.turn ? .5 : 0); if (d < least) { least = d; first = i; } }); // of two on screen, a card comes before a case on a shelf
-    const box = queue.splice(first, 1)[0]; if (!box.isConnected || !near.has(box) || (!box.hit && (reuse(box) || await recall(box)))) continue;
+    const box = queue.splice(first, 1)[0]; if (!box) continue; // the other worker took the last one while this one waited
+    if (!box.isConnected || !near.has(box) || (!box.hit && (reuse(box) || await recall(box)))) continue;
     if (!await need()) { box.classList.add('flat'); continue; } if (!box.isConnected || !near.has(box)) continue;
     if (gone()) { box.classList.add('flat'); continue; }
     try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } await kit?.ready(item); if (!kit) continue; let mine = true; // false once a hit has taken the case over: the hit lets go of it when it has landed
@@ -388,8 +390,8 @@ function letGo() { if (live) { live.to = { ...REST }; live = null; wake(); } }
 try {
   root.classList.add('shelf');
   const main = document.getElementById('main');
-  main.addEventListener('click', (e) => { const a = e.target.closest('.box.real a'); if (!a || !kit || calm.matches || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busyOpening) openUp(a.parentElement, a.getAttribute('href')); });
-  let soonest; main.addEventListener('pointerover', (e) => { const box = e.target.closest('.box.real'); clearTimeout(soonest); if (box && kit && !calm.matches && !busyOpening && e.pointerType === 'mouse') soonest = setTimeout(() => { if (box.isConnected && !busyOpening) prepare(box); }, 160); });
+  main.addEventListener('click', (e) => { const a = e.target.closest('.box.real a'); if (!a || !kit || calm.matches || a.parentElement.dataset.card || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (!busyOpening) openUp(a.parentElement, a.getAttribute('href')); });
+  let soonest; main.addEventListener('pointerover', (e) => { const box = e.target.closest('.box.real'); clearTimeout(soonest); if (box && !box.dataset.card && kit && !calm.matches && !busyOpening && e.pointerType === 'mouse') soonest = setTimeout(() => { if (box.isConnected && !busyOpening) prepare(box); }, 160); });
   main.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || calm.matches) return; const box = e.target.closest('[data-id].box'); if (!box) return letGo(); const b = box.getBoundingClientRect(); hold(box, (e.clientX - b.left) / b.width - .5); });
   main.addEventListener('pointerleave', letGo);
   main.addEventListener('focusin', (e) => { const box = e.target.closest('[data-id].box'); if (box && !calm.matches && e.target.matches(':focus-visible')) hold(box, 0); });
