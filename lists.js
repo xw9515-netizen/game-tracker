@@ -14,7 +14,7 @@ function versions(g) {
   return Object.keys(K).filter((x) => l.includes(x));
 }
 const vName = (v) => v === 'Xbox' ? 'Series X|S' : v; // versions go by the console's model
-const rowsOf = () => [{ id: 'all', name: 'My library' }, ...(setup.lists || [])];
+const rowsOf = () => setup.lists || [];
 const known = (id) => (setup.lists || []).some((l) => l.id === id);
 
 /* ---------- Moving things ---------- */
@@ -132,12 +132,14 @@ class Shelf {
 }
 
 /* ---------- A row: a list's name, its shelf, and under it the same cards as everywhere else on the site ---------- */
-let open = new Set(['all']); try { const v = localStorage.getItem('game-tracker-open'); if (v != null) open = new Set(v.split(',').filter(Boolean)); } catch { /* storage is off */ }
+let open = new Set(['library', 'watchlist']); try { const v = localStorage.getItem('game-tracker-open'); if (v != null) open = new Set(v.split(',').filter(Boolean).map((x) => x === 'all' ? 'library' : x)); } catch { /* storage is off */ }
 const keepOpen = () => { try { localStorage.setItem('game-tracker-open', [...open].join()); } catch { /* storage is off */ } };
 const root = el('section', { id: 'lists', 'aria-label': 'Your lists' }, tabs), rows = new Map();
 // Everything in your preferences that changes how a card looks. When it changes, the cards are made again.
 const looks = () => [setup.titles, setup.dates, setup.news, setup.badges, setup.consoles, setup.ps, setup.prefer, setup.services].join('|');
-const MOST = 40; // cards in My library on a phone; the rest are a tap away
+const MOST = 40; // cards in a list's row on a phone; the rest are a tap away
+// What an empty list says. The lists that a tap on Add fills say which games land there.
+const hint = (id) => { const first = rowsOf()[0], out = (listLike('library') || first)?.id === id, soon = (listLike('watchlist') || first)?.id === id; return out && soon ? 'Add any game and it lands here.' : out ? 'Add a game that is out and it lands here.' : soon ? 'Add a game that is not out yet and it lands here.' : 'Tap the tick on a game you added to put it here.'; };
 
 class Row {
   constructor(l) {
@@ -155,8 +157,8 @@ class Row {
   // Which games are on this list, in order.
   set(games) {
     this.games = games; this.count.textContent = games.length || '';
-    this.shown = games.slice(0, this.id === 'all' && touch ? MOST : Infinity);
-    this.note.textContent = only ? 'No ' + vName(only) + ' games here.' : this.id === 'all' ? 'No games yet. Tap the plus on any game to add it.' : 'Nothing here yet. Tap the tick on a game to add it.';
+    this.shown = games.slice(0, touch ? MOST : Infinity);
+    this.note.textContent = only ? 'No ' + vName(only) + ' games here.' : 'No games yet. ' + hint(this.id);
     // The shelf holds the same games as the cards. An empty list has none, and the row's height follows.
     this.shelf.set(this.shown); reveal(this.shelf.node, games.length > 0); if (games.length) this.shelf.lay();
     if (!this.on) this.node.classList.toggle('none', !games.length);
@@ -176,7 +178,7 @@ class Row {
     const act = () => {
       gone.forEach((n) => n.remove()); if (gen !== this.gen) return;
       let ref = rail.firstChild; for (const n of want) { while (ref?.leaving) ref = ref.nextSibling; if (ref === n) ref = ref.nextSibling; else rail.insertBefore(n, ref); }
-      if (this.games.length > show.length) { this.tail ||= el('a', { class: 'rest', href: '#/list/mine' }); this.tail.replaceChildren('See all ' + this.games.length, arrow()); rail.append(this.tail); } else this.tail?.remove();
+      if (this.games.length > show.length) { this.tail ||= el('a', { class: 'rest', href: '#/list/l-' + this.id }); this.tail.replaceChildren('See all ' + this.games.length, arrow()); rail.append(this.tail); } else this.tail?.remove();
       const none = !this.games.length; if (live && none && !this.node.classList.contains('none')) this.note.animate([{ opacity: 0 }, { opacity: 1 }], 260); this.node.classList.toggle('none', none);
       if (home) { this.shelf.stop(); rail.scrollLeft = 0; } // another console's games start from the first one
     };
@@ -216,17 +218,18 @@ function update() {
   if (!raw) return;
   // The same game as on the other pages where it is listed today, and otherwise as it was when you saved it.
   const here = root.isConnected, live = new Map([...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
-  const every = data.saved.map((g) => ({ ...(live.get(g.id) || g), lists: lib[g.id]?.lists || [], own: (lib[g.id]?.own || []).filter((x) => K[x]) })).sort(byDate), want = rowsOf();
+  const every = data.saved.map((g) => ({ ...(live.get(g.id) || g), lists: listsOf(g.id).map((l) => l.id), own: (lib[g.id]?.own || []).filter((x) => K[x]) })).sort(byDate), want = rowsOf();
   drawTabs(every); const all = only ? every.filter((g) => under(g).includes(only)) : every;
   for (const [id, r] of rows) if (!want.some((l) => l.id === id)) { rows.delete(id); r.shelf.end(); if (open.delete(id)) keepOpen(); if (here) exit(r.node); else r.node.remove(); }
   want.forEach((l, i) => {
     let r = rows.get(l.id); const fresh = !r; if (fresh) { if (made && !open.has(l.id)) { open.add(l.id); keepOpen(); } r = new Row(l); rows.set(l.id, r); } // a list you just made starts open
     if (r.name !== l.name) { r.name = l.name; r.label.textContent = l.name; r.more.setAttribute('aria-label', 'Options for ' + l.name); if (!calm.matches) r.label.animate([{ opacity: 0 }, {}], 260); }
     const before = want.slice(0, i).map((x) => rows.get(x.id).node).at(-1) || tabs; if (fresh) before.after(r.node);
-    r.set(all.filter((g) => l.id === 'all' || g.lists.includes(l.id)));
+    r.set(all.filter((g) => g.lists.includes(l.id)));
     if (fresh && here && made) enter(r.node);
   });
   if (!made) { made = maker(); root.append(made); }
+  const line = document.querySelector('.me p[role=status]'); if (line && line.textContent !== meLine()) line.textContent = meLine(); // how many games are kept
 }
 let quiet = 0;
 function node() { clearTimeout(quiet); update(); return root; }
@@ -248,9 +251,21 @@ function named(value, hint, go, done, cancel) {
 function rowMenu(from, r) {
   if (from === shut.from && Date.now() - shut.at < 400) { shut.from = null; return; }
   const pick = (i, text, act) => el('button', { role: 'menuitem', onclick: () => { menu.hidePopover(); act(); } }, icon(i), text);
-  const menu = el('div', { class: 'menu', popover: 'auto', role: 'menu', 'aria-label': 'Options for ' + r.name }, ...(r.id === 'all' ? [pick('M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', 'See all with dates', () => { location.hash = '#/list/mine'; })] : [
+  // A list takes the games that are only on it with it when it goes. Undo brings back the list and those games.
+  const drop = async () => {
+    const at = setup.lists.findIndex((l) => l.id === r.id), l = setup.lists[at]; if (!l) return;
+    const lone = Object.values(lib).filter((g) => { const on = listsOf(g.id); return on.length === 1 && on[0].id === l.id; }), seen = (l) => l.forEach((g) => marks(g.id));
+    await change((s) => ({ lists: s.lists.filter((x) => x.id !== l.id) }), null, true); if (known(l.id)) return;
+    lone.forEach((g) => put(g, false)); update(); seen(lone);
+    toast('Deleted ' + l.name + (lone.length ? ' and the ' + (lone.length === 1 ? 'game' : lone.length + ' games') + ' only on it.' : '.'), async () => {
+      await change((s) => ({ lists: [...s.lists.slice(0, at), l, ...s.lists.slice(at)] }), null, true); if (!known(l.id)) return;
+      lone.forEach((g) => put({ ...g, lists: [...new Set([...(g.lists || []), l.id])] }, true)); update(); seen(lone);
+    });
+  };
+  const menu = el('div', { class: 'menu', popover: 'auto', role: 'menu', 'aria-label': 'Options for ' + r.name },
+    pick('M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', 'See all with dates', () => { location.hash = '#/list/l-' + r.id; }),
     pick('M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4', 'Rename', () => { const head = r.node.firstChild, back = () => { f.replaceWith(head); r.head.focus({ preventScroll: true }); }, f = named(r.name, 'List name', 'Save', async (name) => { await change((s) => ({ lists: s.lists.map((l) => l.id === r.id ? { ...l, name } : l) }), null, true); back(); update(); }, back); head.replaceWith(f); if (!calm.matches) f.animate([{ opacity: 0 }, {}], 200); f.elements[0].select(); }),
-    pick('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', 'Delete list', async () => { const at = setup.lists.findIndex((l) => l.id === r.id), l = setup.lists[at]; await change((s) => ({ lists: s.lists.filter((x) => x.id !== r.id) }), null, true); update(); if (!known(r.id)) toast('Deleted ' + l.name + '. Its games stay in My library.', async () => { await change((s) => ({ lists: [...s.lists.slice(0, at), l, ...s.lists.slice(at)] }), null, true); update(); }); })]));
+    pick('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', 'Delete list', drop));
   popUp(menu, from);
 }
 
@@ -277,21 +292,24 @@ function turner(canvas, lost) {
 function resize(box, act) { const a = box.offsetHeight; act(); const b = box.offsetHeight; if (a !== b && !calm.matches) box.animate([{ height: a + 'px' }, { height: b + 'px' }], { duration: 260, easing: EASE }); }
 function sheet(g) {
   if (document.querySelector('.ls-sheet')) return;
-  const id = g.id; let kept = lib[id] ? { lists: about(id).lists, own: about(id).own } : { lists: [], own: [] }, peek = null;
-  const now = () => lib[id] ? about(id) : { ...whole(id), ...g, lists: [], own: kept.own }, all = versions(now()), out = !g.date || left(g) > 0;
-  const keep = (next) => { kept = { ...kept, ...next }; const done = put({ ...g, ...(whole(id) || {}), ...kept }, true); after(); return done; };
+  const id = g.id, on = () => listsOf(id).map((l) => l.id); let kept = { lists: on(), own: lib[id] ? about(id).own : [] }, peek = null;
+  const now = () => lib[id] ? { ...about(id), lists: on() } : { ...whole(id), ...g, lists: [], own: kept.own }, all = versions(now()), out = !g.date || left(g) > 0;
+  // A game is kept while it is on a list: taken off its last one, it is let go. Saying which version you have of a game on no list puts it on the list that suits it.
+  const keep = (next) => {
+    kept = { lists: on(), own: kept.own, ...next }; if (!kept.lists.length && next.own?.length && homeFor(g)) kept.lists = [homeFor(g).id];
+    const done = kept.lists.length ? put({ ...g, ...(whole(id) || {}), ...kept }, true) : lib[id] ? put(g, false) : Promise.resolve(true); after(); return done;
+  };
   const after = () => { marks(id); update(); peek?.show(now()); refresh(); };
   const row = (key, name, on, act) => el('button', { class: 'ls-check', role: 'checkbox', 'data-key': key, 'aria-checked': String(on), onclick: act }, el('span', {}, name), el('i', { 'aria-hidden': 'true' }, icon('M5 12.500l4.500 4.500L19 7.500')));
   const chips = el('div', { class: 'ls-pick', role: 'group', 'aria-label': 'Version' }, ...all.map((v) => el('button', { 'data-v': v, onclick: () => { const has = now().own; keep({ own: Object.keys(K).filter((x) => x === v ? !has.includes(v) : has.includes(x)) }); } }, ...(K[v].logo ? [svgUse(K[v].logo, vName(v))] : [svgUse(K[v].mark), vName(v)]))));
   const lists = el('div', { class: 'ls-lists' }), canvas = el('canvas', { 'aria-hidden': 'true' });
-  const listRow = (l) => l.id === 'all' ? row('all', l.name, !!lib[id], () => { if (lib[id]) { put(g, false); after(); } else keep({}); })
-    : row(l.id, l.name, now().lists.includes(l.id), () => { const has = now().lists.includes(l.id); keep({ lists: has ? kept.lists.filter((x) => x !== l.id) : [...kept.lists.filter(known), l.id] }); });
+  const listRow = (l) => row(l.id, l.name, now().lists.includes(l.id), () => { const has = on(); keep({ lists: has.includes(l.id) ? has.filter((x) => x !== l.id) : [...has, l.id] }); });
   function refresh() {
     const cur = now(); chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(cur.own.includes(b.dataset.v))));
-    for (const l of rowsOf()) { const b = lists.querySelector(`[data-key="${l.id}"]`); if (!b) lists.append(listRow(l)); else b.setAttribute('aria-checked', String(l.id === 'all' ? !!lib[id] : !!lib[id] && cur.lists.includes(l.id))); }
+    for (const l of rowsOf()) { const b = lists.querySelector(`[data-key="${l.id}"]`); if (!b) lists.append(listRow(l)); else b.setAttribute('aria-checked', String(cur.lists.includes(l.id))); }
   }
   const body = el('div', { class: 'ls-body' }, canvas, el('h2', {}, g.title), el('p', {}, nice(g, true) + (all.length === 1 ? ', ' + vName(all[0]) + ' only' : '')),
-    ...(all.length > 1 ? [el('h3', {}, out ? 'Which one do you want?' : 'Which one do you have?'), chips] : []), el('h3', {}, 'Lists'), lists, maker((made) => { resize(box, refresh); keep({ lists: [...kept.lists.filter(known), made] }); }),
+    ...(all.length > 1 ? [el('h3', {}, out ? 'Which one do you want?' : 'Which one do you have?'), chips] : []), el('h3', {}, 'Lists'), lists, maker((made) => { resize(box, refresh); keep({ lists: [...on(), made] }); }),
     el('a', { class: 'btn', href: '#/game/' + id, onclick: () => close() }, 'See the game'));
   const box = el('dialog', { class: 'ls-sheet', 'aria-label': g.title }, el('button', { class: 'ls-x', 'aria-label': 'Close', onclick: () => close() }, icon(CROSS)), body);
   let closing = false;

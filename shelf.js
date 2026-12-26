@@ -29,7 +29,7 @@ function reuse(box) {
   const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); box.shown = key; box.amp = ampNow(box); return true;
 }
 /* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
-const BUILD = 'e96b9f0b32', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const BUILD = '3df03cb5d7', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
 const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
 // Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
 const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : '', box.dataset.turn ? g.logo : ''].join('|')); };
@@ -339,7 +339,8 @@ async function openUp(box, href) {
       kit.stage(canvas, item, { angle: mix(start.angle, 0, a) + Math.sin(o * Math.PI) * .12, lift: mix(start.lift, 0, a), open: o, ground: 1 - smooth(t / .2), view: { x: cx - (cx - at.x) * z, y: cy - (cy - at.y) * z, w: at.w * z } }); if (q < 1) requestAnimationFrame(tick); else ok(); }; requestAnimationFrame(tick); });
     const whole = pic && !skip;
     if (!box.isConnected) { kit.free(page); return; }
-    let grown = null; layer.style.pointerEvents = 'none'; document.documentElement.classList.add('opening-now');
+    const nav = document.querySelector('body>header'), bar = getComputedStyle(nav).position === 'fixed'; // on phones the nav is the bar that floats over everything: it stays as it is
+    let grown = null; layer.style.pointerEvents = 'none'; if (!bar) nav.style.opacity = 0; document.documentElement.classList.add('opening-now');
     if (whole) { // The picture leaves the case and grows into the top of the page, while the case fades off it.
       dim.style.opacity = paper.style.opacity = shell.style.opacity = game.style.opacity = 1; canvas.style.opacity = 0; const o = { duration: touch ? 440 : 620, fill: 'forwards' }, soft = { ...o, easing: 'ease-in-out' };
       grown = Promise.all(frames.map(([n, k]) => n.animate(k, o).finished)); paper.animate([{ clipPath: cut(0) }, { clipPath: cut(2) }], { duration: 300, easing: 'ease-out', fill: 'forwards' }); shell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }); film.animate([{ opacity: 1 }, { opacity: 0 }], soft); shade.animate([{ opacity: 0 }, { opacity: 1 }], soft);
@@ -349,13 +350,13 @@ async function openUp(box, href) {
     landing = { id, item: page, from: whole ? seats : null, ready };
     await new Promise((ok) => { addEventListener('hashchange', ok, { once: true }); location.hash = href; });
     const rise = (n, i, y = 26) => n.animate([{ opacity: 0, transform: y ? `translateY(${y}px)` : 'none' }, {}], { duration: 460, delay: i * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-    document.querySelectorAll('.game .intro > div:last-child > *').forEach((n, i) => rise(n, i + 1)); document.querySelectorAll('header, .game > .back').forEach((n) => rise(n, 1, 0)); document.querySelectorAll('.game > .facts, .game ~ section').forEach((n) => rise(n, 5));
+    document.querySelectorAll('.game .intro > div:last-child > *').forEach((n, i) => rise(n, i + 1)); document.querySelectorAll('.game > .back').forEach((n) => rise(n, 1, 0)); if (!bar) { rise(nav, 1, 0); nav.style.opacity = ''; } document.querySelectorAll('.game > .facts, .game ~ section').forEach((n) => rise(n, 5));
     await new Promise((ok) => requestAnimationFrame(ok)); game.remove(); canvas.remove(); opened();
     const wash = document.querySelector('.game .wash img'), same = wash ? within(1200, wash.decode()) : null;
     if (whole) { await within(1500, grown); await same; await new Promise((ok) => requestAnimationFrame(ok)); } // the page underneath now looks exactly the same
     else await within(500, layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }).finished);
   } catch (e) { console.error(e); if (location.hash !== href) location.hash = href; }
-  finally { opened(); layer.remove(); removeEventListener('keydown', key); document.documentElement.classList.remove('opening-now'); canvasIn(box).style.visibility = ''; if (item) kit.free(item); busyOpening = false; }
+  finally { opened(); layer.remove(); removeEventListener('keydown', key); document.querySelector('body>header').style.opacity = ''; document.documentElement.classList.remove('opening-now'); canvasIn(box).style.visibility = ''; if (item) kit.free(item); busyOpening = false; }
 }
 
 /* ---------- One gentle turn on hover ---------- */
