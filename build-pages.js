@@ -20,6 +20,7 @@ window.noServer = true;
     const b = o.method === 'POST' ? JSON.parse(o.body) : null;
     if (u === '/api/games') return real('./api/games.json');
     if (u.startsWith('/api/game/')) return real('./api/game/' + u.slice(10) + '.json');
+    if (u.startsWith('/api/find/') || u.startsWith('/api/more/')) return real('.' + u + '.json').then((r) => r.status === 404 && u[5] === 'm' ? answer({}) : r); // the search catalog; a group of games with no file is an empty one
     if (u === '/api/library') { const lib = read('game-tracker-library', {}); if (!b) return answer(lib); if (b.saved) lib[b.game.id] = Object.fromEntries(FIELDS.filter((f) => b.game[f] != null).map((f) => [f, b.game[f]])); else delete lib[b.game.id]; return keep('game-tracker-library', lib); }
     if (u === '/api/setup') { const old = read('game-tracker-setup', { consoles: [], services: [], chosen: false }); if (!b) return answer(old); return keep('game-tracker-setup', { ...b, prefer: !b.consoles.length || b.consoles.includes(b.prefer) ? b.prefer || '' : '', chosen: old.chosen || b.consoles.length + b.services.length > 0 }); }
     return real(u, o);
@@ -34,13 +35,16 @@ window.noServer = true;
   write('api/games.json', JSON.stringify({ ...clean, igdb: d.igdb, updated: d.updated, problems: [], owned: { connected: false, failed: false, total: 0, games: [] } }));
   let ok = 0; const missed = [];
   for (const id of ids) { try { write(`api/game/${id}.json`, JSON.stringify(await get('/api/game/' + id))); ok++; } catch { missed.push(id); } }
-  const local = (s) => s.replace(/(["'])\/(boxes|state|shelf|lists|skins|color|account|services|hype)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
+  // The search catalog is copied as it is. It is only rebuilt now and then (node build-catalog.js), so these files rarely change between two copies of the site.
+  const CAT = path.join(DIR, 'data', 'catalog'); let found = 0;
+  if (fs.existsSync(path.join(CAT, 'index.json'))) { write('api/find/index.json', fs.readFileSync(path.join(CAT, 'index.json'))); for (const d of ['find', 'more']) for (const f of fs.readdirSync(path.join(CAT, d))) if (/^\d+\.json$/.test(f)) { write(`api/${d}/${f}`, fs.readFileSync(path.join(CAT, d, f))); found++; } }
+  const local = (s) => s.replace(/(["'])\/(boxes|state|shelf|lists|find|skins|color|account|services|hype)\.js\1/g, '$1./$2.js$1').replace(/(["'])\/logos\.svg/g, '$1./logos.svg');
   // Saved case pictures are thrown away whenever the drawing code changes.
   const stamp = require('crypto').createHash('sha1').update(['boxes.js', 'skins.js', 'services.js', 'state.js', 'shelf.js'].map((f) => fs.readFileSync(path.join(PUB, f), 'utf8')).join('')).digest('hex').slice(0, 10);
-  for (const f of ['boxes.js', 'state.js', 'shelf.js', 'lists.js', 'skins.js', 'services.js', 'color.js', 'hype.js', 'account.js', 'firebase-config.js']) write(f, local(fs.readFileSync(path.join(PUB, f), 'utf8')).replace('__BUILD__', stamp));
+  for (const f of ['boxes.js', 'state.js', 'shelf.js', 'lists.js', 'find.js', 'skins.js', 'services.js', 'color.js', 'hype.js', 'account.js', 'firebase-config.js']) write(f, local(fs.readFileSync(path.join(PUB, f), 'utf8')).replace('__BUILD__', stamp));
   write('logos.svg', fs.readFileSync(path.join(PUB, 'logos.svg')));
   for (const f of ['favicon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest']) write(f, fs.readFileSync(path.join(PUB, f)));
   write('index.html', local(fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')).replace('</title>\n', '</title>\n' + SHIM));
   write('.nojekyll', '');
-  console.log(`${ids.size} games, ${ok} game pages, ${missed.length} missing`, missed.slice(0, 10).join(' '));
+  console.log(`${ids.size} games, ${ok} game pages, ${missed.length} missing`, missed.slice(0, 10).join(' '), found ? `· search catalog: ${found} files` : '· no search catalog (node build-catalog.js makes one)');
 })();

@@ -332,7 +332,7 @@ async function allData() {
 
 const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
 const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital'];
+const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'base', 'wished']; // base: where a game's hype starts, kept for a game that is on no list
 // Which lists a game is on, which versions of it you have, and whether yours is a download.
 const OWN = ['PS5', 'PS4', 'Xbox', 'Switch 2', 'Switch', 'PC'], tidy = (g) => ({ ...g, lists: Array.isArray(g.lists) ? g.lists.filter((x) => /^[a-z0-9]{4,12}$/.test(x)).slice(0, 30) : null, own: Array.isArray(g.own) ? OWN.filter((x) => g.own.includes(x)) : null, digital: g.digital === true ? true : null });
 const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];
@@ -363,12 +363,15 @@ const server = http.createServer(async (req, res) => {
       fs.mkdirSync(path.dirname(LIB), { recursive: true }); fs.writeFileSync(LIB + '.tmp', JSON.stringify(lib, null, 1)); fs.renameSync(LIB + '.tmp', LIB);
       return send(res, 200, lib);
     }
+    // The search catalog, made now and then by build-catalog.js: the page reads the same files the public copy carries. A group of games that has no file is an empty one.
+    const part = pathname === '/api/find/index' ? 'index.json' : pathname.match(/^\/api\/(find|more)\/(\d{1,7})$/)?.slice(1).join('/').concat('.json');
+    if (part) { const file = path.join(DIR, 'data', 'catalog', part); return fs.existsSync(file) ? send(res, 200, fs.readFileSync(file)) : part.startsWith('more/') ? send(res, 200, {}) : send(res, 404, { error: 'No catalog yet. Run: node build-catalog.js' }); }
     const one = pathname.match(/^\/api\/game\/(s\d{1,10}|x[A-Z0-9]{12}|i\d{1,9})$/);
     if (one) return send(res, 200, await cached('game:' + one[1], 6 * HOUR, () => gameDetail(one[1])));
     if (pathname === '/logos.svg') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'logos.svg')), 'image/svg+xml');
     const mark = { '/favicon.svg': 'image/svg+xml', '/icon-180.png': 'image/png', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json' }[pathname]; // the app's icon and name
     if (mark) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), mark);
-    if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/hype.js', '/shelf.js', '/lists.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
+    if (['/boxes.js', '/state.js', '/skins.js', '/services.js', '/color.js', '/hype.js', '/shelf.js', '/lists.js', '/find.js', '/account.js', '/firebase-config.js'].includes(pathname)) return send(res, 200, fs.readFileSync(path.join(DIR, 'public', pathname.slice(1))), 'text/javascript; charset=utf-8');
     if (pathname === '/inside' || pathname === '/labels' || pathname === '/cases' || pathname === '/stickers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'inside.html')), 'text/html; charset=utf-8');
     if (pathname === '/platforms' || pathname === '/tabs' || pathname === '/blend' || pathname === '/glow') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'platforms.html')), 'text/html; charset=utf-8');
     if (pathname === '/covers') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'covers.html')), 'text/html; charset=utf-8');
