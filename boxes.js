@@ -463,53 +463,72 @@ const realDye = (k, look, m, q) => { const h = Math.round(1000 * (k.h - k.edge.t
 // ---- The spine, printed like the real sleeves ----
 // Switch 2: a red block with the little symbol and its 2, then the game's art with the title on it. PS5: a white block with the symbol and PS5
 // on its side (PS4: blue). Series X|S and PC: a dark block. Switch: red all the way down. A game on several consoles: just the art and the title.
-// The title reads from top to bottom, in the game's own logo when it has one that fits on a line.
+// The title reads from top to bottom, in the game's own logo when it has one.
 const canvasOf = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d', { willReadFrequently: true }), w, h); return c; };
-// A title logo as one long line. Empty edges go, stacked lines are set side by side, and dark logos turn white.
-export function oneLine(img) {
-  const q = Math.min(1, 900 / img.naturalWidth), w = Math.round(img.naturalWidth * q), h = Math.round(img.naturalHeight * q), src = canvasOf(w, h, (x) => x.drawImage(img, 0, 0, w, h));
-  const x = src.getContext('2d'), d = x.getImageData(0, 0, w, h), p = d.data, rows = new Array(h).fill(0); let light = 0, n = 0;
-  for (let i = 0; i < w * h; i++) if (p[i * 4 + 3] > 90) { rows[i / w | 0]++; light += p[i * 4] * .3 + p[i * 4 + 1] * .59 + p[i * 4 + 2] * .11; n++; }
+// A game's own title logo, for its spine: whole and in its own colours, with only the empty space around it cut off.
+// What is measured here decides the ground it is given. It reads on dark if most of it is light, or if light lettering runs along it inside a dark rim (a shadow or an outline, which a dark ground swallows).
+// A logo that is dark, dark inside a light outline, or light in one place only (a dark title beside a bright emblem) needs a light ground.
+// `ink` is the colour of the lettering that has to stand out: its light parts on dark, its dark parts on light. `one` marks a logo in a single tone, and `tone` says how light that is.
+// A logo in one dark ink without colour is printed in white, as its publisher would print it on a dark spine.
+export function wordmark(img) {
+  const q = Math.min(1, 1000 / img.naturalWidth), w = Math.round(img.naturalWidth * q), h = Math.round(img.naturalHeight * q), src = canvasOf(w, h, (x) => x.drawImage(img, 0, 0, w, h)), p = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const N = 24, on = new Float64Array(N), up = new Float64Array(N), lit = [0, 0, 0, 0], dim = [0, 0, 0, 0], clear = (i) => p[i + 3] <= 90; let n = 0, s = 0, s2 = 0, hue = 0, rim = 0, rimLit = 0, l = w, r = -1, t = h, b = -1;
+  for (let y = 0, i = 0; y < h; y++) for (let c = 0; c < w; c++, i += 4) if (p[i + 3] > 90) { const L = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11, k = c * N / w | 0, to = L >= 110 ? lit : dim; n++; s += L; s2 += L * L; hue += Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]); on[k]++; if (L >= 110) up[k]++; if (!c || !y || c === w - 1 || y === h - 1 || clear(i - 4) || clear(i + 4) || clear(i - w * 4) || clear(i + w * 4)) { rim++; if (L >= 110) rimLit++; } to[0] += p[i]; to[1] += p[i + 1]; to[2] += p[i + 2]; to[3]++; if (c < l) l = c; if (c > r) r = c; if (y < t) t = y; if (y > b) b = y; }
   if (!n || n > w * h * .92) return null; // empty, or a plain rectangle
-  const dark = light / n < 135; if (dark) { for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255; x.putImageData(d, 0, 0); }
-  const span = (a, b) => { let l = w, r = 0; for (let y = a; y < b; y++) for (let i = 0; i < w; i++) if (p[(y * w + i) * 4 + 3] > 90) { if (i < l) l = i; if (i > r) r = i; } return { y: a, h: b - a, x: l, w: r - l + 1 }; };
-  const a = rows.findIndex(Boolean), z = h - [...rows].reverse().findIndex(Boolean), full = span(a, z);
-  let lines = [full];
-  if (full.w / full.h < 4.2) {
-    const cut = [], thin = Math.max(w * .006, Math.max(...rows) * .07); let from = -1;
-    for (let y = a; y <= z; y++) { const on = y < z && rows[y] > thin; if (on && from < 0) from = y; if (!on && from >= 0) { cut.push([from, y]); from = -1; } }
-    const joined = cut.reduce((l, c) => { const e = l.at(-1); if (e && c[0] - e[1] < full.h * .012) e[1] = c[1]; else l.push([...c]); return l; }, []).map((c) => span(...c)), top = Math.max(...joined.map((c) => c.h));
-    const real = joined.filter((c) => c.h > top * .16 && c.w > c.h * .8); // rules and specks are left out
-    if (real.length > 1 && real.length < 5) lines = real;
-  }
-  const H2 = 120, top = Math.max(...lines.map((l) => l.h)), size = lines.map((l) => { const s = Math.min(H2 / l.h, H2 / top * 1.9); return [l.w * s, l.h * s]; }), gap = H2 * .34, W2 = size.reduce((s, l) => s + l[0], 0) + gap * (lines.length - 1);
-  if (W2 / H2 < 2.4) return null; // too square to read along a spine, so the plain name is used
-  const out = canvasOf(Math.ceil(W2), H2, (c) => { let at = 0; c.imageSmoothingQuality = 'high'; lines.forEach((l, i) => { c.drawImage(src, l.x, l.y, l.w, l.h, at, (H2 - size[i][1]) / 2, ...size[i]); at += size[i][0] + gap; }); });
-  out.light = dark ? 255 : light / n; return out;
+  const mean = s / n, one = Math.sqrt(Math.max(0, s2 / n - mean * mean)) < 30, white = one && mean < 135 && hue / n < 40, bw = r - l + 1, bh = b - t + 1, k = Math.min(1, 1400 / bw, 220 / bh); let used = 0, lighted = 0;
+  for (let i = 0; i < N; i++) if (on[i]) { used++; if (up[i] >= on[i] * .06) lighted++; }
+  const dark = white || lit[3] >= n * .5 || (rimLit < rim * .5 && lighted >= used * .6), of = dark ? lit : dim;
+  const out = canvasOf(Math.max(1, Math.round(bw * k)), Math.max(1, Math.round(bh * k)), (x, W, H) => { x.imageSmoothingQuality = 'high'; x.drawImage(src, l, t, bw, bh, 0, 0, W, H); if (white) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); } });
+  out.one = one; out.tone = white ? 255 : mean; out.ground = dark ? 'dark' : 'light'; out.ink = white || !of[3] ? (dark ? [255, 255, 255] : [20, 20, 24]) : [of[0] / of[3], of[1] / of[3], of[2] / of[3]]; return out;
 }
 const inked = (c, ink) => canvasOf(c.width, c.height, (x) => { x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = ink; x.fillRect(0, 0, c.width, c.height); });
-const lines = {}, lineOf = (u) => u ? lines[u] ||= pic(u).then((i) => { try { return i && oneLine(i); } catch { return null; } }) : Promise.resolve(null);
+const lines = {}, lineOf = (u) => u ? lines[u] ||= pic(u).then((i) => { try { return i && wordmark(i); } catch { return null; } }) : Promise.resolve(null);
 // What stands at the head of each console's spine: [paper, ink, how tall the block is in spine widths, the wordmark that runs down it].
 const HEAD = { 'Switch 2': ['#e60012', '#fff', 0], Switch: ['#e60012', '#fff', 0], PlayStation: ['#f6f7f9', '#0b0b0d', 2.72], Xbox: ['#34373c', '#fff', 0, '#34373c'], PC: ['#0b0c0f', '#fff', 0] };
-// `dyed`: the colour to print the console's own block in, in place of its own, for a case that is dyed with hype. `pale`: how much of the purple light its art gets, which comes in over its edges as on the cover.
-export const spineOf = (g, k, solo, m, art, line, dyed, pale = 0) => { const W = 136, H2 = Math.round(W * (k.h - .055) / (k.d - .03)); return canvasOf(W, H2, (x, w, h) => {
+// How far apart two colours are to the eye: mostly by how light they are, and somewhat by their hue.
+const far = (a, b) => { const ya = a[0] * .3 + a[1] * .59 + a[2] * .11, yb = b[0] * .3 + b[1] * .59 + b[2] * .11, dy = ya - yb, du = a[2] - ya - b[2] + yb, dv = a[0] - ya - b[0] + yb; return Math.sqrt(dy * dy + .3 * (du * du + dv * dv)); };
+// Which band of a picture goes down a spine. It is cut across the picture, as long and as thin as the spine, and it is turned to read with the title.
+// Of all the bands that could be cut, the one the logo reads best on is taken: far from the logo's own colour and quiet where the logo lies, and with something to see in the rest of it.
+// `pics` are tried in order: the game's wide picture, which has no lettering on it, comes before its cover, which has the title. `long`: how many times longer than wide. `ink`: the colour of the lettering. `a`, `z`: where along it the logo lies, as shares of its length.
+const bandOf = (pics, long, ink, a, z) => { let best = null;
+  pics.forEach((img, late) => { if (!img) return; const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, sw = 120, sh = Math.max(4, Math.round(sw * ih / iw)), row = sw + 1, size = row * (sh + 1);
+    const d = canvasOf(sw, sh, (x) => x.drawImage(img, 0, 0, sw, sh)).getContext('2d').getImageData(0, 0, sw, sh).data, Y = new Float64Array(size), Y2 = new Float64Array(size), R = new Float64Array(size), B = new Float64Array(size);
+    for (let y = 0; y < sh; y++) { let s = 0, q = 0, sr = 0, sb = 0; for (let c = 0; c < sw; c++) { const i = (y * sw + c) * 4, L = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11, k = (y + 1) * row + c + 1; s += L; q += L * L; sr += d[i]; sb += d[i + 2]; Y[k] = Y[k - row] + s; Y2[k] = Y2[k - row] + q; R[k] = R[k - row] + sr; B[k] = B[k - row] + sb; } }
+    const look = (x0, y0, x1, y1) => { x0 = Math.round(x0); x1 = Math.min(sw, Math.max(x0 + 1, Math.round(x1))); y0 = Math.round(y0); y1 = Math.min(sh, Math.max(y0 + 1, Math.round(y1))); const n = (x1 - x0) * (y1 - y0), sum = (T) => (T[y1 * row + x1] - T[y0 * row + x1] - T[y1 * row + x0] + T[y0 * row + x0]) / n, m = sum(Y), r = sum(R), b = sum(B); return [[r, (m - r * .3 - b * .11) / .59, b], Math.sqrt(Math.max(0, sum(Y2) - m * m))]; };
+    for (const part of [1, .72]) { const bw = sw * part, bh = bw / long; if (bh > sh) continue; const nx = part < 1 ? 3 : 1, ny = Math.max(1, Math.min(14, Math.round((sh - bh) / Math.max(1, bh * .5)) + 1));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x0 = nx > 1 ? (sw - bw) * i / (nx - 1) : 0, y0 = ny > 1 ? (sh - bh) * j / (ny - 1) : (sh - bh) / 2;
+        const [under, busy] = look(x0 + bw * a, y0, x0 + bw * z, y0 + bh), [, rich] = look(x0, y0, x0 + bw, y0 + bh), edge = ny > 2 && (j === 0 || j === ny - 1) ? 6 : 0;
+        const score = Math.min(far(ink, under), 110) * .3 - busy * .6 + Math.min(rich, 50) * .5 - (rich < 8 ? 25 : 0) - edge - late * 30;
+        if (!best || score > best.score) best = { score, img, x: x0 * iw / sw, y: y0 * ih / sh, w: bw * iw / sw, h: bh * ih / sh }; } } });
+  return best; };
+const lumOf = (c) => { const v = parseInt(c.slice(1), 16); return (v >> 16) * .3 + (v >> 8 & 255) * .59 + (v & 255) * .11; };
+// `pics`: the pictures its art may be cut from, see bandOf(). `dyed`: the colour to print the console's own block in, in place of its own, for a case that is dyed with hype. `pale`: how much of the purple light its art gets, which comes in over its edges as on the cover.
+export const spineOf = (g, k, solo, m, pics, line, dyed, pale = 0) => { const W = 136, H2 = Math.round(W * (k.h - .055) / (k.d - .03)); return canvasOf(W, H2, (x, w, h) => {
   // The block at the head is as tall as the strip across the top of the front, so the two meet at the fold. A PS5's is taller, as on the real sleeve.
-  const head = solo ? HEAD[solo] : null, ps4 = solo === 'PlayStation' && k.words?.[0] === 'ps4', paper = dyed || (ps4 ? k.paper : head?.[0]), ink = dyed ? '#fff' : ps4 ? k.ink : head?.[1], S = w / (k.d - .03), hb = !head ? 0 : head[2] ? Math.round(head[2] * w) : k.band ? Math.round(k.band * (k.h - .055) * S) : 0, flat = solo === 'Switch' || solo === 'Xbox', red = solo === 'Switch'; let light = 0;
-  x.imageSmoothingQuality = 'high'; x.fillStyle = flat ? dyed || head[3] || paper : '#15121c'; x.fillRect(0, 0, w, h);
-  // The cover wraps round: the spine carries on from the left edge of the front, as on one printed sheet, under a veil so the title stands out.
-  if (!flat && art) { const P = 1000 / (k.w - .055), ph = P * (k.h - .055), b = solo && k.band ? Math.round(ph * k.band) : 0;
-    if (solo) { // the front shows the whole cover in the middle of its window: the spine carries on from the cover's own left edge, and from the colour above and below it
-      const kc = Math.min(1000 / art.width, (ph - b) / art.height), fh = art.height * kc, up = b + (ph - b - fh) / 2, ya = Math.max(hb, up * S / P), yz = Math.min(h, (up + fh) * S / P), row = (y) => Math.min(art.height, Math.max(0, (y / S * P - up) / kc));
-      x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(art, 0, row(ya), Math.min((k.d - .03) * P / kc, art.width), row(yz) - row(ya), 0, ya, w, yz - ya); x.restore();
-      const fe = Math.min(1000, ph - b) * SOFT * S / P, more = (side, from, to) => { if (to - from < .5) return; const d = rim(art, side).getContext('2d').getImageData(0, 0, 1, 1).data, c = (o) => `rgba(${d[0]},${d[1]},${d[2]},${o})`, top = side === 't', edge = top ? to : from, far = top ? from : to;
-        x.fillStyle = c(1); x.fillRect(0, from, w, to - from); const f = x.createLinearGradient(0, edge, 0, edge + (top ? fe : -fe)); f.addColorStop(0, c(1)); f.addColorStop(1, c(0)); x.fillStyle = f; x.fillRect(0, top ? edge : edge - fe, w, fe);
-        const s = x.createLinearGradient(0, edge, 0, far); s.addColorStop(0, 'rgba(8,7,11,0)'); s.addColorStop(1, `rgba(8,7,11,${SHADE})`); x.fillStyle = s; x.fillRect(0, from, w, to - from); };
-      more('t', hb, ya); more('b', yz, h); }
-    else { const kc = Math.max(1000 / art.width, ph / art.height), sw = 1000 / kc, sh = ph / kc, sx = (art.width - sw) / 2, sy = (art.height - sh) / 2, row = (y) => sy + y / S * P / kc, strip = (k.d - .03) * P / kc, a = Math.max(0, row(hb)), z = Math.min(art.height, row(h));
-      x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(art, sx, a, Math.min(strip, art.width - sx), z - a, 0, hb, w, h - hb); x.restore(); }
-    // The art is veiled a little, and the lighter it is, the deeper the shadow the lettering gets further down, so white always stands out.
-    const d = x.getImageData(0, Math.round(hb + (h - hb) * .12), w, Math.round((h - hb) * .7)).data; let sum = 0, n = 0; for (let i = 0; i < d.length; i += 68) { sum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; } const L = sum / n; light = Math.min(1, Math.max(0, (L - 100) / 90));
-    const dim = Math.min(.36, Math.max(.1, 1 - 74 / L)), v = x.createLinearGradient(0, hb, 0, h); v.addColorStop(0, `rgba(8,7,11,${dim})`); v.addColorStop(.8, `rgba(8,7,11,${dim * .8})`); v.addColorStop(1, `rgba(8,7,11,${dim * .45})`); x.fillStyle = v; x.fillRect(0, hb, w, h - hb); if (pale) lightIn(x, 0, hb, w, h - hb, pale, w / 2); }
+  const head = solo ? HEAD[solo] : null, ps4 = solo === 'PlayStation' && k.words?.[0] === 'ps4', paper = dyed || (ps4 ? k.paper : head?.[0]), ink = dyed ? '#fff' : ps4 ? k.ink : head?.[1], S = w / (k.d - .03), hb = !head ? 0 : head[2] ? Math.round(head[2] * w) : k.band ? Math.round(k.band * (k.h - .055) * S) : 0, flat = solo === 'Switch' || solo === 'Xbox', red = solo === 'Switch', plain = flat ? dyed || head[3] || paper : '#15121c', len = h - hb, onLight = !flat && line?.ground === 'light'; let light = 0;
+  x.imageSmoothingQuality = 'high'; x.fillStyle = plain; x.fillRect(0, 0, w, h);
+  // The title stands in the middle: of the whole spine on a Switch 2 sleeve, and of what is left under the block on a PS5, Series X|S or PC one. On a Switch sleeve it follows close under the logo.
+  // A logo that is nearly square is let further across the spine than a long one, so it does not get too small. On a spine without art a logo in one tone that would not show against it is printed in white.
+  const whole = !head || solo === 'Switch 2', title = (top) => { const from = red ? top + Math.round(w * .42) : top + Math.round(h * .03), end = whole && !red ? h - from : h * .93, room = end - from; let long, put;
+    if (line) { const z = Math.min(w * (.58 + .22 * Math.min(1, Math.max(0, (3 - line.width / line.height) / 1.8))) / line.height, room / line.width), art = flat && line.one && Math.abs(line.tone - lumOf(plain)) < 70 ? inked(line, '#fff') : line; long = line.width * z; put = () => x.drawImage(art, 0, -line.height * z / 2, long, line.height * z); }
+    else { const t = g.title.toUpperCase(); try { x.letterSpacing = '2px'; } catch { /* older browsers */ } let z = 58; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(t).width > room && z > 26); long = Math.min(room, x.measureText(t).width); put = () => { x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t, 0, 4, room); }; }
+    return { at: red ? from : (from + end - long) / 2, long, put }; };
+  // The art is a band cut across the game's wide picture and turned a quarter, so it reads the way the title does: its left end is at the head of the spine, and its top runs along the fold to the front.
+  if (!flat && len > 0) { const t = title(!head ? 0 : solo === 'PC' ? hb || 122 : hb), a = Math.max(0, (t.at - hb) / len - .03), z = Math.min(1, (t.at + t.long - hb) / len + .03), ink = line?.ink || [255, 255, 255], band = bandOf(pics, len / w, ink, a, z);
+    if (band) { x.save(); x.translate(w, hb); x.rotate(Math.PI / 2); x.drawImage(band.img, band.x, band.y, band.w, band.h, 0, 0, len, w); x.restore();
+      // The art is veiled until the lettering stands far enough from it: toward dark under light lettering, toward light under dark lettering, and more where the art is busy.
+      // The lighter the art was, the deeper the shadow the lettering gets further down.
+      const d = x.getImageData(0, Math.round(hb + len * a), w, Math.max(1, Math.round(len * (z - a)))).data, sum = [0, 0, 0]; let n = 0, y1 = 0, y2 = 0; for (let i = 0; i < d.length; i += 68) { const L = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; y1 += L; y2 += L * L; n++; }
+      const under = sum.map((v) => v / n), L = y1 / n, busy = Math.sqrt(Math.max(0, y2 / n - L * L)), veil = onLight ? [250, 248, 255] : [8, 7, 11]; let o = onLight ? .14 : .1;
+      const inkY = ink[0] * .3 + ink[1] * .59 + ink[2] * .11, need = Math.min(150, .62 * (onLight ? 250 - inkY : inkY));
+      while (o < .7 && far(ink, under.map((v, i) => v + (veil[i] - v) * o)) < need) o += .04;
+      o = Math.min(.74, o + .25 * Math.min(1, Math.max(0, (busy - 24) / 50)));
+      // A little of it lies over the whole spine. The rest lies only under the logo and fades out past its ends, so the art keeps its colours.
+      const all = Math.min(o, .24), more = (o - all) / (1 - all), ya = hb + len * a, yz = hb + len * z, pad = w * 1.5, span = yz - ya + pad * 2, ink2 = (q) => `rgba(${veil},${q})`;
+      if (onLight) { x.fillStyle = ink2(all); x.fillRect(0, hb, w, len); }
+      else { light = Math.min(1, Math.max(0, (L - 100) / 90)); const v = x.createLinearGradient(0, hb, 0, h); v.addColorStop(0, ink2(all)); v.addColorStop(.8, ink2(all * .9)); v.addColorStop(1, ink2(all * .5)); x.fillStyle = v; x.fillRect(0, hb, w, len); }
+      if (more > .01) { const v = x.createLinearGradient(0, ya - pad, 0, yz + pad); v.addColorStop(0, ink2(0)); v.addColorStop(pad * .5 / span, ink2(more * .4)); v.addColorStop(pad / span, ink2(more)); v.addColorStop(1 - pad / span, ink2(more)); v.addColorStop(1 - pad * .5 / span, ink2(more * .4)); v.addColorStop(1, ink2(0)); x.fillStyle = v; x.fillRect(0, Math.max(hb, ya - pad), w, Math.min(h, yz + pad) - Math.max(hb, ya - pad)); }
+      if (pale) lightIn(x, 0, hb, w, len, pale, w / 2); } }
   let top = 0;
   if (head) { const mark = m[LOOK[solo][2]], down = (id, y, across) => { const q = m[id], long = across * q.w / 24; x.save(); x.translate((w + across) / 2, y); x.rotate(Math.PI / 2); stamp(x, q, 0, 0, across, ink); x.restore(); return long; };
     if (hb) { x.fillStyle = paper; x.fillRect(0, 0, w, hb); }
@@ -520,14 +539,10 @@ export const spineOf = (g, k, solo, m, art, line, dyed, pale = 0) => { const W =
     else if (solo === 'PlayStation') { const z = 77; stamp(x, mark, (w - mark.w * z / 24) / 2, 40, z, ink); down(ps4 ? 'ps4' : 'ps5', 40 + z + 34, 68); top = hb; }
     else if (solo === 'Xbox') { const z = 92; stamp(x, mark, (w - mark.w * z / 24) / 2, 40, z, ink); top = 40 + z + 30; top += down('series', top, 66); }
     else { const z = solo === 'Switch' ? 82 : 78, y = hb ? (hb - z) / 2 : 44; stamp(x, mark, (w - mark.w * z / 24) / 2, y, z, ink); top = hb || y + z; } }
-  // The title stands in the middle: of the whole spine on a Switch 2 sleeve, and of what is left under the block on a PS5, Series X|S or PC one.
-  // On a Switch sleeve it follows close under the logo.
-  const whole = !head || solo === 'Switch 2', from = red ? top + Math.round(w * .42) : top + Math.round(h * .03), end = whole && !red ? h - from : h * .93, room = end - from; let long, put;
-  if (line) { const z = Math.min(w * .58 / line.height, room / line.width), art2 = flat ? inked(line, '#fff') : line; long = line.width * z; put = () => x.drawImage(art2, 0, -line.height * z / 2, long, line.height * z); }
-  else { const t = g.title.toUpperCase(); try { x.letterSpacing = '2px'; } catch { /* older browsers */ } let z = 58; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(t).width > room && z > 26); long = Math.min(room, x.measureText(t).width); put = () => { x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t, 0, 4, room); }; }
-  x.save(); x.translate(w / 2, red ? from : (from + end - long) / 2); x.rotate(Math.PI / 2);
-  if (!flat) { x.shadowColor = `rgba(0,0,0,${.6 + .3 * light})`; x.shadowBlur = 10 + 6 * light; for (let i = Math.round(light * 2); i > 0; i--) put(); } // drawn again, the shadow builds up under the letters
-  put(); x.restore(); }); };
+  const t = title(top); x.save(); x.translate(w / 2, t.at); x.rotate(Math.PI / 2);
+  if (onLight) { x.shadowColor = 'rgba(255,255,255,.85)'; x.shadowBlur = 12; t.put(); } // light comes up round dark lettering
+  else if (!flat) { x.shadowColor = `rgba(0,0,0,${.6 + .3 * light})`; x.shadowBlur = 10 + 6 * light; for (let i = Math.round(light * 2); i > 0; i--) t.put(); } // drawn again, the shadow builds up under the letters
+  t.put(); x.restore(); }); };
 const textureOf = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.03 }) {
@@ -547,8 +562,8 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
 
   const halves = {}; // case shapes, shared by every box of the same size
   async function build(g, kind, platform, first = [], q = 1) {
-    // A closed case that is never turned round shows neither its back nor the wide picture printed inside, so neither is fetched or drawn for it.
-    const lean = kind === 'still' && !first.back && !first.loose && !first.turn, [img, wide0, line] = await Promise.all([pic(g.poster), lean && g.poster ? null : pic(g.hero || g.wide), first.spine ? lineOf(g.logo) : null]), wide = wide0 || (img ? null : await pic(g.hero || g.wide));
+    // A closed case that is never turned round shows neither its back, nor its spine, nor the wide picture printed inside, so that picture is not fetched for it.
+    const lean = kind === 'still' && !first.back && !first.loose && !first.turn && !first.spine, [img, wide0, line] = await Promise.all([pic(g.poster), lean && g.poster ? null : pic(g.hero || g.wide), first.spine ? lineOf(g.logo) : null]), wide = wide0 || (img ? null : await pic(g.hero || g.wide));
     const look = LOOK[platform] || LOOK.PC, group = new T.Group(), own = []; // the title logo is only fetched for a case whose spine will be seen
     const mat = (x) => { own.push(x); return x; }, geos = [];
     const lookBack = (box, w, h, d, bg, cards) => { // adds the printed back; call the result again once the details have loaded
@@ -589,9 +604,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         if (solo) dyeHead = () => { dyeHead = null; const hd = realDye(k, look2, m, q); if (!hd) return; const part = leafPart(fw, fh, fw * hd.w, fh * hd.h), c = mesh(part, over(hd.map), 0, 0, .0004, false); geos.push(part); c.renderOrder = 1.5; a.add(c); };
         dyeArt = () => { dyeArt = null; const c = mesh(a.geometry, over(textureOf(inLight(print.image))), 0, 0, .0002, false); c.renderOrder = 1.2; a.add(c); };
         return [a, b]; };
-      const spGeo = new T.PlaneGeometry(bd - .03, bh - .055); geos.push(spGeo); const sp = mesh(spGeo, mat(gloss(textureOf(spineOf(g, k, solo, m, art, line)))), -bw / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1;
+      const spGeo = new T.PlaneGeometry(bd - .03, bh - .055); geos.push(spGeo); const sp = mesh(spGeo, mat(gloss(textureOf(spineOf(g, k, solo, m, [wide, img], line)))), -bw / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1;
       // The same spine with its block in purple and its art in that light lies over it. It is printed the first time the case is dyed, and only where the spine is seen. A PS5's block is white paper and stays.
-      if (first.spine) dyeSpine = () => { dyeSpine = null; const p = mesh(spGeo, over(textureOf(spineOf(g, k, solo, m, art, line, solo && !(solo === 'PlayStation' && k.paper === REAL.PlayStation.paper) ? INKED : null, WASH)), {}), 0, 0, .0004, false); p.renderOrder = 1.5; sp.add(p); };
+      if (first.spine) dyeSpine = () => { dyeSpine = null; const p = mesh(spGeo, over(textureOf(spineOf(g, k, solo, m, [wide, img], line, solo && !(solo === 'PlayStation' && k.paper === REAL.PlayStation.paper) ? INKED : null, WASH)), {}), 0, 0, .0004, false); p.renderOrder = 1.5; sp.add(p); };
       const makeDisc = (how) => { const q = new T.Group(), still = new T.Group(), R = .59, ring = (a, b, material, z, seg = 128) => { const geo = new T.RingGeometry(a, b, seg); geos.push(geo); return mesh(geo, material, 0, 0, z, false); };
         const body = new T.CylinderGeometry(R, R, .012, 128, 1, true); geos.push(body); const clear = mat(new T.MeshPhysicalMaterial({ color: '#dfe6f2', roughness: .08, clearcoat: 1, transparent: true, opacity: .34, side: T.DoubleSide, envMapIntensity: 1.4, depthWrite: false })), edge = mesh(body, clear, 0, 0, -.006, false); edge.rotation.x = Math.PI / 2;
         const print = ring(.226, .574, mat(new T.MeshBasicMaterial({ map: discArt(wide || art, g, discs, mine, m, how), toneMapped: false, side: T.DoubleSide })), 0); print.castShadow = true;

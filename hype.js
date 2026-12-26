@@ -210,7 +210,7 @@ function into(z, first) { // the finger came onto a button, or went down on it. 
 function slide(x, y) { const z = zoneAt(x, y); if (z !== zone) into(z); } // the finger moved while it is down
 function start(b, key, from) { // from: the button a press began on, when it did not begin on the cover
   if (down) return; if (open && b !== box) finish(0); if (!open && !stars.length && (layer.hidden || b === box)) seat(b);
-  down = true; keys = !!key; held = 0; zone = ''; bye = false; if (open || b === box) clearTimeout(ending); ready();
+  down = true; keys = !!key; held = 0; zone = ''; bye = false; clearTimeout(lull); lull = 0; if (open || b === box) clearTimeout(ending); ready();
   const go = () => { if (!open) { seat(b); begin(); } on = true; window.hyping = true; if (!from) { squash = !still(); home = key ? null : spot; showPad(home); if (n >= MAX) kick(130, 0, 0); } into(from || 'hold', true); run(); if (key && !from) keys5[n >= MAX ? 'done' : 'add'].focus({ preventScroll: true }); }; // from the keyboard, the buttons are where you go on
   if (from) { home = null; return go(); }
   window.plainCase?.(b); // get the case without stickers ready while the finger is still down
@@ -219,13 +219,15 @@ function start(b, key, from) { // from: the button a press began on, when it did
 }
 function stop() {
   if (!down) return; down = squash = false; clearTimeout(wait); clearTimeout(press); clearTimeout(rep); wait = rep = 0; window.hyping = false; const pick = zone; zone = ''; home = null; for (const k in keys5) keys5[k].classList.remove('over');
+  linger();
   if (open) { block = performance.now(); if (on) { on = false; if (pick === 'reset' && n) return reset(); if (pick === 'done') bye = true; say(bye ? '' : idle()); if (stars.length) collect(); } if (!stars.length) finish(bye ? 0 : undefined); } else shut();
   run();
 }
-// Nothing closes it on its own: it waits for Done, a tap elsewhere, or the cover leaving the screen.
+// It closes on Done, on a tap elsewhere, when the cover leaves the screen, and by itself once it has been left alone for a little while (see linger()).
 function finish(ms, now) {
   clearTimeout(ending); if (!open || on || ms === undefined) return;
   const end = () => {
+    clearTimeout(lull); lull = 0;
     if (layer.contains(document.activeElement)) box.querySelector('.hy')?.focus({ preventScroll: true });
     fizz(); open = false; shut(); layer.classList.remove('live'); pad.classList.remove('on'); box.parentElement?.classList.remove('hyping'); window.plainCase?.(box, false); changed(id);
     const b = box.isConnected && box.querySelector('.hy'); if (b && !now) { const p = local(b); flash(p[0], p[1], 80, .3); spray(p[0], p[1], 10, 260); run(); }
@@ -234,6 +236,9 @@ function finish(ms, now) {
   if (ms) ending = setTimeout(end, ms); else end();
 }
 let told = false;
+// Left alone, hype mode goes away after IDLE. Anything done in it starts the wait again: it never leaves under a finger, while bolts are still on their way, or while the keyboard is in it.
+const IDLE = 4000; let lull = 0;
+function linger() { clearTimeout(lull); lull = 0; if (open && !down) lull = setTimeout(() => { lull = 0; if (!open || down || on) return; if (stars.length || layer.contains(document.activeElement)) return linger(); finish(0); }, IDLE); }
 function reset() {
   if (on || !n) return; let c = got; fizz(); n = got = 0; record(); share(); cells.forEach((e) => e.classList.remove('f')); tube.classList.remove('over'); clearInterval(tally); if (still() || !c) num.textContent = base.toLocaleString('en-US'); else tally = setInterval(() => { num.textContent = (base + --c).toLocaleString('en-US'); if (!c) { clearInterval(tally); again(num, 'hit'); } }, 32); rank(); say(idle()); finish(); run();
 }
@@ -292,12 +297,13 @@ const run = () => { if (!raf && art) { last = performance.now() - 16; raf = requ
 /* ---------- Tap opens the game, hold gives hype ---------- */
 const main = document.getElementById('main'), coverOf = (e) => { const b = e.target.closest?.('.box'); return b?.querySelector('.hy') && e.target.closest('.box a') ? b : null; };
 main.addEventListener('pointerdown', (e) => { const b = coverOf(e); if (!b || e.button || !e.isPrimary || document.documentElement.classList.contains('opening-now')) return; at = spot = [e.clientX, e.clientY]; start(b); });
-addEventListener('pointermove', (e) => { if (on && !keys) slide(e.clientX, e.clientY); if (at && down && !on && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) { at = null; stop(); } }, { passive: true });
+addEventListener('pointermove', (e) => { if (lull && e.pointerType === 'mouse' && pad.contains(e.target)) linger(); if (on && !keys) slide(e.clientX, e.clientY); if (at && down && !on && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) { at = null; stop(); } }, { passive: true });
 for (const x of ['pointerup', 'pointercancel', 'blur']) addEventListener(x, () => { at = null; if (x !== 'pointerup') zone = ''; if (!keys) stop(); });
 // A press that begins on one of the five buttons. From the keyboard a button acts once.
 pad.addEventListener('pointerdown', (e) => { const k = e.target.closest('button')?.dataset.do; if (!k || e.button || !e.isPrimary || !open || down) return; e.preventDefault(); at = null; spot = [e.clientX, e.clientY]; start(box, false, k); });
-pad.addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.do; if (!k || e.detail || !open || down) return; if (k === 'done') return finish(0); if (k === 'reset') return reset(); if (!(k === 'less' ? less() : more())) say(k === 'less' ? 'Nothing to remove' : 'You gave all ' + MAX); else say(idle()); collect(); });
+pad.addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.do; if (!k || e.detail || !open || down) return; if (k === 'done') return finish(0); if (k === 'reset') return reset(); if (!(k === 'less' ? less() : more())) say(k === 'less' ? 'Nothing to remove' : 'You gave all ' + MAX); else say(idle()); collect(); linger(); });
 pad.addEventListener('contextmenu', (e) => e.preventDefault());
+layer.addEventListener('keydown', linger); layer.addEventListener('focusout', linger);
 document.addEventListener('pointerdown', (e) => { if (open && !on && !layer.contains(e.target) && !box.contains(e.target)) finish(0); }, true);
 // Lifting the finger after a hold, and every tap in hype mode, must not open the game page.
 main.addEventListener('click', (e) => { const b = e.target.closest?.('.box'); if (b && b === box && e.target.closest('a') && (open || performance.now() - block < 400)) { e.preventDefault(); e.stopPropagation(); } }, true);
