@@ -34,8 +34,8 @@ const pics = {}, pic = (u) => u ? pics[u] ||= new Promise((ok) => { const i = ne
 const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const cover = (x, img, l, t, w, h, fy = .5) => { if (!img) { x.fillStyle = '#23262e'; x.fillRect(l, t, w, h); return; } const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k; x.drawImage(img, (img.width - sw) / 2, (img.height - sh) * fy, sw, sh, l, t, w, h); };
 let marks = null;
-const loadMarks = () => marks ||= fetch('./logos.svg').then((r) => r.text()).then((t) => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), o = {}; d.querySelectorAll('symbol').forEach((s) => { const p = s.querySelector('path'), m = p.getAttribute('transform').match(/-?[\d.]+/g).map(Number); o[s.id] = { path: new Path2D(p.getAttribute('d')), x: m[0], y: m[1], k: m[2], w: Number(s.getAttribute('viewBox').split(' ')[2]) }; if (s.id === 'switch2') { const d = p.getAttribute('d'), i = d.indexOf(' M312.8'); if (i > 0) o[s.id].parts = [new Path2D(d.slice(0, i)), new Path2D(d.slice(i + 1))]; } }); return o; }); // the Switch 2 logo also comes apart, into its symbol and its 2
-const stamp = (x, m, l, t, size, ink = '#fff') => { x.save(); x.translate(l, t); x.scale(size / 24, size / 24); x.translate(m.x, m.y); x.scale(m.k, m.k); x.fillStyle = ink; x.fill(m.path); x.restore(); return m.w * size / 24; };
+const loadMarks = () => marks ||= fetch('./logos.svg').then((r) => r.text()).then((t) => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), o = {}; d.querySelectorAll('symbol').forEach((s) => { const p = s.querySelector('path'), m = p.getAttribute('transform').match(/-?[\d.]+/g).map(Number); o[s.id] = { path: new Path2D(p.getAttribute('d')), rule: p.getAttribute('fill-rule') || 'nonzero', x: m[0], y: m[1], k: m[2], w: Number(s.getAttribute('viewBox').split(' ')[2]) }; if (s.id === 'switch2') { const d = p.getAttribute('d'), i = d.indexOf(' M312.8'); if (i > 0) o[s.id].parts = [new Path2D(d.slice(0, i)), new Path2D(d.slice(i + 1))]; } }); return o; }); // the Switch 2 logo also comes apart, into its symbol and its 2
+const stamp = (x, m, l, t, size, ink = '#fff') => { x.save(); x.translate(l, t); x.scale(size / 24, size / 24); x.translate(m.x, m.y); x.scale(m.k, m.k); x.fillStyle = ink; x.fill(m.path, m.rule); x.restore(); return m.w * size / 24; };
 const print = (img, look, name, m) => sheet(1000, 1524, (x, w, h) => { cover(x, img, 0, 128, w, h - 128, .4); x.fillStyle = look[1]; x.fillRect(0, 0, w, 128); const a = stamp(x, m[look[2]], 44, 28, 72); x.fillStyle = '#fff'; x.font = '600 50px "Instrument Sans"'; x.textBaseline = 'middle'; x.fillText(name, 44 + a + 26, 66); });
 const spineArt = (title, look, m, tint) => sheet(136, 1524, (x, w, h) => { x.fillStyle = tint || look[1]; x.fillRect(0, 0, w, h); if (m) { const k = m[look[2]], s = Math.min(76, 96 * 24 / k.w); stamp(x, k, (w - k.w * s / 24) / 2, 40, s); } x.translate(w / 2, m ? 170 : 90); x.rotate(Math.PI / 2); x.fillStyle = '#fff'; x.textBaseline = 'middle'; let z = 66; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(title).width > h - 260 && z > 24); x.fillText(title, 0, 4); });
 // Several platforms on one box. Related consoles share a colour, so Switch and Switch 2 sit together, and so do PC, Mac and Linux.
@@ -462,31 +462,42 @@ const realDye = (k, look, m, q) => { const h = Math.round(1000 * (k.h - k.edge.t
     else { const z = 140; stamp(x, mark, (226 - mark.w * z / 24) / 2, 40, z); } });
   return { map, w: wide / 1000, h: tall / h }; };
 // ---- A game that is only sold as a download comes as the card shops hang on a peg, not in a case ----
-// Laid out as Nintendo's cards are, for every console: white stock with a slot to hang it by, what it is and its price, a band in the console's colour
+// Laid out as Nintendo's cards are, for every console: white stock with a hole to hang it by, what it is and its price, a band in the console's colour
 // with its logo, the cover, and along the foot the shop the game is redeemed in. head, strip and foot are shares of the card's height.
-const PEG = { w: 1.3, h: 1.3 / .7, d: .016, r: .05, head: .108, strip: .098, foot: .098, slot: [.3, .062, .05] }; // slot: how wide, how tall, and how far its middle is from the top edge
+// slot: the hole a shop's peg goes through. A long slot (how wide, how tall, how far its middle is from the top edge) with a rise in the middle of its
+// upper side (how wide at its foot, how wide at its top, how high), which is what the card hangs from.
+const PEG = { w: 1.3, h: 1.3 / .7, d: .016, r: .045, head: .125, strip: .118, foot: .088, slot: [.44, .066, .158, .156, .088, .046] };
 const FLUSH = { l: 0, r: 0, t: 0 }, STOCK = '#f7f6f2', SCRATCH = document.createElement('canvas').getContext('2d');
-// How each shop signs the foot of its card: with its own mark, or with a shopping bag that carries the maker's.
-const PEGSHOP = { 'Nintendo eShop': 'bag', 'PlayStation Store': 'bag:playstation', 'Microsoft Store': 'bag:windows', Steam: 'steam', 'Epic Games Store': 'epic', GOG: 'gog' };
-const pegGeo = (w, h, d, r, [sw, sh, sy]) => { const s = new T.Shape(), a = w / 2, b = h / 2, q = Math.PI / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -q, 0, false); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, q, false); s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, q, 2 * q, false); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, 2 * q, 3 * q, false);
-  const o = new T.Path(), y = b - sy, e = sh / 2, c = sw / 2 - e; o.moveTo(-c, y - e); o.lineTo(c, y - e); o.absarc(c, y, e, -q, q, false); o.lineTo(-c, y + e); o.absarc(-c, y, e, q, 3 * q, false); s.holes.push(o);
+// How each shop signs the foot of its card, in its own artwork (logos.svg). Nintendo's and Sony's are their whole logos, the bag with the name beside it:
+// [mark, how tall against the others, how far down it the line of the name runs, a second part]. The others are the shop's mark, with its name set beside it.
+const PEGSHOP = { 'Nintendo eShop': ['eshop', 1, .549], 'PlayStation Store': ['psstore', 1.3, .615, 'psstore-top'], 'Microsoft Store': ['msstore'], Steam: ['steam'], 'Epic Games Store': ['epic'], GOG: ['gog'] };
+const pegGeo = (w, h, d, r, [sw, sh, sy, bw, tw, bh]) => { const s = new T.Shape(), a = w / 2, b = h / 2, q = Math.PI / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -q, 0, false); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, q, false); s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, q, 2 * q, false); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, 2 * q, 3 * q, false);
+  const o = new T.Path(), y = b - sy, e = sh / 2, c = sw / 2 - e, B = bw / 2, U = tw / 2, up = y + e, top = up + bh; o.moveTo(-c, y - e); o.lineTo(c, y - e); o.absarc(c, y, e, -q, q, false);
+  o.lineTo(B, up); o.bezierCurveTo(B - (B - U) * .55, up, U + (B - U) * .3, top, U * .5, top); o.lineTo(-U * .5, top); o.bezierCurveTo(-U - (B - U) * .3, top, -B + (B - U) * .55, up, -B, up); // the rise: up its right side, along its top, down its left
+  o.lineTo(-c, up); o.absarc(-c, y, e, q, 3 * q, false); s.holes.push(o);
   const body = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 10 }), face = new T.ShapeGeometry(s, 10), uv = face.attributes.uv, p = face.attributes.position; body.translate(0, 0, -d / 2);
   for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5); return { body, face }; };
-// The shop's line along the foot, from l: its sign, then its name.
-const pegShop = (x, m, shop, tone, l, mid, z) => { const how = PEGSHOP[shop]; let at = l; x.fillStyle = '#fff';
-  if (how?.startsWith('bag')) { const w = z * .88, t = mid - z * .3, h = z * .8, mk = m[how.slice(4)]; x.strokeStyle = '#fff'; x.lineWidth = z * .085; x.beginPath(); x.arc(l + w / 2, t + z * .02, w * .25, Math.PI, 0); x.stroke(); x.beginPath(); x.roundRect(l, t, w, h, z * .12); x.fill();
-    if (mk) { const zz = Math.min(h * .56, w * .6 * 24 / mk.w); stamp(x, mk, l + (w - mk.w * zz / 24) / 2, t + (h - zz) / 2 + h * .03, zz, tone); } at = l + w + z * .32; }
-  else if (how) at = l + stamp(x, m[how], l, mid - z / 2, z, '#fff') + z * .32;
+// The shop's line along the foot, from l.
+const pegShop = (x, m, shop, l, mid, z) => { const [id, grow, on, more] = PEGSHOP[shop] || [];
+  if (grow) { const t = mid - z * grow * on; if (more) stamp(x, m[more], l, t, z * grow, '#fff'); stamp(x, m[id], l, t, z * grow, '#fff'); return; }
+  const at = id ? l + stamp(x, m[id], l, mid - z / 2, z, '#fff') + z * .32 : l;
   x.fillStyle = '#fff'; x.font = `700 ${Math.round(z * .62)}px "Instrument Sans"`; x.fillText(shop || 'Digital download', at, mid + z * .04); };
+// Capitals with air between them, one letter at a time (not every browser spaces the letters of a canvas itself).
+const spaced = (x, t, l, y, gap) => { for (const c of t) { x.fillText(c, l, y); l += x.measureText(c).width + gap; } };
+// The price, set the way shops set it on a tag: the currency's sign and the cents small and raised, beside the whole number. It ends at r.
+const pegPrice = (x, price, r, mid) => { const m = String(price).match(/^(\D{0,3})(\d[\d,.]*?)[.,](\d\d)$/), small = '700 34px "Instrument Sans"', big = '700 76px "Instrument Sans"';
+  if (!m) { x.font = '700 44px "Instrument Sans"'; x.textAlign = 'right'; x.fillText(price, r, mid); x.textAlign = 'left'; return; }
+  x.font = small; const cents = x.measureText(m[3]).width, sign = m[1] ? x.measureText(m[1]).width + 3 : 0; x.font = big; const l = r - cents - 3 - x.measureText(m[2]).width - sign; x.fillText(m[2], l + sign, mid + 3);
+  x.font = small; if (m[1]) x.fillText(m[1], l, mid - 12); x.fillText(m[3], r - cents, mid - 12); };
 // The front. `dyed`: only what is printed in the console's colour, once more in hype purple, to lie over the print as far as the card is dyed (see realDye).
 const pegFront = (art, g, k, look, m, q, shop, price, dyed) => { const W = 1000, h = Math.round(W * k.h / k.w), hd = Math.round(h * k.head), st = Math.round(h * k.strip), ft = Math.round(h * k.foot), tone = dyed ? AMPD.volt : k.tone;
   return sheet(Math.round(W * q), Math.round(h * q), (x) => { x.scale(q, q); x.textBaseline = 'middle'; x.textAlign = 'left';
     if (!dyed) { x.fillStyle = STOCK; x.fillRect(0, 0, W, h); if (art) whole(x, art, 0, hd + st, W, h - hd - st - ft); else plain(x, g.title, 0, hd + st, W, h - hd - st - ft);
-      x.fillStyle = '#17161b'; x.font = '700 34px "Instrument Sans"'; x.fillText('FULL GAME DOWNLOAD', 44, hd - 35); if (price) { x.textAlign = 'right'; x.font = '700 42px "Instrument Sans"'; x.fillText(price, W - 44, hd - 36); x.textAlign = 'left'; } }
+      x.fillStyle = '#17161b'; x.font = '700 33px "Instrument Sans"'; spaced(x, 'FULL GAME', 42, hd * .52 - 22, 2.4); spaced(x, 'DOWNLOAD', 42, hd * .52 + 22, 2.4); if (price) pegPrice(x, price, W - 42, hd * .52); } // what it is on the left of the hole, the price on its right
     x.fillStyle = tone; x.fillRect(0, hd, W, st); x.fillRect(0, h - ft, W, ft + 1);
     // the console's logo and its model, in the middle of the band: laid out once unseen to learn how wide they are together
     const z = st * .56, mark = m[look], gap = z * .27, lay = (y, l) => { y.textBaseline = 'middle'; const a = stamp(y, mark, l, hd + (st - z) / 2, z, '#fff'), end = words(y, m, k, l + a + gap, hd + st / 2, z, '#fff'); return end > l + a + gap ? end - l : a; };
-    lay(x, (W - lay(SCRATCH, 0)) / 2); pegShop(x, m, shop, tone, 44, h - ft / 2, ft * .58); }); };
+    lay(x, (W - lay(SCRATCH, 0)) / 2); pegShop(x, m, shop, 42, h - ft / 2, ft * .56); }); };
 // The back: the game's name, the strip you scratch to find the code, and where to enter it.
 const pegBack = (g, k, m, shop) => { const W = 1000, h = Math.round(W * k.h / k.w), hd = Math.round(h * k.head), ft = Math.round(h * k.foot);
   return sheet(W, h, (x) => { x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = STOCK; x.fillRect(0, 0, W, h); x.fillStyle = k.tone; x.fillRect(0, hd, W, 14); x.fillRect(0, h - ft, W, ft + 1);
@@ -497,7 +508,7 @@ const pegBack = (g, k, m, shop) => { const W = 1000, h = Math.round(W * k.h / k.
     x.fillStyle = '#17161b'; x.font = '600 34px "Instrument Sans"'; x.fillText('Scratch, then enter the code in ' + (PEGSHOP[shop] ? (/^(Steam|GOG)$/.test(shop) ? '' : 'the ') + shop : 'the shop') + '.', 60, y, W - 120);
     // a bar code down by the foot, its bars taken from the game's own number
     let n = [...String(g.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), bx = 60; const by = h - ft - 60 - 130; x.fillStyle = '#17161b'; while (bx < 420) { n = (n * 1103515245 + 12345) >>> 0; const w2 = 3 + (n >>> 28) % 4 * 3; x.fillRect(bx, by, w2, 130); n = (n * 1103515245 + 12345) >>> 0; bx += w2 + 4 + (n >>> 28) % 3 * 4; }
-    pegShop(x, m, shop, k.tone, 44, h - ft / 2, ft * .58); }); };
+    pegShop(x, m, shop, 42, h - ft / 2, ft * .56); }); };
 // ---- The spine, printed like the real sleeves ----
 // Switch 2: a red block with the little symbol and its 2, then the game's art with the title on it. PS5: a white block with the symbol and PS5
 // on its side (PS4: blue). Series X|S and PC: a dark block. Switch: red all the way down. A game on several consoles: just the art and the title.
