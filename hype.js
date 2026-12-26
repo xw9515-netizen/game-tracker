@@ -1,7 +1,7 @@
 // Hype: hold the cover of any game. Glowing bolts slam onto the case and are collected into a count, up to 10 per person. The tenth comes down as a strike.
 // Counts start from a baseline the server works out from Steam wishlists and IGDB (see baseline() in server.js), plus the hype given here. Games are only ranked against others out the same week or in the same genre.
 // The dials show what you gave a game, 0 to 10, and its title gets louder with it.
-/* global raw, lib, el, toast, everywhere, left, calm */
+/* global raw, lib, el, toast, everywhere, left, calm, beyond, beyondAt */
 const MAX = 10, WAIT = 240, KEY = 'game-tracker-hype', TAU = Math.PI * 2, SHAPE = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v) => Math.max(0, Math.min(1, v));
 
@@ -14,14 +14,17 @@ const given = (id) => store.mine[id] || 0;
 const week = (d) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 const GENRE = { 'Role-playing (RPG)': 'RPGs', Shooter: 'shooters', Simulator: 'sims', Platform: 'platformers', Puzzle: 'puzzle games', 'Real Time Strategy (RTS)': 'real-time strategy', 'Turn-based strategy (TBS)': 'turn-based strategy', "Hack and slash/Beat 'em up": 'hack and slash', 'Card & Board Game': 'card and board games' };
 function pools() { // worked out once, until a count changes
-  if (book?.raw === raw && book.lib === lib) return book; // saving a game makes a new library, so that is noticed too
-  book = { raw, lib, base: new Map(), weeks: new Map(), genres: new Map(), of: new Map() };
+  if (book?.raw === raw && book.lib === lib && book.at === beyondAt) return book; // saving a game makes a new library, so that is noticed too, and so is a game met in a search
+  book = { raw, lib, at: beyondAt, base: new Map(), weeks: new Map(), genres: new Map(), of: new Map() };
   // Where a game starts. Today's lists know best; a saved copy only speaks for a game that has left them.
   for (const g of Object.values(lib)) book.base.set(g.id, g.base ?? g.hypes ?? 0);
   const fresh = new Set(); for (const g of everywhere(raw)) { const n = g.base ?? g.hypes ?? 0; book.base.set(g.id, fresh.has(g.id) ? Math.max(n, book.base.get(g.id)) : n); fresh.add(g.id); }
   const add = (m, k, id) => m.set(k, [...(m.get(k) || []), id]);
   // Every game can be hyped: the ones on the way, the ones that are out, and anything you saved.
   for (const g of [...everywhere(raw), ...Object.values(lib)]) { if (book.of.has(g.id)) continue; book.of.set(g.id, g); if (g.date) add(book.weeks, week(g.date), g.id); for (const n of g.genres || []) add(book.genres, n, g.id); }
+  // A game found by searching (see `beyond` in index.html) can be hyped like any other, from where the catalog says it starts. It is given no place:
+  // the page does not know the other games of its week, only the few on the lists.
+  for (const g of beyond.values()) { if (!fresh.has(g.id)) book.base.set(g.id, g.base ?? g.hypes ?? 0); if (!book.of.has(g.id)) book.of.set(g.id, g); }
   return book;
 }
 const count = (id) => Math.max(0, (pools().base.get(id) || 0) + (totals[id] || 0) - (sent[id] || 0) + given(id));
@@ -37,7 +40,7 @@ function tone(id) {
 }
 const place = (list, id, mine) => 1 + list.filter((x) => x !== id && count(x) > mine).length;
 // A place is only worth showing among a few games, and near the top.
-const shown = (list, id, mine) => { if (!mine || !list || list.length < 3) return 0; const n = place(list, id, mine); return n <= 10 ? n : 0; };
+const shown = (list, id, mine) => { if (!mine || !list || list.length < 3 || !list.includes(id)) return 0; const n = place(list, id, mine); return n <= 10 ? n : 0; };
 const inWeek = (id, mine = count(id)) => { const b = pools(), g = b.of.get(id); return g?.date ? shown(b.weeks.get(week(g.date)), id, mine) : 0; };
 function says(id) { // for the game's own page: every ranking it does well in
   const b = pools(), g = b.of.get(id); if (!g) return null;
