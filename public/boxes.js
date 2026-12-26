@@ -507,10 +507,10 @@ export const spineOf = (g, k, solo, m, pics, line, dyed, pale = 0) => { const W 
   // The block at the head is as tall as the strip across the top of the front, so the two meet at the fold. A PS5's is taller, as on the real sleeve.
   const head = solo ? HEAD[solo] : null, ps4 = solo === 'PlayStation' && k.words?.[0] === 'ps4', paper = dyed || (ps4 ? k.paper : head?.[0]), ink = dyed ? '#fff' : ps4 ? k.ink : head?.[1], S = w / (k.d - .03), hb = !head ? 0 : head[2] ? Math.round(head[2] * w) : k.band ? Math.round(k.band * (k.h - .055) * S) : 0, flat = solo === 'Switch' || solo === 'Xbox', red = solo === 'Switch', plain = flat ? dyed || head[3] || paper : '#15121c', len = h - hb, onLight = !flat && line?.ground === 'light'; let light = 0;
   x.imageSmoothingQuality = 'high'; x.fillStyle = plain; x.fillRect(0, 0, w, h);
-  // The title stands in the middle: of the whole spine on a Switch 2 sleeve, and of what is left under the block on a PS5, Series X|S or PC one. On a Switch sleeve it follows close under the logo.
+  // The title stands in the middle: of the whole spine on a Switch 2 sleeve, and of what is left under the block on a PS5, Series X|S or PC one. On a Switch sleeve it is plain white lettering, as on the real ones, and follows close under the logo.
   // A logo that is nearly square is let further across the spine than a long one, so it does not get too small. On a spine without art a logo in one tone that would not show against it is printed in white.
   const whole = !head || solo === 'Switch 2', title = (top) => { const from = red ? top + Math.round(w * .42) : top + Math.round(h * .03), end = whole && !red ? h - from : h * .93, room = end - from; let long, put;
-    if (line) { const z = Math.min(w * (.58 + .22 * Math.min(1, Math.max(0, (3 - line.width / line.height) / 1.8))) / line.height, room / line.width), art = flat && line.one && Math.abs(line.tone - lumOf(plain)) < 70 ? inked(line, '#fff') : line; long = line.width * z; put = () => x.drawImage(art, 0, -line.height * z / 2, long, line.height * z); }
+    if (line && !red) { const z = Math.min(w * (.58 + .22 * Math.min(1, Math.max(0, (3 - line.width / line.height) / 1.8))) / line.height, room / line.width), art = flat && line.one && Math.abs(line.tone - lumOf(plain)) < 70 ? inked(line, '#fff') : line; long = line.width * z; put = () => x.drawImage(art, 0, -line.height * z / 2, long, line.height * z); }
     else { const t = g.title.toUpperCase(); try { x.letterSpacing = '2px'; } catch { /* older browsers */ } let z = 58; do { x.font = `700 ${z}px "Instrument Sans"`; z -= 2; } while (x.measureText(t).width > room && z > 26); long = Math.min(room, x.measureText(t).width); put = () => { x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t, 0, 4, room); }; }
     return { at: red ? from : (from + end - long) / 2, long, put }; };
   // The art is a band cut across the game's wide picture and turned a quarter, so it reads the way the title does: its left end is at the head of the spine, and its top runs along the fold to the front.
@@ -563,7 +563,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   const halves = {}; // case shapes, shared by every box of the same size
   async function build(g, kind, platform, first = [], q = 1) {
     // A closed case that is never turned round shows neither its back, nor its spine, nor the wide picture printed inside, so that picture is not fetched for it.
-    const lean = kind === 'still' && !first.back && !first.loose && !first.turn && !first.spine, [img, wide0, line] = await Promise.all([pic(g.poster), lean && g.poster ? null : pic(g.hero || g.wide), first.spine ? lineOf(g.logo) : null]), wide = wide0 || (img ? null : await pic(g.hero || g.wide));
+    // A case that is drawn small, on a shelf or in the lists sheet, takes a lighter copy of it: the same picture, framed the same, so its spine gets the same band as the big case on the game's page.
+    const lean = kind === 'still' && !first.back && !first.loose && !first.turn && !first.spine, big = g.hero || g.wide, far0 = kind !== 'still' || first.back || !big ? big : big.replace('/t_1080p/', '/t_720p/').replace(/([?&]w=)1920\b/, '$11280');
+    const [img, wide0, line] = await Promise.all([pic(g.poster), lean && g.poster ? null : pic(far0), first.spine ? lineOf(g.logo) : null]), wide = wide0 || (img ? null : await pic(far0));
     const look = LOOK[platform] || LOOK.PC, group = new T.Group(), own = []; // the title logo is only fetched for a case whose spine will be seen
     const mat = (x) => { own.push(x); return x; }, geos = [];
     const lookBack = (box, w, h, d, bg, cards) => { // adds the printed back; call the result again once the details have loaded
