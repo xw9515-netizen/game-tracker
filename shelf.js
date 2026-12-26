@@ -29,7 +29,7 @@ function reuse(box) {
   const c = canvasIn(box); c.width = pic.width; c.height = pic.height; c.getContext('2d').drawImage(pic, 0, 0); place(box, pic.seat); box.classList.add('real'); box.shown = key; box.amp = ampNow(box); return true;
 }
 /* ---------- Finished pictures stay on the device, so a second visit draws nothing in 3D ---------- */
-const BUILD = '0334f4d12a', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
+const BUILD = 'e0aeacb940', SHELF = 'cases-' + BUILD, keeps = BUILD[0] !== '_' && 'caches' in window; // only on the public site, where each release has its own stamp
 const drawer = keeps ? caches.open(SHELF).then(async (c) => { for (const n of await caches.keys()) if (n.startsWith('cases-') && n !== SHELF) caches.delete(n); const k = await c.keys(); if (k.length > 260) k.slice(0, k.length - 160).forEach((x) => c.delete(x)); return c; }).catch(() => null) : null;
 // Everything that changes how a case looks is in its name. The countdown sticker makes it change once a day.
 const nameOf = (box) => { const g = lookup(box.dataset.id), s = stateOf(g); return './case-picture?' + encodeURIComponent([keyOf(box), devicePixelRatio, g.title, g.poster, g.esrb, g.platforms, g.ps, g.services, g.date, news(g) ? [s.kind, s.big, s.now, s.was] : '', box.dataset.turn ? g.logo : ''].join('|')); };
@@ -41,13 +41,13 @@ function store(name, pic) { if (!keeps) return; pic.toBlob(async (b) => { try { 
 // One platform: that platform's real case. Several: the shared case, with a cut-out logo sticker for each platform.
 // Games on sale, on the way, or out in the last 60 days also get a small sticker in the top corner.
 const news = (g) => { const s = stateOf(g).kind; return s === 'sale' || s === 'wait' || (s === 'out' && Date.now() - new Date(g.date + 'T00:00:00') < 60 * 864e5); };
-// How loud a game's sticker speaks: as loud as its title (see tone() in hype.js), and in purple once you have amped it.
-// The day a game comes out it is at ten for everyone. After that its sticker is plain news, and a sale has its own colour.
-const ampOf = (g) => { const s = stateOf(g); if (s.kind === 'out') return s.big === 'TODAY' ? { s: 1, mine: 10 } : { s: .5, mine: 0 }; if (s.kind !== 'wait') return null;
-  const t = window.hype?.tone?.(g.id); return t == null ? { s: .15, mine: 0 } : { s: Math.round(t * 20) / 20, mine: window.hype.mine(g.id) || 0 }; };
-const ampKey = (g) => { const a = g && (setup.news || 'sticker') === 'sticker' && news(g) ? ampOf(g) : null; return a ? '~' + a.s + (a.mine >= 10 ? 'x' : a.mine ? 'm' : '') : ''; };
-// The hype a case's sticker is printed for now: { s, mine }, or nothing where it has no sticker that follows hype.
-const ampNow = (box) => { const g = lookup(box.dataset.id); return g && (setup.news || 'sticker') === 'sticker' && news(g) ? ampOf(g) : null; };
+// A case follows your hype for its game: { s, mine }. s is how loud its sticker speaks, as loud as its title (see tone() in hype.js),
+// and mine is what you gave, 0 to 10, which turns the sticker's type and the plastic of the case purple. Any game can be hyped, so every case has one.
+const ampOf = (g) => { const t = window.hype?.tone?.(g.id); if (t != null) return { s: Math.round(t * 20) / 20, mine: window.hype.mine(g.id) || 0 };
+  const s = stateOf(g); return { s: s.kind === 'out' ? (s.big === 'TODAY' ? 1 : .5) : s.kind === 'sale' ? .5 : .15, mine: 0 }; }; // hype.js never arrived
+const ampKey = (g) => { if (!g) return ''; const a = ampOf(g); return ((setup.news || 'sticker') === 'sticker' && news(g) ? '~' + a.s : '') + (a.mine ? '^' + a.mine : ''); };
+// The hype a case is drawn for now.
+const ampNow = (box) => { const g = lookup(box.dataset.id); return g ? ampOf(g) : null; };
 // Hype is known a moment after the page: no sticker is printed before then, so none is printed twice.
 const hyped = new Promise((ok) => { if (window.hype) return ok(); addEventListener('hype', ok, { once: true }); setTimeout(ok, 3000); });
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
@@ -69,8 +69,8 @@ async function work() {
     try { const item = await make(box); if (!item) { box.classList.add('flat'); continue; } let mine = true; // false once a hit has taken the case over: the hit lets go of it when it has landed
       if (box.isConnected && sizeOf(box) && (!box.dataset.turn || box.offsetWidth)) {
         const turn = +box.dataset.turn || 0, seat = turn ? seatTurned(item.front, turn) : seatIn(item.front), name = nameOf(box), key = keyOf(box), redo = box.classList.contains('real'), bare = box.shown === 'plain', to = ampNow(box), from = box.hit; box.hit = null;
-        const hit = !!(from && to && item.sticker && !turn && !calm.matches && !away(box) && from.mine !== to.mine); // your hype for it changed: the sticker is drawn as it was, and the change lands on it
-        place(box, seat); const c = canvasIn(box); if (redo && (bare || !hit)) melt(box); if (hit) item.sticker.show(from, from, 1);
+        const hit = !!(from && to && item.amp && !turn && !calm.matches && !away(box) && from.mine !== to.mine); // your hype for it changed: the case is drawn as it was, and the change lands on it
+        place(box, seat); const c = canvasIn(box); if (redo && (bare || !hit)) melt(box); if (hit) item.amp.show(from, from, 0);
         kit.paint(c, item, turn ? { angle: turn, out: 0, lift: 0, sharp: 3, ground: 0 } : REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; }
         if (turn) cast(c); box.classList.remove('flat'); box.classList.add('real'); box.shown = key; box.amp = to;
         if (!calm.matches && !away(box) && !redo) (turn ? c : box).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
@@ -114,7 +114,7 @@ function scan() {
 /* ---------- When a game's hype changes, its stickers are printed again ---------- */
 // A case that shows an older picture is drawn again where it stands, or let go if it is far from the screen.
 const again = (box) => { if (near.has(box)) { if (!queue.includes(box)) queue.push(box); work(); } else { box.querySelector('canvas')?.remove(); box.classList.remove('real'); } };
-// Hype you gave lands on the sticker with a hit: it pumps once and a ring leaves it. Any other change (the crowd's, or yours from another device) is printed quietly.
+// Hype you gave lands on the case: its plastic is dyed further, and its sticker takes a hit, pumping once as a ring leaves it. Any other change (the crowd's, or yours from another device) is printed quietly.
 const fresh = new Map(), gave = (id) => performance.now() - (fresh.get(String(id)) ?? -1e9) < 4000;
 const hits = (box, yours) => { const to = ampNow(box); return !!(yours && to && box.amp && box.amp.mine !== to.mine && !box.dataset.turn && !calm.matches && !away(box)); };
 // A turn on hover gives way to whatever else draws the case: a hit, or the case without its stickers.
@@ -126,8 +126,8 @@ function land(box, c, item, from, to, wait) {
     const end = (whole) => { box.landing = false; ok(whole); setTimeout(() => { if (box.isConnected && box.shown && box.shown !== 'plain' && box.shown !== keyOf(box)) tuned(); }, 0); }; // its hype may have changed again meanwhile
     const tick = (now) => {
       if (!c.isConnected || !near.has(box) || !kit || kit.lost() || (plain?.box === box && plain.up)) return end(false);
-      t0 ||= now + wait; const p = touch && performance.now() - scrolled < 120 ? 1 : Math.max(0, Math.min(1, (now - t0) / item.sticker.time)); // a phone that scrolls gets the end of it at once
-      if (p > 0) { item.sticker.show(from, to, p); kit.paint(c, item, REST); }
+      t0 ||= now + wait; const p = touch && performance.now() - scrolled < 120 ? 1 : Math.max(0, Math.min(1, (now - t0) / item.amp.time)); // a phone that scrolls gets the end of it at once
+      if (p > 0) { item.amp.show(from, to, p); kit.paint(c, item, REST); }
       if (p < 1) requestAnimationFrame(tick); else end(true);
     };
     requestAnimationFrame(tick); });
@@ -142,23 +142,33 @@ function tuned() {
 addEventListener('hype', (e) => { if (e.game != null) fresh.set(String(e.game), performance.now()); big?.restick?.(); clearTimeout(tuning); tuning = setTimeout(tuned, 400); });
 
 /* ---------- In hype mode the case shows without its stickers ---------- */
-// Called with no second word while the finger is still going down, so the picture is ready in time.
+// Called with no second word while the finger is still going down, so the case is ready in time. It stays a real case for as long as the mode is up,
+// because its plastic is dyed further with every hype as it is given (see caseHype).
 let plain = null;
+const unplain = () => { const me = plain; plain = null; if (!me) return; cancelAnimationFrame(me.raf); if (me.item) { kit?.free(me.item); me.item = null; } };
 // The drawing with stickers and the one without melt into each other.
 const melt = (box) => { const c = box.querySelector('canvas'); if (!c?.width || calm.matches) return; const g = c.cloneNode(); g.getContext('2d').drawImage(c, 0, 0); c.after(g); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove()); };
 window.plainCase = (box, on) => {
-  if (on === false) { if (plain?.box === box) { plain.on = false; if (plain.up) { plain.up = false; if (box.isConnected && box.classList.contains('real')) { box.shown = 'plain'; if (hits(box, true)) { box.hit = box.amp; again(box); } else if (!reuse(box)) again(box); } } } return; }
+  if (on === false) { const me = plain; if (me?.box !== box) return; const up = me.up, dyed = me.at; unplain(); // the sticker comes back onto the case as it is dyed now, and what you gave lands on it
+    if (up && box.isConnected && box.classList.contains('real')) { box.shown = 'plain'; if (hits(box, true)) { box.hit = { ...box.amp, dyed }; again(box); } else if (!reuse(box)) again(box); } return; }
   if (!box.classList.contains('real')) return;
-  if (plain?.box !== box || plain.key !== keyOf(box)) {
-    const me = plain = { box, key: keyOf(box), on: false, up: false, pic: null };
-    me.wait = (async () => { if (!await need() || gone()) return; if (on === undefined) await rest(100); if (plain !== me || (!me.on && !box.matches(':active') && on === undefined)) { if (plain === me && !me.on) plain = null; return; }
+  if (plain?.box !== box) {
+    unplain(); const me = plain = { box, on: false, up: false, item: null, at: 0, to: null, raf: 0, last: 0 }; // at: how far the plastic is dyed, to: your hype now, once it has changed
+    (async () => { if (!await need() || gone()) return; if (on === undefined) await rest(100); if (plain !== me || (!me.on && !box.matches(':active') && on === undefined)) { if (plain === me && !me.on) plain = null; return; }
       const item = await make(box, false, 'still', true); if (!item) return; if (plain !== me) return kit.free(item); me.item = item; me.show(); })().catch((e) => console.error(e));
-    me.show = () => { if (!me.on || me.up || !me.item && !me.pic || !box.isConnected) return; me.up = true; unturn(box); melt(box); const c = canvasIn(box);
-      if (me.pic) { c.width = me.pic.width; c.height = me.pic.height; c.getContext('2d').drawImage(me.pic, 0, 0); return; }
-      kit.paint(c, me.item, REST); me.pic = document.createElement('canvas'); me.pic.width = c.width; me.pic.height = c.height; me.pic.getContext('2d').drawImage(c, 0, 0); kit.free(me.item); me.item = null; };
+    me.paint = () => { const a = { s: 0, mine: me.at }; me.item.amp.show(a, a, 1); kit.paint(canvasIn(box), me.item, REST); };
+    me.show = () => { if (!me.on || me.up || !me.item || !box.isConnected) return; me.up = true; unturn(box); melt(box); me.at = box.amp?.mine ?? me.item.amp.now().mine; me.to ??= me.at; me.paint(); if (me.to !== me.at) me.dye(); }; // it starts dyed as the picture it takes the place of
+    // The dye glides after your hype, so a case held for ten turns purple in one long move. A phone draws it every other frame.
+    me.dye = () => { if (me.raf || !me.up) return; me.last = 0; me.raf = requestAnimationFrame(me.step); };
+    me.step = (now) => { me.raf = 0; if (plain !== me || !me.up || !me.item || !box.isConnected || !kit || kit.lost()) return;
+      if (touch && me.last && now - me.last < 28) { me.raf = requestAnimationFrame(me.step); return; }
+      const dt = me.last ? Math.min(.05, (now - me.last) / 1000) : .016; me.last = now; me.at = calm.matches || Math.abs(me.to - me.at) < .03 ? me.to : me.at + (me.to - me.at) * (1 - Math.exp(-dt * 8));
+      me.paint(); if (me.at !== me.to) me.raf = requestAnimationFrame(me.step); };
   }
   if (on) { letGo(); plain.on = true; plain.show(); }
 };
+// Your hype for the game changed while its case is in hype mode: n of ten now.
+window.caseHype = (box, n) => { const me = plain; if (me?.box !== box) return; me.to = n; me.dye?.(); };
 
 /* ---------- The box on a game page: drag it all the way round ---------- */
 let big = null;
@@ -175,10 +185,10 @@ async function spin(box) {
     const d = me.to - me.angle, pull = me.grab ? 22 : 6; me.speed += (d * pull * pull - 2 * pull * me.speed) * dt; me.angle += me.speed * dt; if (Math.abs(d) < .0008 && Math.abs(me.speed) < .004) { me.angle = me.to; me.speed = 0; run = false; } draw(); if (run) requestAnimationFrame(tick); };
   if (landed) { go(); canvasIn(box).animate([{ transform: 'translateX(-70vw)' }, {}], { duration: 720, easing: 'cubic-bezier(.16,.9,.25,1)' }); }
   const turnTo = (a) => { me.to = a; if (calm.matches) { me.angle = a; me.speed = 0; draw(); } else go(); };
-  // Its sticker follows the game's hype. Hype you give lands with a hit. A change never cuts into one that is still landing: it waits, and all that came in meanwhile is taken in one move.
+  // The case follows the game's hype. Hype you give lands with a hit. A change never cuts into one that is still landing: it waits, and all that came in meanwhile is taken in one move.
   let hitting = false; me.restick = () => {
-    const tag = item.sticker, g = lookup(box.dataset.id), to = g && ampOf(g); if (!tag || !to || hitting || !box.isConnected) return;
-    const from = tag.amp(); if (from.s === to.s && from.mine === to.mine) return;
+    const tag = item.amp, g = lookup(box.dataset.id), to = g && ampOf(g); if (!tag || !to || hitting || !box.isConnected) return;
+    const from = tag.now(); if (from.s === to.s && from.mine === to.mine) return;
     if (calm.matches || from.mine === to.mine || !gave(g.id)) { melt(box); tag.show(to, to, 1); draw(); return; }
     hitting = true; let t0 = 0;
     const beat = (now) => { if (!box.isConnected) return; t0 ||= now; const p = Math.min(1, (now - t0) / tag.time); tag.show(from, to, p); if (!run) draw(); if (p < 1) return requestAnimationFrame(beat); hitting = false; me.restick(); };
