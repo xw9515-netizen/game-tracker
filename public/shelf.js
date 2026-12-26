@@ -53,7 +53,7 @@ const hyped = new Promise((ok) => { if (window.hype) return ok(); addEventListen
 // data-as names the console whose case to use: the section's own console, or the preferred one. The stickers still name every platform.
 // d: what a box says about itself (its game, and the console and model whose case it comes in). The spine gets its title logo only where it will be seen.
 const makeOf = (d, size, back, kind = 'still', plain) => { const found = lookup(d.id); if (!found) return null; const g = d.as ? { ...found, platforms: [d.as], ...(d.ps ? { ps: [d.ps] } : {}) } : found; // data-ps: the PlayStation model you own
-  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, spine: !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'line', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found) }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back, spine: !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'line', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found), bolts: !plain && (!!back || kind === 'spread') }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
 const make = (box, back, kind, plain) => makeOf(box.dataset, sizeOf(box), back, kind, plain);
 // For the sheet on My page: the same case as on a card, to turn by hand.
 window.caseToTurn = async (id, as, ps) => { if (!await need() || gone()) return null; const item = await makeOf({ id, as, ps, turn: '1' }, 420); return item && { draw: (canvas, angle) => { if (kit && !kit.lost()) kit.paint(canvas, item, { angle }); }, end: () => kit?.free(item) }; };
@@ -71,7 +71,7 @@ async function work() {
         const turn = +box.dataset.turn || 0, seat = turn ? seatTurned(item.front, turn) : seatIn(item.front), name = nameOf(box), key = keyOf(box), redo = box.classList.contains('real'), bare = box.shown === 'plain', to = ampNow(box), from = box.hit; box.hit = null;
         const hit = !!(from && to && item.amp && !turn && !calm.matches && !away(box) && from.mine !== to.mine); // your hype for it changed: the case is drawn as it was, and the change lands on it
         place(box, seat); const c = canvasIn(box); if (redo && (bare || !hit)) melt(box); if (hit) item.amp.show(from, from, 0);
-        kit.paint(c, item, turn ? { angle: turn, out: 0, lift: 0, sharp: 3, ground: 0 } : REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; }
+        kit.paint(c, item, turn ? { angle: turn, out: 0, lift: 0, sharp: 3, ground: 0, glow: 0 } : REST); if (gone()) { c.remove(); box.classList.add('flat'); continue; }
         if (turn) cast(c); box.classList.remove('flat'); box.classList.add('real'); box.shown = key; box.amp = to;
         if (!calm.matches && !away(box) && !redo) (turn ? c : box).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
         const keep = () => { const copy = document.createElement('canvas'); copy.width = c.width; copy.height = c.height; copy.seat = seat; copy.getContext('2d').drawImage(c, 0, 0); remember(box, copy, key); if (item.drawn) store(name, copy); };
@@ -194,6 +194,10 @@ async function spin(box) {
     const beat = (now) => { if (!box.isConnected) return; t0 ||= now; const p = Math.min(1, (now - t0) / tag.time); tag.show(from, to, p); if (!run) draw(); if (p < 1) return requestAnimationFrame(beat); hitting = false; me.restick(); };
     requestAnimationFrame(beat);
   };
+  // Your bolts come onto the case once it stands there, one after the other. A change of hype waits for them.
+  if (item.amp?.arm) { if (calm.matches || !item.amp.now().mine) { item.amp.arm(1); draw(); } else { hitting = true; let t0 = 0;
+    const come = (now) => { if (!box.isConnected) return; t0 ||= now + (landed ? 460 : 180); const p = Math.max(0, Math.min(1, (now - t0) / item.amp.time)); item.amp.arm(p); if (!run) draw(); if (p < 1) return requestAnimationFrame(come); hitting = false; me.restick(); };
+    requestAnimationFrame(come); } }
   box.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); turnTo(me.to + d * Math.PI / 4); } });
   box.addEventListener('dragstart', (e) => e.preventDefault());
   box.addEventListener('pointerdown', (e) => { if (e.button) return; me.grab = { x: e.clientX, from: me.to, was: e.clientX, v: 0, t: e.timeStamp }; box.setPointerCapture(e.pointerId); box.classList.add('held'); });
