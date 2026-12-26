@@ -277,7 +277,7 @@ const cutout = (g, s, f = 'anton', plain = false, Q = 3) => {
 const AMPD = { ink: '#08070B', volt: '#9327FF', lit: '#B45CFF', ember: '#FF6A2B', white: '#FBF5FF' }, CAPH = .675, LOUDFONT = '700 40px "Anybody"';
 // The purple a case is dyed with as your hype for it grows. Plastic is lit, which makes a colour lighter and pinker, so it is dyed deeper and shines a little by itself: at ten it comes out as volt.
 const NEON = new T.Color('#5B10E0'), GLOWS = .55, INKED = '#6418EC';
-// With hype the case lights up as well, a tenth more with each one: neon purple light comes from behind it, and its cover takes on the colour, as under a purple lamp.
+// With hype the case lights up as well, a tenth more with each one: neon purple light comes from behind it, and falls over the edges of its cover. WASH is how much of it the spine gets.
 const HALO = .24, FOOT = .19, WASH = .5, BOLT = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
 // That light: a thin bright edge, then a long soft fall. It reaches `out` past the sides, FOOT past the foot and `up` past the top, where a tall case has less room in its picture.
 // It is one small sheet of three by three pieces: the corners keep their size and the pieces between them stretch, so it fits a case of any size, turned any way. It is drawn as gradients: nothing is blurred.
@@ -290,10 +290,15 @@ const halos = new Map(), haloOf = (up, out) => { const key = up.toFixed(3) + '/'
     for (const [cx, cy, sx, sy, reach] of [[R + r, V + r, -1, -1, V], [R + cw - r, V + r, 1, -1, V], [R + r, V + ch - r, -1, 1, F], [R + cw - r, V + ch - r, 1, 1, F]]) { x.save(); x.translate(cx, cy); x.scale(sx, sy * (r + reach) / (r + R)); x.fillStyle = fade(x.createRadialGradient(0, 0, r, 0, 0, r + R)); x.fillRect(0, 0, r + R, r + R); x.restore(); }
     x.fillStyle = AURA[0][1]; x.beginPath(); x.roundRect(R, V, cw, ch, r); x.fill(); });
   t.userData.cut = { u: [0, (R + r) / tw, (R + r + mid) / tw, 1], v: [1, 1 - (V + r) / th, (F + r) / th, 0] }; halos.set(key, t); return t; };
-// A cover in purple alone: its light and dark stay, its colours go. It is laid over the cover and shows as far as the case is dyed.
-const BLENDS = (() => { const x = document.createElement('canvas').getContext('2d'); x.globalCompositeOperation = 'color'; return x.globalCompositeOperation === 'color'; })();
-const wash = (x, l, t, w, h, o = 1) => { if (!BLENDS) return; x.save(); x.globalCompositeOperation = 'color'; x.globalAlpha = o; x.fillStyle = AMPD.volt; x.fillRect(l, t, w, h); x.restore(); };
-const washed = (src) => canvasOf(src.width, src.height, (x, w, h) => { x.drawImage(src, 0, 0); wash(x, 0, 0, w, h); });
+// Purple light on a cover: it comes in over the edges, strongest at the rim, and the middle keeps its colours. A copy of the cover in that light is laid over it and shows as far as the case is dyed.
+// dx and dy: how far in the light reaches from the sides, and from the top and the foot.
+const BLENDS = (() => { const x = document.createElement('canvas').getContext('2d'); x.globalCompositeOperation = 'screen'; return x.globalCompositeOperation === 'screen'; })();
+// The light is soft: bright only right at the rim, then a long, faint fall.
+const LIGHT = [[0, .66], [.16, .4], [.42, .17], [.72, .05], [1, 0]];
+const lightIn = (x, l, t, w, h, o = 1, dx = w * .46, dy = h * .34) => { if (!BLENDS) return; x.save(); x.globalCompositeOperation = 'screen'; x.globalAlpha = o;
+  const side = (x0, y0, x1, y1, a, b, c, d) => { const g = x.createLinearGradient(x0, y0, x1, y1); for (const [at, much] of LIGHT) g.addColorStop(at, `rgba(178,100,255,${much})`); x.fillStyle = g; x.fillRect(a, b, c, d); };
+  side(l, 0, l + dx, 0, l, t, dx, h); side(l + w, 0, l + w - dx, 0, l + w - dx, t, dx, h); side(0, t, 0, t + dy, l, t, w, dy); side(0, t + h, 0, t + h - dy, l, t + h - dy, w, dy); x.restore(); };
+const inLight = (src) => canvasOf(src.width, src.height, (x, w, h) => { x.drawImage(src, 0, 0); lightIn(x, 0, 0, w, h); });
 // The bolt of hype mode, as a neon tube: one stands on the case of a game page for each hype you gave.
 let boltMap = null; const boltArt = () => boltMap ||= sheet(240, 240, (x) => { x.translate(120, 120); const p = new Path2D(), k = 66 / 10.6; p.addPath(new Path2D(BOLT), new DOMMatrix([k, 0, 0, k, -12 * k, -12 * k])); x.lineJoin = 'miter'; x.fillStyle = 'rgba(33,6,71,.88)'; x.fill(p); x.shadowColor = '#8A1CFF'; x.shadowBlur = 44; x.strokeStyle = '#9327FF'; x.lineWidth = 17; x.stroke(p); x.shadowBlur = 18; x.strokeStyle = '#C27BFF'; x.lineWidth = 10; x.stroke(p); x.shadowBlur = 0; x.strokeStyle = '#F8F0FF'; x.lineWidth = 4.6; x.stroke(p); });
 const BOLTH = .17, BOLTS = [[0, -.16], [.02, .12], [-.025, .2], [-.01, -.22], [.02, -.08], [-.02, .18], [-.015, .14], [.025, -.12], [.01, -.2], [0, .1]]; // how tall a bolt is on the case, and how far each is off its line and how it leans
@@ -486,7 +491,7 @@ const inked = (c, ink) => canvasOf(c.width, c.height, (x) => { x.drawImage(c, 0,
 const lines = {}, lineOf = (u) => u ? lines[u] ||= pic(u).then((i) => { try { return i && oneLine(i); } catch { return null; } }) : Promise.resolve(null);
 // What stands at the head of each console's spine: [paper, ink, how tall the block is in spine widths, the wordmark that runs down it].
 const HEAD = { 'Switch 2': ['#e60012', '#fff', 0], Switch: ['#e60012', '#fff', 0], PlayStation: ['#f6f7f9', '#0b0b0d', 2.72], Xbox: ['#34373c', '#fff', 0, '#34373c'], PC: ['#0b0c0f', '#fff', 0] };
-// `dyed`: the colour to print the console's own block in, in place of its own, for a case that is dyed with hype. `pale`: how far its art is washed with purple, as the cover is.
+// `dyed`: the colour to print the console's own block in, in place of its own, for a case that is dyed with hype. `pale`: how much of the purple light its art gets, which comes in over its edges as on the cover.
 export const spineOf = (g, k, solo, m, art, line, dyed, pale = 0) => { const W = 136, H2 = Math.round(W * (k.h - .055) / (k.d - .03)); return canvasOf(W, H2, (x, w, h) => {
   // The block at the head is as tall as the strip across the top of the front, so the two meet at the fold. A PS5's is taller, as on the real sleeve.
   const head = solo ? HEAD[solo] : null, ps4 = solo === 'PlayStation' && k.words?.[0] === 'ps4', paper = dyed || (ps4 ? k.paper : head?.[0]), ink = dyed ? '#fff' : ps4 ? k.ink : head?.[1], S = w / (k.d - .03), hb = !head ? 0 : head[2] ? Math.round(head[2] * w) : k.band ? Math.round(k.band * (k.h - .055) * S) : 0, flat = solo === 'Switch' || solo === 'Xbox', red = solo === 'Switch'; let light = 0;
@@ -504,7 +509,7 @@ export const spineOf = (g, k, solo, m, art, line, dyed, pale = 0) => { const W =
       x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(art, sx, a, Math.min(strip, art.width - sx), z - a, 0, hb, w, h - hb); x.restore(); }
     // The art is veiled a little, and the lighter it is, the deeper the shadow the lettering gets further down, so white always stands out.
     const d = x.getImageData(0, Math.round(hb + (h - hb) * .12), w, Math.round((h - hb) * .7)).data; let sum = 0, n = 0; for (let i = 0; i < d.length; i += 68) { sum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; } const L = sum / n; light = Math.min(1, Math.max(0, (L - 100) / 90));
-    const dim = Math.min(.36, Math.max(.1, 1 - 74 / L)), v = x.createLinearGradient(0, hb, 0, h); v.addColorStop(0, `rgba(8,7,11,${dim})`); v.addColorStop(.8, `rgba(8,7,11,${dim * .8})`); v.addColorStop(1, `rgba(8,7,11,${dim * .45})`); x.fillStyle = v; x.fillRect(0, hb, w, h - hb); if (pale) wash(x, 0, hb, w, h - hb, pale); }
+    const dim = Math.min(.36, Math.max(.1, 1 - 74 / L)), v = x.createLinearGradient(0, hb, 0, h); v.addColorStop(0, `rgba(8,7,11,${dim})`); v.addColorStop(.8, `rgba(8,7,11,${dim * .8})`); v.addColorStop(1, `rgba(8,7,11,${dim * .45})`); x.fillStyle = v; x.fillRect(0, hb, w, h - hb); if (pale) lightIn(x, 0, hb, w, h - hb, pale, w / 2); }
   let top = 0;
   if (head) { const mark = m[LOOK[solo][2]], down = (id, y, across) => { const q = m[id], long = across * q.w / 24; x.save(); x.translate((w + across) / 2, y); x.rotate(Math.PI / 2); stamp(x, q, 0, 0, across, ink); x.restore(); return long; };
     if (hb) { x.fillStyle = paper; x.fillRect(0, 0, w, hb); }
@@ -555,7 +560,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       const shell = mat(new T.MeshPhysicalMaterial({ color: k.shell.color, roughness: .24, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8, transparent: k.shell.opacity < 1, opacity: k.shell.opacity })), inner = new T.Group(); inner.position.y = (bh - H) / 2; group.add(inner);
       // The case takes on your hype: for each one its plastic is dyed a tenth further from its own colour to neon purple, and near ten it starts to shine.
       // What is printed in the console's colour goes with it: the band or tab on the front, and the block on the spine, once that is seen.
-      // It also lights up: the light behind it grows brighter, and the cover and the art on the spine are washed with purple, up to half at ten.
+      // It also lights up: the light behind it grows brighter, and purple light comes in over the edges of the cover and the spine, in full at ten.
       // lit: how far it is dyed, 0 to 1. shut: 1 while the case is closed, the light goes as it opens. dim: what a picture wants of the light (none on a shelf of spines).
       let lit = 0, shut = 1, dim = first.glow === false ? 0 : 1, halo = null, aim = null; const shine = () => { if (!halo) return; halo.material.opacity = lit ** .8 * shut * dim; halo.visible = halo.material.opacity > .004; };
       if (first.glow !== false) { const up = Math.max(.03, Math.min(HALO, roof - bh - .02)), out = Math.max(.05, Math.min(HALO, Math.tan(11 * Math.PI / 180) * view.z * ratio - bw / 2 - .012)), map = haloOf(up, out), cut = map.userData.cut, geo = new T.PlaneGeometry(1, 1, 3, 3), spots = geo.attributes.position, skin = mat(new T.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); skin.userData.shared = true; geos.push(geo);
@@ -582,10 +587,10 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       const page = (map, w, h, o) => { const p = flat(map, w, h, o); p.geometry = leaf(w, h); geos.push(p.geometry); return p; };
       const faces = () => { const e = k.edge, fw = bw - e.l - e.r, fh = bh - e.t * 2, a = page(print, fw, fh), b = mesh(a.geometry, sheen, (e.l - e.r) / 2, 0, bd / 2 + .0022, false); a.position.set((e.l - e.r) / 2, 0, bd / 2 + .0012); a.renderOrder = 1; b.renderOrder = 2;
         if (solo) dyeHead = () => { dyeHead = null; const hd = realDye(k, look2, m, q); if (!hd) return; const part = leafPart(fw, fh, fw * hd.w, fh * hd.h), c = mesh(part, over(hd.map), 0, 0, .0004, false); geos.push(part); c.renderOrder = 1.5; a.add(c); };
-        dyeArt = () => { dyeArt = null; const c = mesh(a.geometry, over(textureOf(washed(print.image))), 0, 0, .0002, false); c.material.userData.most = WASH; c.renderOrder = 1.2; a.add(c); };
+        dyeArt = () => { dyeArt = null; const c = mesh(a.geometry, over(textureOf(inLight(print.image))), 0, 0, .0002, false); c.renderOrder = 1.2; a.add(c); };
         return [a, b]; };
       const spGeo = new T.PlaneGeometry(bd - .03, bh - .055); geos.push(spGeo); const sp = mesh(spGeo, mat(gloss(textureOf(spineOf(g, k, solo, m, art, line)))), -bw / 2 - .0012, 0, 0, false); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1;
-      // The same spine with its block in purple and its art washed lies over it. It is printed the first time the case is dyed, and only where the spine is seen. A PS5's block is white paper and stays.
+      // The same spine with its block in purple and its art in that light lies over it. It is printed the first time the case is dyed, and only where the spine is seen. A PS5's block is white paper and stays.
       if (first.spine) dyeSpine = () => { dyeSpine = null; const p = mesh(spGeo, over(textureOf(spineOf(g, k, solo, m, art, line, solo && !(solo === 'PlayStation' && k.paper === REAL.PlayStation.paper) ? INKED : null, WASH)), {}), 0, 0, .0004, false); p.renderOrder = 1.5; sp.add(p); };
       const makeDisc = (how) => { const q = new T.Group(), still = new T.Group(), R = .59, ring = (a, b, material, z, seg = 128) => { const geo = new T.RingGeometry(a, b, seg); geos.push(geo); return mesh(geo, material, 0, 0, z, false); };
         const body = new T.CylinderGeometry(R, R, .012, 128, 1, true); geos.push(body); const clear = mat(new T.MeshPhysicalMaterial({ color: '#dfe6f2', roughness: .08, clearcoat: 1, transparent: true, opacity: .34, side: T.DoubleSide, envMapIntensity: 1.4, depthWrite: false })), edge = mesh(body, clear, 0, 0, -.006, false); edge.rotation.x = Math.PI / 2;
