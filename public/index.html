@@ -268,25 +268,41 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 /* menus and Preferences ease in and out */
 .menu,#quick{transition:opacity .18s,transform .22s cubic-bezier(.2,.8,.2,1),overlay .22s allow-discrete,display .22s allow-discrete;opacity:0;transform:translateY(8px)}.menu:popover-open,#quick:popover-open{opacity:1;transform:none}@starting-style{.menu:popover-open,#quick:popover-open{opacity:0;transform:translateY(8px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}.box{transform:none}}
-.haze,.foot{display:none}
-/* on phones the nav sits at the bottom, within reach of a thumb; --lift raises it above the keyboard */
-@media(max-width:600px){body{--dock:calc(68px + env(safe-area-inset-bottom));padding-top:env(safe-area-inset-top);padding-bottom:calc(var(--dock) + 40px)}
-body>header,.opening-now body>header{position:fixed;inset:auto 0 0;z-index:63;height:var(--dock);gap:12px;padding:0 16px env(safe-area-inset-bottom);transform:translateY(calc(-1*var(--lift,0px)))}
-/* only the page you are on shows its name; the others are just their icon */
-body>header button{justify-content:center;gap:0;min-width:44px;font-size:16px;color:#D6D0DF}body>header button svg{width:24px;height:24px}
-body>header button span{max-width:0;overflow:hidden;opacity:0;transition:max-width .28s ease-out,margin .28s ease-out,opacity .2s}body>header button[aria-pressed=true] span{max-width:90px;margin-left:8px;opacity:1}
-/* behind it the page melts away: three blurs, each stronger and starting lower, then a soft tint so the labels stay readable */
-.haze{display:block;position:fixed;inset:auto 0 0;z-index:62;height:calc(var(--dock) + 44px);pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
-.haze i{position:absolute;inset:0;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);-webkit-mask:linear-gradient(transparent,#000 60%);mask:linear-gradient(transparent,#000 60%)} /* one layer: each extra one is redrawn on every frame of a scroll */
-.haze::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent,color-mix(in oklab,var(--foot) 50%,transparent) 45%,color-mix(in oklab,var(--foot) 80%,transparent) 72%,var(--foot) calc(100% - 12px))}
-/* Safari colours its address bar from a solid strip at the very bottom of the page, so the blur ends in that same colour */
-:root{--foot:#14111D}.themed{--foot:var(--panel)}.foot{display:block;position:fixed;left:0;bottom:0;z-index:64;width:100%;height:12px;background-color:var(--foot);pointer-events:none}
+.deck{display:none}
+/* on phones the nav floats at the bottom, within reach of a thumb: three pieces of frosted glass, and the page scrolls on beneath them, down to the edge of the screen. --lift raises it above the keyboard */
+@media(max-width:600px){body{--low:max(12px,calc(env(safe-area-inset-bottom) - 8px));--dock:calc(54px + var(--low));padding-top:env(safe-area-inset-top);padding-bottom:calc(var(--dock) + 40px)}
+body>header,.opening-now body>header{position:fixed;inset:auto 0 var(--low);z-index:63;height:54px;gap:8px;padding:0 12px;pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
+body>header>*{pointer-events:auto}
+.tabs,.deck,.find,.themed .find{height:54px;border-radius:27px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7)}
+/* the tabs: only the page you are on shows its name; the other is just its icon */
+.tabs{display:flex;align-items:center;flex:none;padding:0 5px}
+.tabs button{justify-content:center;gap:0;min-width:44px;font-size:16px;color:#D6D0DF}.tabs button svg{width:24px;height:24px}
+.tabs button span{max-width:0;overflow:hidden;opacity:0;transition:max-width .28s ease-out,margin .28s ease-out,opacity .2s}.tabs button[aria-pressed=true] span{max-width:90px;margin:0 9px 0 6px;opacity:1}
+/* the search is a round button until you tap it; then it opens across the bar, and the tabs give it room */
+.find{order:3;flex:0 1 54px;min-width:54px;margin-left:auto;padding:0;-webkit-appearance:none;appearance:none;background-position:17px 50%;color:transparent;cursor:pointer;transition:flex-grow .34s cubic-bezier(.3,.8,.2,1),flex-basis .34s,min-width .34s,margin .34s,padding .34s,opacity .2s,background-color .15s,box-shadow .2s}
+.find::placeholder{color:transparent}
+.find:focus,.find:not(:placeholder-shown){flex-grow:1;padding:0 16px 0 46px;color:#FBF5FF;cursor:text}.find:focus::placeholder{color:#B5ADC2}
+.find:is(:hover,:focus),.themed .find:is(:hover,:focus){background-color:rgba(46,39,60,.62)}.find:focus-visible{outline:0;box-shadow:inset 0 0 0 1.5px rgba(251,245,255,.5),0 10px 26px -10px rgba(0,0,0,.7)}
+body>header:has(.find:focus,.find:not(:placeholder-shown)) .tabs button span{max-width:0;margin:0;opacity:0}
+/* a game's own buttons join the bar while its page is open and the ones on the page are out of sight: keep it, and give or take back hype */
+.deck{order:2;display:flex;align-items:center;gap:6px;flex:none;max-width:0;margin-left:-8px;padding:0;overflow:hidden;opacity:0;visibility:hidden;white-space:nowrap;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .2s,visibility 0s .34s}
+.deck.on{max-width:220px;margin-left:0;padding:0 5px;opacity:1;visibility:visible;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .24s .08s,visibility 0s}
+body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{max-width:0;margin-left:-8px;padding:0;opacity:0;visibility:hidden}
+.deck button{min-width:0;min-height:0}
+.deck .dk-keep{flex:none;width:44px;height:44px;border-radius:50%;justify-content:center;background:rgba(251,245,255,.14);color:#FBF5FF;transition:background-color .2s,color .2s,scale .15s}.deck .dk-keep:active{scale:.9}.deck .dk-keep[aria-pressed=true]{background:#FBF5FF;color:#08070B}.deck .dk-keep svg{animation:pop .45s cubic-bezier(.3,1.8,.5,1)}
+.deck .amp.bar{flex:none;gap:4px;height:44px;min-height:0;padding:0 4px;border-radius:22px;box-shadow:0 0 0 1px rgba(194,123,255,.55)}.deck .amp.bar .st{width:36px;height:36px}
+.deck .amp.bar .what{gap:0;font-size:0;letter-spacing:0}.deck .amp.bar .cells{display:none}.deck .amp.bar em{flex:none;min-width:36px;text-align:center}
+/* narrower phones: everything sits a little closer, then the bolt goes, and on the very smallest the search steps aside for a game's buttons */
+@media(max-width:400px){body>header,.opening-now body>header{gap:6px;padding:0 10px}.tabs{padding:0 4px}.deck{gap:5px;margin-left:-6px}.deck.on{padding:0 4px}body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{margin-left:-6px}
+.deck .amp.bar{gap:3px}.deck .amp.bar .st{width:33px;height:33px}.deck .amp.bar em{min-width:32px}}
+@media(max-width:374px){.deck .amp.bar .what{display:none}}
+@media(max-width:350px){body>header:has(.deck.on) .find:placeholder-shown:not(:focus){flex-basis:0;min-width:0;margin-left:-6px;opacity:0;visibility:hidden}}
 .lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{bottom:calc(var(--dock) + 14px);z-index:64}}
 </style>
 </head>
 <body>
-<div class="haze" aria-hidden="true"><i></i></div><div class="foot" aria-hidden="true"></div>
-<header><h1 class="sr">Amp’d</h1><a class="am" href="#/" aria-label="Amp’d, to Discover"><span style="font-variation-settings:'wdth' 60,'wght' 400">A</span><span style="font-variation-settings:'wdth' 88,'wght' 620">M</span><span style="font-variation-settings:'wdth' 118,'wght' 800">P</span><svg viewBox="1 0 22 24" aria-hidden="true"><path d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span style="font-variation-settings:'wdth' 150,'wght' 900">D</span></a><button data-view="discover" aria-pressed="true"><svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true"><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-135)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-105)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-75)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-45)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(45)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(75)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(105)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(135)"/><path transform="translate(-15.6 -15.6) scale(1.3)" d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span>Discover</span></button><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
+<header><h1 class="sr">Amp’d</h1><a class="am" href="#/" aria-label="Amp’d, to Discover"><span style="font-variation-settings:'wdth' 60,'wght' 400">A</span><span style="font-variation-settings:'wdth' 88,'wght' 620">M</span><span style="font-variation-settings:'wdth' 118,'wght' 800">P</span><svg viewBox="1 0 22 24" aria-hidden="true"><path d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span style="font-variation-settings:'wdth' 150,'wght' 900">D</span></a><button data-view="discover" aria-pressed="true"><svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true"><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-135)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-105)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-75)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-45)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(45)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(75)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(105)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(135)"/><path transform="translate(-15.6 -15.6) scale(1.3)" d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span>Discover</span></button><div class="deck" id="deck" role="group" aria-label="This game"></div><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.500 20.500c.8-3.600 3.800-5.500 7.500-5.500s6.700 1.900 7.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
+<script>/* on phones the two tabs share one capsule of the floating bar */(() => { const h = document.querySelector('header'), t = document.createElement('div'), q = matchMedia('(max-width:600px)'), a = h.querySelector('[data-view=discover]'), b = h.querySelector('#who'), d = h.querySelector('#deck'); t.className = 'tabs'; const seat = () => { if (q.matches) { t.append(a, b); h.insertBefore(t, d); } else { h.insertBefore(a, d); h.append(b); t.remove(); } }; seat(); q.addEventListener('change', seat); })();</script>
 <div id="quick" popover aria-label="Preferences" role="dialog"></div>
 <section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
 <main id="main"><p class="sr" role="status">Loading games</p><div class="rail" style="padding-top:40px"><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div></div></main>
@@ -731,7 +747,7 @@ function drawList(id, name, all) {
 const themes = {};
 function themeFor(g) {
   const root = document.documentElement, put = (t) => { root.classList.toggle('themed', !!t); for (const k in t || {}) root.style.setProperty('--' + k, t[k]);
-    const f = document.querySelector('.foot'), now = t ? JSON.stringify(t) : ''; if (f.dataset.for !== now) { const n = f.cloneNode(); n.dataset.for = now; f.replaceWith(n); } }; // Safari only reads the colour of a new strip
+ };
   if (!g) return put(null);
   if (g.id in themes) return put(themes[g.id]);
   put(null);
@@ -744,11 +760,18 @@ const colorsOf = (g) => new Promise((ok) => {
   img.onerror = () => { if (g.wide && img.getAttribute('src') !== g.wide) img.src = g.wide; else ok(); };
   img.src = src;
 });
+// On phones a game's own buttons join the floating bar: keep it, and give or take back hype. They show while the ones on its page are out of sight.
+let deckEye = null;
+function dock(g, acts) {
+  const deck = $('#deck'); deckEye?.disconnect(); deckEye = null; if (!g || !acts) return deck.classList.remove('on');
+  deck.replaceChildren(el('button', { class: 'dk-keep', type: 'button', 'data-save': g.id, 'aria-pressed': !!lib[g.id], 'aria-label': saveName(g), onclick: () => tapKeep(g) }, mark(!!lib[g.id])), wire(stepper('amp bar', g.id)));
+  deckEye = new IntersectionObserver((seen) => deck.classList.toggle('on', !seen[seen.length - 1].isIntersecting), { rootMargin: '0px 0px -76px 0px' }); deckEye.observe(acts);
+}
 function drawGame() {
   drawHero([]);
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
   const g = lookup(route.game), back = backButton('#/');
-  if (!g) { $('#main').replaceChildren(el('div', { class: 'game' }, back, ...(whole(route.game) ? [el('h2', { tabindex: '-1' }, 'This game is not on your consoles'), el('p', {}, 'You can change what you play on in My page.')] : [el('h2', { tabindex: '-1' }, 'This game is no longer in the lists'), el('p', {}, 'Its sale may have ended. Try searching for it.')]))); return; }
+  if (!g) { dock(null); $('#main').replaceChildren(el('div', { class: 'game' }, back, ...(whole(route.game) ? [el('h2', { tabindex: '-1' }, 'This game is not on your consoles'), el('p', {}, 'You can change what you play on in My page.')] : [el('h2', { tabindex: '-1' }, 'This game is no longer in the lists'), el('p', {}, 'Its sale may have ended. Try searching for it.')]))); return; }
   document.title = g.title + ' · Amp’d';
   const mineToo = data.owned.games.find((x) => x.id === g.id), dated = g.date && left(g) >= 0;
   const sellers = el('div', { class: 'shops', role: 'group', 'aria-label': 'Open in a store' });
@@ -775,7 +798,7 @@ function drawGame() {
           mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
     facts, more),
     ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
-  title.focus({ preventScroll: true }); tune();
+  dock(g, $('#main .game .acts')); title.focus({ preventScroll: true }); tune();
   const asked = route.key;
   detail(g.id).then((d) => {
     if (route.key !== asked) return;
@@ -847,7 +870,7 @@ function draw() {
   if (shownMain) { keptMain = { stamp: shownMain, nodes: [...$('#main').children], rails: [...document.querySelectorAll('#main .rail')].map((r) => [r, r.scrollLeft]) }; shownMain = null; }
   themeFor(route.game && !find.trim() ? lookup(route.game) : null);
   if (route.game) return drawGame();
-  document.title = 'Amp’d'; view = route.view;
+  dock(null); document.title = 'Amp’d'; view = route.view;
   const plain = !find.trim() && !route.list && view === 'discover', now = plain && mainStamp();
   if (plain && featured && keptMain?.stamp.every((x, i) => x === now[i])) {
     drawHero(featured); document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));

@@ -114,7 +114,7 @@ function lay(r) { // the layer goes exactly over the case
   canvas.width = Math.round((R - L) * q); canvas.height = Math.round(H * q); Object.assign(canvas.style, { left: X0 + 'px', top: -OVER + 'px', width: R - L + 'px', height: H + 'px' });
 }
 function spread(r) { // the numbers sit right on top of the case and the line of help right under it, both kept on the screen
-  const wide = document.documentElement.clientWidth, foot = document.querySelector('.haze'), floor = innerHeight - (getComputedStyle(foot).display === 'none' ? 12 : foot.offsetHeight - 36);
+  const wide = document.documentElement.clientWidth, nav = document.querySelector('body>header'), floor = getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top - 6 : innerHeight - 12; // on phones the nav floats at the bottom
   const slide = (e, y) => { const W = e.offsetWidth, a = r.left + (w - W) / 2; e.style.left = Math.max(8, Math.min(wide - W - 8, a)) - r.left + 'px'; e.style.top = y + 'px'; };
   slide(panel, Math.max(-88, 8 - r.top)); slide(acts, Math.min(h + 10, floor - r.top - acts.offsetHeight));
   // The panel starts as exactly the tab, and grows from there.
