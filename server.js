@@ -103,18 +103,21 @@ const esrbOf = (letters) => { const l = letters.map((x) => ESRB[String(x || '').
 const igdbRating = (g) => esrbOf((g?.age_ratings || []).filter((a) => a.organization === 1).map((a) => a.rating_category?.rating));
 const RATED = 'age_ratings.organization,age_ratings.rating_category.rating';
 const igdbArt = (x, size) => (x?.image_id ? `https://images.igdb.com/igdb/image/upload/t_${size}/${x.image_id}.jpg` : null);
+// The wide picture that lies behind a game's page and runs down the spine of its case. IGDB files logos, covers and icons under artworks too, so the kind is looked at:
+// key art without lettering first (2), then other artwork (1, and any without a kind), concept art (4) and old artwork (15), then a screenshot, and key art with the title on it (3) last.
+const keyArt = (g) => { const a = g.artworks || [], of = (t) => a.find((x) => (x.artwork_type || 1) === t); return [2, 1, 4, 15].map(of).find(Boolean) || g.screenshots?.[0] || of(3) || null; };
 function igdbGame(g) {
   const today = new Date().toISOString().slice(0, 10), console_ = (d) => ['PlayStation', 'Switch', 'Switch 2'].includes(PLAT[d.platform]);
   const near = (g.release_dates || []).filter(console_), us = near.filter((d) => ['north_america', 'worldwide'].includes(d.release_region?.region)), pool = us.length ? us : near;
   const exact = pool.filter((d) => /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(d.human || '') && d.date).map((d) => new Date(d.date * 1000).toISOString().slice(0, 10)).sort();
   const date = exact.find((d) => d >= today) || null, loose = pool.find((d) => d.human && !/^[A-Z][a-z]{2} \d{1,2},/.test(d.human));
   return { id: 'i' + g.id, title: g.name, date, dateText: date ? '' : !loose || loose.human === 'TBD' ? 'To be announced' : loose.human,
-    poster: igdbArt(g.cover, 'cover_big_2x'), hero: igdbArt(g.artworks?.[0] || g.screenshots?.[0], '1080p'), wide: igdbArt(g.screenshots?.[0], 'screenshot_big'),
+    poster: igdbArt(g.cover, 'cover_big_2x'), hero: igdbArt(keyArt(g), '1080p'), wide: igdbArt(g.screenshots?.[0], 'screenshot_big'),
     platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), hypes: g.hypes || 0, genres: (g.genres || []).map((x) => x.name), esrb: igdbRating(g), url: g.url };
 }
 async function igdbSoon() {
   if (!igdbReady()) return [];
-  const now = Math.floor(Date.now() / 1000), fields = 'fields ' + RATED + ',name,url,hypes,genres.name,platforms,cover.image_id,artworks.image_id,screenshots.image_id,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
+  const now = Math.floor(Date.now() / 1000), fields = 'fields ' + RATED + ',name,url,hypes,genres.name,platforms,cover.image_id,artworks.image_id,artworks.artwork_type,screenshots.image_id,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
   const dated = await igdb('games', `${fields} where platforms = (48,167,130,508) & release_dates.date > ${now} & first_release_date > ${now} & cover != null & hypes > 0; sort hypes desc; limit 150;`);
   const open = await igdb('games', `${fields} where platforms = (48,167,130,508) & first_release_date = null & cover != null & hypes > 5; sort hypes desc; limit 40;`);
   return [...dated, ...open].map(igdbGame);
@@ -149,7 +152,7 @@ async function igdbTrending(now, fields, only) {
 // Recent: the past year, the most followed games first. Asked for in steps, so a short range has enough games too.
 async function igdbCharts() {
   if (!igdbReady()) return { trending: [], popular: [], released: [], recent: [] };
-  const now = Math.floor(Date.now() / 1000), day = 86400, fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,screenshots.image_id,first_release_date,hypes,total_rating_count,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
+  const now = Math.floor(Date.now() / 1000), day = 86400, fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,artworks.artwork_type,screenshots.image_id,first_release_date,hypes,total_rating_count,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
   const only = 'cover != null & version_parent = null & (themes = null | themes != (42)) & platforms = (6,14,3,48,167,49,169,130,508)';
   const ranked = async (type, extra) => { const top = await igdb('popularity_primitives', `fields game_id,value; where popularity_type = ${type}; sort value desc; limit 400;`), ids = [...new Set(top.map((x) => x.game_id))]; if (!ids.length) return []; const l = await igdb('games', `${fields} where id = (${ids.join(',')}) & ${only}${extra}; limit 400;`); return l.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).slice(0, 40); };
   const tidy = (g) => { const x = igdbGame(g), first = g.first_release_date; return first && first <= now ? { ...x, date: new Date(first * 1000).toISOString().slice(0, 10), dateText: '' } : x; };
@@ -224,14 +227,22 @@ async function shopLinks(ids) {
   return out;
 }
 
-// The game's own title logo, for the spine of its case. The widest one wins, because a spine is one long line. White or coloured is chosen before black, and old logos come last.
-const wideLogo = (g) => { const l = (g?.artworks || []).filter((a) => [5, 6, 7, 13].includes(a.artwork_type) && a.width && a.height).map((a) => [Math.min(6, a.width / a.height) - ({ 6: .4, 13: 3 }[a.artwork_type] || 0), a.image_id]).sort((a, b) => b[0] - a[0])[0]; return l ? `https://images.igdb.com/igdb/image/upload/t_720p/${l[1]}.png` : null; };
+// The game's own title logo, for the spine of its case. The widest one wins, because a spine is one long line. Of two as wide, the one in colour is chosen before white, white before black, and old logos come last.
+const wideLogo = (g) => { const l = (g?.artworks || []).filter((a) => [5, 6, 7, 13].includes(a.artwork_type) && a.width && a.height).map((a) => [Math.min(6, a.width / a.height) + ({ 7: .5, 6: -.4, 13: -3 }[a.artwork_type] || 0), a.image_id]).sort((a, b) => b[0] - a[0])[0]; return l ? `https://images.igdb.com/igdb/image/upload/t_720p/${l[1]}.png` : null; };
 async function gameLogos(ids) {
   const out = {}; if (!igdbReady()) return out;
   const some = (c) => ids.filter((x) => x[0] === c).map((x) => x.slice(1)), parts = (l) => Array.from({ length: Math.ceil(l.length / 100) }, (_, i) => l.slice(i * 100, i * 100 + 100)), want = ['image_id', 'artwork_type', 'width', 'height'].map((f) => 'artworks.' + f), put = (id, g) => { const u = wideLogo(g); if (u) out[id] = u; };
   for (const p of parts(some('i').map(Number))) for (const g of await igdb('games', `fields ${want.join()}; where id = (${p.join()}); limit 500;`)) put('i' + g.id, g);
   for (const [c, source] of [['s', 1], ['x', 11]]) for (const p of parts(some(c))) for (const x of await igdb('external_games', `fields uid,${want.map((w) => 'game.' + w).join()}; where external_game_source = ${source} & uid = (${p.map((u) => `"${u}"`).join()}); limit 500;`)) put(c + x.uid, x.game);
   return out;
+}
+
+// Steam's own library logo, for a Steam game IGDB has no logo for. Only its first bytes are read, to see that it is there: Steam has it under this name for games whose pictures are not filed under a hash.
+async function steamLogos(appids) {
+  const out = {}; let i = 0;
+  const next = async () => { while (i < appids.length) { const id = appids[i++], u = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/logo.png`;
+    try { const r = await fetch(u, { headers: { range: 'bytes=0-7' }, signal: AbortSignal.timeout(10000) }); if (r.ok && Buffer.from(await r.arrayBuffer()).toString('latin1', 1, 4) === 'PNG') out['s' + id] = u; } catch { /* no logo for this one */ } } };
+  await Promise.all(Array.from({ length: 8 }, next)); return out;
 }
 
 /* ---------- PS Plus ---------- */
@@ -310,11 +321,12 @@ async function allData() {
   const shops = await safe('Store links from IGDB', cached('shops:' + ids.join(), 24 * HOUR, () => shopLinks(ids)), {});
   shopsNow = shops;
   const titles = await safe('Title logos from IGDB', cached('logos:' + ids.join(), 24 * HOUR, () => gameLogos(ids)), {});
+  const bare = ids.filter((x) => x[0] === 's' && !titles[x]).map((x) => x.slice(1)), own = await safe('Title logos from Steam', cached('logos-steam:' + bare.join(), 24 * HOUR, () => steamLogos(bare)), {});
   // Every game on the way gets a starting hype, see baseline().
   const gid = (g) => (g.id[0] === 'i' ? +g.id.slice(1) : extra[g.appid]?.gid || +(onIgdb.get(key(g.title))?.id.slice(1) || 0) || null), gids = [...new Set(upcoming.map(gid).filter(Boolean))].sort((a, b) => a - b);
   const wanted = gids.length && !problems.some((p) => p.includes('IGDB')) ? await safe('Popularity from IGDB', cached('wanted:' + gids.join(), 6 * HOUR, () => igdbWanted(gids)), {}) : {};
   const start = baseline(upcoming, gid, wanted), from = (g) => { const b = start.get(g.id); return b ? { base: b.n, ...(b.wished ? { wished: true } : {}) } : {}; };
-  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || null, ...from(g) }));
+  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || own[g.id] || null, ...from(g) }));
   return { ...lists, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
 }
 
