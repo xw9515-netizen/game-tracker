@@ -84,8 +84,8 @@ class Shelf {
   // Which games stand here, in order, each in the case its card comes in. Cases that left fade away, new ones fade in, and the rest slide to their new places.
   set(games) {
     const cw = widthNow(), old = new Map(this.live.map((c) => [c.key, c])), fresh = [], show = this.node.isConnected && !this.node.hidden && !calm.matches;
-    const now = games.map((g) => { const [as, ps] = caseAs(g, 'mine', only), key = [g.id, as, ps, cw].join('|'), had = old.get(key); old.delete(key); if (had) return had;
-      const c = { id: g.id, key, node: el('div', { class: 'spn', 'data-id': g.id, 'data-as': as, 'data-ps': ps, 'data-turn': TURN, 'data-w': cw, title: g.title }) }; fresh.push(c); return c; });
+    const now = games.map((g) => { const [as0, ps0] = caseAs(g, 'mine', only), peg = pegOf(g, as0, ps0), as = peg ? peg.as : as0, ps = peg ? peg.ps : ps0, key = [g.id, as, ps, cw, peg?.shop].join('|'), had = old.get(key); old.delete(key); if (had) return had;
+      const c = { id: g.id, key, node: el('div', { class: 'spn', 'data-id': g.id, 'data-as': as, 'data-ps': ps, 'data-card': peg?.shop, 'data-turn': TURN, 'data-w': cw, title: g.title }) }; fresh.push(c); return c; });
     // A case that changes consoles is drawn again: the old one stays under the new one until that has had time to appear.
     const again = new Set(fresh.map((c) => c.id)), gone = [...old.values()], swapped = new Set(gone.map((c) => c.id));
     gone.forEach((c) => { c.gone = true; const swap = again.has(c.id); if (!show) return c.node.remove(); c.node.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: swap ? 1 : .8 }], { duration: swap ? 300 : 200, delay: swap ? 320 : 0, easing: 'ease-in', fill: 'forwards' }).finished.then(() => c.node.remove(), () => c.node.remove()); });
@@ -170,7 +170,7 @@ class Row {
     const gen = ++this.gen, rail = this.rail, live = this.filled && rail.isConnected && !calm.matches, stamp = looks() + '|' + (only || ''), show = this.shown, fresh = [], home = this.home; this.home = false;
     const old = new Map([...rail.children].filter((n) => n.dataset.game && !n.leaving).map((n) => [n.dataset.game, n]));
     // A card whose case changes is made again, and fades in where the old one was.
-    const want = show.map((g) => { const sig = g.own.join() + '|' + stamp, n = old.get(g.id); old.delete(g.id); if (n?.dataset.sig === sig) return n; const c = card(g, 'mine', only); c.dataset.game = g.id; c.dataset.sig = sig; if (n) n.replaceWith(c); fresh.push(c); return c; });
+    const want = show.map((g) => { const sig = g.own.join() + '|' + (lib[g.id]?.digital ? 'd' : '') + '|' + stamp, n = old.get(g.id); old.delete(g.id); if (n?.dataset.sig === sig) return n; const c = card(g, 'mine', only); c.dataset.game = g.id; c.dataset.sig = sig; if (n) n.replaceWith(c); fresh.push(c); return c; });
     const gone = [...old.values()]; gone.forEach((n) => { n.leaving = true; n.inert = true; });
     // Only a card you can see is worth waiting for while it fades: one pushed off the far end just goes.
     const box = live && gone.length ? rail.getBoundingClientRect() : null, fade = !box ? [] : gone.filter((n) => { const r = n.getBoundingClientRect(); return r.right > Math.max(0, box.left) && r.left < Math.min(innerWidth, box.right) && r.bottom > 0 && r.top < innerHeight; });
@@ -279,8 +279,8 @@ function turner(canvas, lost) {
   canvas.onpointermove = (e) => { if (grab) { me.to = Math.max(-.7, Math.min(1.5, grab[1] + (e.clientX - grab[0]) / 110)); go(); } };
   canvas.onpointerup = canvas.onpointercancel = () => { if (!grab) return; grab = null; me.to = me.to > 1.05 ? 1.4 : me.to < .25 ? 0 : .62; go(); }; // it settles facing you, turned a little, or spine out
   me.show = async (g) => {
-    const [as, ps] = caseAs(g, 'mine'), key = [g.id, as, ps].join('|'); if (key === me.key) return; me.key = key;
-    let item = null; try { item = await window.caseToTurn?.(g.id, as, ps); } catch (e) { console.warn('The case is not drawn:', e); }
+    const [as0, ps0] = caseAs(g, 'mine'), peg = pegOf(g, as0, ps0), as = peg ? peg.as : as0, ps = peg ? peg.ps : ps0, key = [g.id, as, ps, peg?.shop].join('|'); if (key === me.key) return; me.key = key;
+    let item = null; try { item = await window.caseToTurn?.(g.id, as, ps, peg?.shop); } catch (e) { console.warn('The case is not drawn:', e); }
     if (me.dead || me.key !== key) return item?.end(); if (!item) return lost();
     if (me.item) { me.item.end(); me.turn += .9; if (!calm.matches) canvas.animate([{ opacity: .35 }, { opacity: 1 }], 260); } // another version turns in
     me.item = item; canvas.style.opacity = 1; go();
@@ -292,28 +292,35 @@ function turner(canvas, lost) {
 function resize(box, act) { const a = box.offsetHeight; act(); const b = box.offsetHeight; if (a !== b && !calm.matches) box.animate([{ height: a + 'px' }, { height: b + 'px' }], { duration: 260, easing: EASE }); }
 function sheet(g) {
   if (document.querySelector('.ls-sheet')) return;
-  const id = g.id, on = () => listsOf(id).map((l) => l.id); let kept = { lists: on(), own: lib[id] ? about(id).own : [] }, peek = null;
-  const now = () => lib[id] ? { ...about(id), lists: on() } : { ...whole(id), ...g, lists: [], own: kept.own }, all = versions(now()), out = !g.date || left(g) > 0;
+  const id = g.id, on = () => listsOf(id).map((l) => l.id); let kept = { lists: on(), own: lib[id] ? about(id).own : [], digital: !!lib[id]?.digital }, peek = null, recased = false;
+  const now = () => lib[id] ? { ...about(id), lists: on() } : { ...whole(id), ...g, lists: [], own: kept.own, digital: kept.digital }, all = versions(now()), out = !g.date || left(g) > 0;
   // A game is kept while it is on a list: taken off its last one, it is let go. Saying which version you have of a game on no list puts it on the list that suits it.
   const keep = (next) => {
-    kept = { lists: on(), own: kept.own, ...next }; if (!kept.lists.length && next.own?.length && homeFor(g)) kept.lists = [homeFor(g).id];
-    const done = kept.lists.length ? put({ ...g, ...(whole(id) || {}), ...kept }, true) : lib[id] ? put(g, false) : Promise.resolve(true); after(); return done;
+    kept = { lists: on(), own: kept.own, digital: kept.digital, ...next }; if (!kept.lists.length && (next.own?.length || next.digital) && homeFor(g)) kept.lists = [homeFor(g).id];
+    if ('digital' in next) recased = true; // the pages behind the sheet still show the game the old way
+    const done = kept.lists.length ? put({ ...g, ...(whole(id) || {}), ...kept, digital: kept.digital || null }, true) : lib[id] ? put(g, false) : Promise.resolve(true); after(); return done;
   };
   const after = () => { marks(id); update(); peek?.show(now()); refresh(); };
   const row = (key, name, on, act) => el('button', { class: 'ls-check', role: 'checkbox', 'data-key': key, 'aria-checked': String(on), onclick: act }, el('span', {}, name), el('i', { 'aria-hidden': 'true' }, icon('M5 12.500l4.500 4.500L19 7.500')));
   const chips = el('div', { class: 'ls-pick', role: 'group', 'aria-label': 'Version' }, ...all.map((v) => el('button', { 'data-v': v, onclick: () => { const has = now().own; keep({ own: Object.keys(K).filter((x) => x === v ? !has.includes(v) : has.includes(x)) }); } }, ...(K[v].logo ? [svgUse(K[v].logo, vName(v))] : [svgUse(K[v].mark), vName(v)]))));
+  // A console game comes on a disc or a game card unless you say yours is a download: then it is shown as the shop's download card. A game that is only on computers is always one.
+  const hard = all.filter((v) => v !== 'PC'), solid = !hard.some((v) => /^Switch/.test(v)) ? ['Disc', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5'] : hard.every((v) => /^Switch/.test(v)) ? ['Game card', 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M9.500 7h5'] : ['Physical', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'];
+  const format = hard.length && !onlyDownload(now()) ? el('div', { class: 'ls-pick ls-form', role: 'group', 'aria-label': 'Format' }, ...[[solid[0], solid[1], false], ['Download', 'M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14', true]].map(([name, path, d]) => el('button', { 'data-d': d ? '1' : '', onclick: () => keep({ digital: d }) }, icon(path), name))) : null;
   const lists = el('div', { class: 'ls-lists' }), canvas = el('canvas', { 'aria-hidden': 'true' });
   const listRow = (l) => row(l.id, l.name, now().lists.includes(l.id), () => { const has = on(); keep({ lists: has.includes(l.id) ? has.filter((x) => x !== l.id) : [...has, l.id] }); });
   function refresh() {
     const cur = now(); chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(cur.own.includes(b.dataset.v))));
+    format?.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(!!b.dataset.d === !!cur.digital)));
     for (const l of rowsOf()) { const b = lists.querySelector(`[data-key="${l.id}"]`); if (!b) lists.append(listRow(l)); else b.setAttribute('aria-checked', String(cur.lists.includes(l.id))); }
   }
   const body = el('div', { class: 'ls-body' }, canvas, el('h2', {}, g.title), el('p', {}, nice(g, true) + (all.length === 1 ? ', ' + vName(all[0]) + ' only' : '')),
-    ...(all.length > 1 ? [el('h3', {}, out ? 'Which one do you want?' : 'Which one do you have?'), chips] : []), el('h3', {}, 'Lists'), lists, maker((made) => { resize(box, refresh); keep({ lists: [...on(), made] }); }),
+    ...(all.length > 1 ? [el('h3', {}, out ? 'Which one do you want?' : 'Which one do you have?'), chips] : []), format, el('h3', {}, 'Lists'), lists, maker((made) => { resize(box, refresh); keep({ lists: [...on(), made] }); }),
     el('a', { class: 'btn', href: '#/game/' + id, onclick: () => close() }, 'See the game'));
   const box = el('dialog', { class: 'ls-sheet', 'aria-label': g.title }, el('button', { class: 'ls-x', 'aria-label': 'Close', onclick: () => close() }, icon(CROSS)), body);
   let closing = false;
-  const close = () => { if (closing) return; closing = true; box.classList.remove('on'); setTimeout(() => { box.close(); box.remove(); peek?.end(); peek = null; }, calm.matches ? 0 : 280); };
+  const close = () => { if (closing) return; closing = true; box.classList.remove('on'); setTimeout(() => { box.close(); box.remove(); peek?.end(); peek = null; }, calm.matches ? 0 : 280);
+    // A game that changed between case and card is drawn again wherever it shows. My page's lists have done so already.
+    if (recased && (route.game || route.list || route.view !== 'mine')) { draw(); if (!calm.matches) document.querySelector('.intro .cover')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); } };
   box.oncancel = (e) => { e.preventDefault(); close(); }; box.onclick = (e) => { if (e.target === box) close(); }; addEventListener('hashchange', close, { once: true });
   refresh(); document.body.append(box); box.showModal(); box.offsetHeight; box.classList.add('on');
   peek = turner(canvas, () => { if (canvas.isConnected) resize(box, () => canvas.remove()); }); peek.show(now());

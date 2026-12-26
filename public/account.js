@@ -41,7 +41,7 @@ export async function connect(cloud) {
       linked(uid);
     }
     let changed = false;
-    for (const [id, game] of Object.entries({ ...extra, ...theirs })) if (!lib[id] || !same({ l: lib[id].lists, o: lib[id].own }, { l: game.lists, o: game.own })) { lib = await post('/api/library', { game: { ...game, id }, saved: true }); changed = true; }
+    for (const [id, game] of Object.entries({ ...extra, ...theirs })) if (!lib[id] || !same({ l: lib[id].lists, o: lib[id].own, d: !!lib[id].digital }, { l: game.lists, o: game.own, d: !!game.digital })) { lib = await post('/api/library', { game: { ...game, id }, saved: true }); changed = true; }
     if (!first && found) for (const id of Object.keys(lib)) if (!theirs[id]) { lib = await post('/api/library', { game: { id }, saved: false }); changed = true; }
     if (found?.setup && !same(found.setup, setup)) { setup = await post('/api/setup', found.setup); changed = true; }
     trouble = false;

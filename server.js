@@ -332,14 +332,14 @@ async function allData() {
 
 const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
 const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own'];
-// Which lists a game is on, and which versions of it you have.
-const OWN = ['PS5', 'PS4', 'Xbox', 'Switch 2', 'Switch', 'PC'], tidy = (g) => ({ ...g, lists: Array.isArray(g.lists) ? g.lists.filter((x) => /^[a-z0-9]{4,12}$/.test(x)).slice(0, 30) : null, own: Array.isArray(g.own) ? OWN.filter((x) => g.own.includes(x)) : null });
+const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital'];
+// Which lists a game is on, which versions of it you have, and whether yours is a download.
+const OWN = ['PS5', 'PS4', 'Xbox', 'Switch 2', 'Switch', 'PC'], tidy = (g) => ({ ...g, lists: Array.isArray(g.lists) ? g.lists.filter((x) => /^[a-z0-9]{4,12}$/.test(x)).slice(0, 30) : null, own: Array.isArray(g.own) ? OWN.filter((x) => g.own.includes(x)) : null, digital: g.digital === true ? true : null });
 const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];
 const readSetup = () => { try { return JSON.parse(fs.readFileSync(SETUP, 'utf8')); } catch { return { consoles: [], services: [], chosen: false }; } };
 const readBody = async (req) => { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 400000) throw new Error('Too large'); } return JSON.parse(raw); };
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   try {
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return send(res, 403, { error: 'Local use only' });
     const { pathname } = new URL(req.url, 'http://localhost');
@@ -376,4 +376,7 @@ http.createServer(async (req, res) => {
     if (pathname === '/') return send(res, 200, fs.readFileSync(path.join(DIR, 'public', 'index.html')), 'text/html; charset=utf-8');
     send(res, 404, { error: 'Not found' });
   } catch (e) { console.error(e.message); send(res, 500, { error: 'Something went wrong on the server' }); }
-}).listen(PORT, '127.0.0.1', () => console.log(`Game tracker: http://localhost:${PORT}`));
+});
+// Run as a program, it serves the site. Asked for by another script (build-catalog.js), it only lends its ways of reading the game databases.
+if (require.main === module) server.listen(PORT, '127.0.0.1', () => console.log(`Game tracker: http://localhost:${PORT}`));
+module.exports = { igdb, igdbReady, igdbGame, igdbArt, igdbRating, keyArt, shopsOf, wideLogo, gamePass, psPlus, key, PLAT, ORDER, plats, psOf, RATED };
