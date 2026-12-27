@@ -15,10 +15,6 @@ const slab = (w, h, d, r = ROUND, soft = .024, steps = 5) => { const edge = arou
   for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
   for (const [ring, side] of [[0, 1], [rings.length - 1, -1]]) { const mid = pos.length / 3; pos.push(0, 0, side * d / 2); nor.push(0, 0, side); for (let i = 0; i < n; i++) { const a = ring * n + i, b = ring * n + (i + 1) % n; side > 0 ? idx.push(mid, a, b) : idx.push(mid, b, a); } }
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setIndex(idx); return geo; };
-// The outline of the picture inside an open case: two round-cornered pages with the lower spine between them. Each point comes with the place it
-// moves to when the picture grows into a plain rectangle. In percent, as [x, y, to x, to y].
-const openEdge = (w, h, page) => { const r = ROUND - .0275, n = 6, top = [], arc = (cx, side, from, square) => { for (let i = 0; i <= n; i++) { const a = (from + side * i / n) * Math.PI / 2, x = cx + Math.cos(a) * r; top.push([x, r - Math.sin(a) * r, square ?? x, 0]); } };
-  arc(r, -1, 2, 0); arc(page - r, -1, 1); arc(w - page + r, -1, 2); arc(w - r, -1, 1, w); return [...top, ...top.map(([x, y, a]) => [x, h - y, a, h]).reverse()].map(([x, y, a, b]) => [x / w, y / h, a / w, b / h].map((v) => +(v * 100).toFixed(3))); };
 // A printed sheet cut to the same corners.
 // The top left part of a leaf, w2 wide and h2 tall, with a picture of its own laid across it. Its outer corner is round as the leaf's is.
 const leafPart = (w, h, w2, h2, r = ROUND - .0275) => { const x1 = -w / 2 + w2, y0 = h / 2 - h2, cut = (pts, inside, cross) => { const out = []; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], ia = inside(a); if (ia) out.push(a); if (ia !== inside(b)) out.push(cross(a, b)); }); return out; };
@@ -677,17 +673,28 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       let pose = () => {}, back = null, top = bh / 2, holder = inner, extra = {}, tagShow = null, boltShow = null; // tagShow: how the release sticker takes a change of hype, where the case has one. boltShow: the same for the bolts on a game page's case
       const clear = { tag: null, left: bh / 2 - k.edge.t - (k.band ? k.band * bh : solo ? .135 : 0), foot: -bh / 2 + k.edge.t + (k.foot || 0) * bh }; // where the stickers leave room down the sides of the front: under the release sticker, under what is top left, and over what is bottom left
       if (kind === 'spread') { // The case opens flat like a book. One picture is printed across the inside, seen through tinted plastic, which is dyed with hype too.
-        let only = 'all'; const tint = '#' + new T.Color(TINT[solo] || '#8f9bf0').lerp(new T.Color('#b88aff'), part01((first.amp?.mine || 0) / 10)).getHexString(), src = wide || art, gap = .036, full = 2 * bw + gap - .055, ph = bh - .055, U = 760, mineFirst = list.filter((p) => mine.includes(p)), some = mineFirst.length ? mineFirst : list, hasDisc = some.some((p) => !CARDS.includes(p)), cards = oneCard(some.filter((p) => CARDS.includes(p)));
+        const tint = '#' + new T.Color(TINT[solo] || '#8f9bf0').lerp(new T.Color('#b88aff'), part01((first.amp?.mine || 0) / 10)).getHexString(), src = wide || art, gap = .036, full = 2 * bw + gap - .055, ph = bh - .055, U = 760, mineFirst = list.filter((p) => mine.includes(p)), some = mineFirst.length ? mineFirst : list, hasDisc = some.some((p) => !CARDS.includes(p)), cards = oneCard(some.filter((p) => CARDS.includes(p)));
         const f = Math.min(1, bh / 1.75), seats = []; if (hasDisc) seats.push(cards.length ? { x: -.06, y: top - .105 - .59 * .8 * f, k: .8 * f } : { x: 0, y: 0, k: Math.min(.98, (bh - .1) / 1.18) }); cards.forEach((p) => seats.push(hasDisc ? { x: .3, y: -bh / 2 + .105 + .43 * .68 * f, k: .68 * f, card: p } : { x: 0, y: 0, k: 1.15 * f, card: p }));
         const part = (from, w, more) => sheet(Math.round(w * U), Math.round(ph * U), (x, a, b) => { cover(x, src, -from * U, 0, full * U, b, .25); x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, a, b); x.globalCompositeOperation = 'source-over'; const l = x.createLinearGradient(0, 0, a, b); l.addColorStop(0, 'rgba(255,255,255,.16)'); l.addColorStop(.35, 'rgba(255,255,255,0)'); l.addColorStop(1, 'rgba(0,0,0,.2)'); x.fillStyle = l; x.fillRect(0, 0, a, b); more?.(x, a, b); });
         const pw = bw - .055, right = part(full - pw, pw, (x, a, b) => seats.forEach((q) => { const cx = a / 2 + q.x * U, cy = b / 2 - q.y * U; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 34; x.shadowOffsetY = 12; x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); if (q.card) x.roundRect(cx - .3 * q.k * U, cy - .43 * q.k * U, .6 * q.k * U, .86 * q.k * U, 40 * q.k); else x.arc(cx, cy, .6 * q.k * U, 0, 7); x.fill(); x.restore(); }));
         const h1 = new T.Group(), h2 = new T.Group(), lid = new T.Group(), a = page(part(0, pw), pw, ph), b = flat(part(pw + .0275, gap), bd, ph), c = page(right, pw, ph), wh = bh - ROUND * 2, wallGeo = new T.BoxGeometry(.012, wh, bd); geos.push(wallGeo); { const g2 = b.geometry, u = g2.attributes.uv; g2.scale(1, wh / ph, 1); for (let i = 0; i < u.count; i++) u.setY(i, .5 + (u.getY(i) - .5) * wh / ph); }
         h1.position.set(-bw / 2, 0, -bd / 2); h2.position.set(0, 0, bd); lid.position.set(bw / 2, 0, -bd / 2); h1.add(h2); h2.add(lid); const wall = mesh(wallGeo, shell, .006, 0, bd / 2); sp.position.set(-.0012, 0, bd / 2); b.position.set(.0135, 0, bd / 2); b.rotation.y = Math.PI / 2; const spine = new T.Group(); spine.add(sp, wall, b); h1.add(spine); // as deep as the case when closed, drawn in to a narrow hinge as it opens
         a.rotation.y = Math.PI; a.position.z = -.0015; lid.add(mesh(half2, shell, 0, 0, bd / 4), ...faces(), a); c.position.z = .0015; const rear = mesh(half2, shell, 0, 0, -bd / 4); inner.add(rear, h1, c); holder = lid;
-        const seated = seats.map((q) => { const node = q.card ? makeCard([q.card]) : makeDisc('plain'); node.position.set(q.x, q.y, .03); node.scale.setScalar(q.k); inner.add(node); return node; });
-        pose = (out, open = 0) => { const deep = bd + (gap - bd) * open * open * (3 - 2 * open); spine.scale.z = deep / bd; h2.position.z = deep; h1.rotation.y = h2.rotation.y = -open * Math.PI / 2; inner.position.x = open * (bw + gap) / 2; a.visible = b.visible = open > .004; c.visible = open > .004 && only !== 'game'; rear.visible = h1.visible = only !== 'game'; seated.forEach((n) => { n.visible = open > .004 && only !== 'case'; }); };
-        extra = { tint, src: src?.src, seats: seated, show: (what) => { only = what; }, // 'all', the 'case' without the game, or the 'game' without the case
-          sheet: { w: full, h: ph, edge: openEdge(full, ph, pw), y: (bh - H) / 2 } };
+        // The game lies in the tray and can leave it. Each piece has its seat there, and is drawn wherever `float` puts it between that seat and a place in the window.
+        // The pieces are kept apart from the case, at the depth of the tray: the lid covers them as a lid would, and a case that turns does not take them along once they are out.
+        const afloat = new T.Group(), seated = seats.map((q) => { const node = q.card ? makeCard([q.card]) : makeDisc('plain'), seat = new T.Object3D(); seat.position.set(q.x, q.y, .03); inner.add(seat); afloat.add(node); return { node, seat, k: q.k }; });
+        const deepAt = (open) => bd + (gap - bd) * open * open * (3 - 2 * open);
+        pose = (out, open = 0) => { const deep = deepAt(open); spine.scale.z = deep / bd; h2.position.z = deep; h1.rotation.y = h2.rotation.y = -open * Math.PI / 2; inner.position.x = open * (bw + gap) / 2; a.visible = b.visible = c.visible = open > .004; };
+        const at = new T.Vector3();
+        extra = { afloat, span: bw + gap, // span: how far the tray is from where the lid lies, once the case is open flat. The tray moves over by half of it as the case opens
+          // out[i] = { e, x, y, k, rot }: piece i is e of the way (0 to 1) from its seat to the point (x, y) of the window, where it lies k px to the unit, turned by rot.
+          float: (view, angle, open, out) => seated.forEach((s, i) => { const f = out?.[i], e = f ? part01(f.e) : 0, n = s.node; n.visible = open > .004 || e > .001; if (!n.visible) return;
+            s.seat.getWorldPosition(at); let k = s.k; n.position.copy(at);
+            if (e) { const to = unspot(view, f.x, f.y, at.z), unit = spot(view, 1, at.y, at.z).x - spot(view, 0, at.y, at.z).x; n.position.lerp(to, e); k += (f.k / unit - k) * e; }
+            n.rotation.set(0, angle * (1 - e), 0); const turn = e ? f.rot * e : 0; if (n.userData.turn) n.userData.turn(turn); else n.rotation.z = turn; n.scale.setScalar(k); }),
+          // Where the outer edge of the lid is, halfway up, for a case that faces straight ahead.
+          rim: (open) => { const t = open * Math.PI / 2, deep = deepAt(open), z = -bd / 4; return { x: open * (bw + gap) / 2 - bw / 2 + bw * Math.cos(2 * t) - z * Math.sin(2 * t) - deep * Math.sin(t), y: (bh - H) / 2, z: bw * Math.sin(2 * t) + z * Math.cos(2 * t) + deep * Math.cos(t) - bd / 2 }; } };
+        if (first.back) back = lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); // the case that opens is also the one that stands on the game's page, to be turned round
       }
       if (first.loose && !peg) { // the disc and cards on their own, for the game page
         const own3 = list.filter((p) => mine.includes(p)), some = own3.length ? own3 : list; extra.loose = [];
@@ -779,7 +786,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       }
       // arm(t): the bolts come onto the case, at moment t of that. Until then it shows none, so a case that flies in from a card does not have them pop up on the way.
       const amp = { time: HIT, now: () => ampAt, show: (a, b, t) => { a ||= QUIETLY; b ||= QUIETLY; const from = a.dyed ?? a.mine; dye(from + (b.mine - from) * inOut(part01(t))); tagShow?.(a, b, t); if (armed) boltShow?.(a.mine, b.mine, t); ampAt = b; },
-        arm: (t) => { armed = true; boltShow?.(0, ampAt.mine, t); } };
+        arm: (t) => { armed = t > 0; boltShow?.(0, ampAt.mine, t); }, armed: () => armed }; // (arm(0) takes them off again, for a case that leaves its page)
       amp.show(ampAt, ampAt, 1);
       { const was = pose; pose = (out, open = 0) => { was(out, open); const s = 1 - part01(open * 2.5); if (s !== shut) { shut = s; shine(); } }; }
       return { group, own, geos, pose, back, ...extra, amp, aim, lit: () => lit * shut, glows: (v) => { const d = first.glow === false ? 0 : v; if (d !== dim) { dim = d; shine(); } }, drawn: !!img, scale: 1, shift: 0, front: { w: bw, h: bh, d: bd, edge: k.edge, clear: k.band || (solo ? .11 : 0) } };
@@ -917,17 +924,19 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
     item.glows?.(glow); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0) * glow); scene.add(group); item.aim?.(cam); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; put();
   }
   // The same box, drawn over the whole window. `view` is where a card's own canvas would sit, so it starts exactly in place.
-  function stage(canvas, item, { angle = 0, out = 0, open = 0, lift = 0, view, ground = 0 }) {
-    const q = Math.min(devicePixelRatio, 1.5), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const { group } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1); item.pose(out, open);
-    cam.setViewOffset(view.w, view.w / ratio, -view.x, -view.y, innerWidth, innerHeight); floor.material.opacity = .45 * ground; scene.add(group); item.aim?.(cam); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix(); put();
+  // loose: where the game is, for a case whose game can leave its tray (see `float`). sharp: the most pixels drawn for each one on the page.
+  function stage(canvas, item, { angle = 0, out = 0, open = 0, lift = 0, view, ground = 0, sharp = 1.5, loose }) {
+    const q = Math.min(devicePixelRatio, sharp), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const { group, afloat } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1); item.pose(out, open); item.float?.(view, angle, open, loose);
+    cam.setViewOffset(view.w, view.w / ratio, -view.x, -view.y, innerWidth, innerHeight); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0)); scene.add(group); if (afloat) scene.add(afloat); item.aim?.(cam); const put = shoot(w, h, cam, canvas); scene.remove(group); if (afloat) scene.remove(afloat); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix(); put();
   }
   // Where the case sits inside its picture when it faces straight ahead, so a card can be exactly as big as the case.
   const frame = (f) => { const v = { x: 0, y: 0, w: 1 }, a = spot(v, -f.w / 2, f.h - H / 2, f.d / 2), b = spot(v, f.w / 2, -H / 2, f.d / 2); return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; };
   const spot = (view, x, y, z = 0) => { cam.updateMatrixWorld(); const v = new T.Vector3(x, y, z).project(cam); return { x: view.x + (v.x + 1) / 2 * view.w, y: view.y + (1 - v.y) / 2 * view.w / ratio }; };
+  // The other way round: the point at depth z that is seen at (x, y) of the window.
+  const unspot = (view, x, y, z = 0) => { cam.updateMatrixWorld(); const v = new T.Vector3((x - view.x) / view.w * 2 - 1, 1 - (y - view.y) / (view.w / ratio) * 2, .5).unproject(cam), c = cam.position; return v.sub(c).multiplyScalar((z - c.z) / v.z).add(c); };
   // A case turned by `angle`: the box around it in its picture, in widths of the picture. Cases turned to show their spines are laid out with it.
   const turned = (f, angle) => { const c = Math.cos(angle), s = Math.sin(angle), v = { x: 0, y: 0, w: 1 }, pts = []; for (const x of [-f.w / 2, f.w / 2]) for (const y of [-H / 2, f.h - H / 2]) for (const z of [-f.d / 2, f.d / 2]) pts.push(spot(v, x * c + z * s, y, z * c - x * s)); const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y); return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }; };
-  const seatOf = (view, node) => { node.updateWorldMatrix(true, false); const v = node.getWorldPosition(new T.Vector3()), k = node.getWorldScale(new T.Vector3()).x, a = spot(view, v.x, v.y, v.z), b = spot(view, v.x + 1, v.y, v.z); return { x: a.x, y: a.y, px: (b.x - a.x) * k }; };
   // One loose disc or card. The square canvas shows 1.5 units, so there is room to tilt.
   const near2 = new T.PerspectiveCamera(22, 1, .1, 20); near2.position.z = .75 / Math.tan(11 * Math.PI / 180);
   function loose(canvas, p, { rot = 0, tx = 0, ty = 0 }) {
@@ -942,5 +951,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   const lost = () => r.getContext().isContextLost(), end = () => r.dispose();
   // The programs a case still needs are built before it is first drawn, in the background where the browser can do that. Drawing it straight away would wait for them with everything else at a standstill.
   const apart = r.extensions.has('KHR_parallel_shader_compile'), ready = (item) => apart && item?.group ? r.compileAsync(item.group, cam, scene).then(() => {}, () => {}) : Promise.resolve();
-  return { lost, end, build, paint, stage, spot, frame, turned, seatOf, loose, free, ready };
+  // Its pictures are handed to the graphics chip ahead of time too, so the first frame of a case that flies does not wait for them.
+  const warm = (item) => { try { for (const x of item?.own || []) for (const k of ['map', 'bumpMap', 'alphaMap']) if (x[k]?.image) r.initTexture(x[k]); } catch { /* they are sent when it is first drawn */ } };
+  return { lost, end, build, paint, stage, spot, frame, turned, loose, free, ready, warm };
 }
