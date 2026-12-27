@@ -87,7 +87,7 @@ section.row{margin-top:60px}
 .game .wash img{width:100%;height:calc(100% - 3px);object-fit:cover;object-position:50% 25%}
 .game .wash::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(0deg,var(--bg),rgba(8,7,11,.86) 45%,rgba(8,7,11,.62))}
 .intro{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}
-.intro .cover{aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#17141F;box-shadow:0 30px 60px -20px #000;view-transition-name:poster}
+.intro .cover{aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#17141F;box-shadow:0 30px 60px -20px #000}
 .intro .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .intro h2{font:800 calc(clamp(34px,4.6vw,64px)*var(--fit,1))/.96 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance;margin:8px 0 14px;overflow-wrap:anywhere}.intro h2:focus{outline:none}
 .intro .about{font-size:18px;line-height:1.55;max-width:38em;color:#DDD7E6;min-height:3.1em}
@@ -135,10 +135,10 @@ body{transition:background-color .6s}
 .themed .game .wash::after{background:linear-gradient(0deg,var(--bg),color-mix(in oklab,var(--bg) 84%,transparent) 45%,color-mix(in oklab,var(--bg) 50%,transparent))}
 .themed .game .btn{background:var(--accent);color:var(--on)}.themed .game .btn.line{background:color-mix(in oklab,var(--bg) 60%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 65%,transparent)}
 @media(hover:hover){.themed .game .btn:hover{background:color-mix(in oklab,var(--accent) 88%,#FBF5FF)}.themed .game .btn.line:hover{background:color-mix(in oklab,var(--accent) 22%,var(--bg))}}
-.themed .intro .when,.themed .back svg,.themed .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
+.themed .intro .when,.themed .back svg,.themed #page .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
 .themed .facts{background:var(--panel);border-radius:14px;padding:24px 26px}.themed .facts .svc span{background:var(--second);color:var(--on2)}
 .themed .find{background-color:color-mix(in oklab,var(--accent) 24%,var(--bg))}.themed .find:is(:hover,:focus){background-color:color-mix(in oklab,var(--accent) 34%,var(--bg))}
-.themed .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .trailer{accent-color:var(--accent)}
+.themed #page .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .trailer{accent-color:var(--accent)}
 .themed #zoom button{background:var(--panel);color:var(--accent)}
 .game .btn,.facts{transition:background-color .6s,color .3s,box-shadow .3s,transform .15s}
 /* covers as real boxes; shelf.js draws them, and without it the flat covers stay */
@@ -152,11 +152,19 @@ body{transition:background-color .6s}
 .box.real img,.cover.real img{visibility:hidden}.box.real a{color:transparent}.box.real .off,.box.real .svc{opacity:0}.shelf .box .svc{right:42%}.box .svc,.box .off,.box .save{z-index:1}
 .shelf .card .logos{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.shelf .card{position:relative}
 .shelf .intro .cover{position:relative;aspect-ratio:var(--boxr);overflow:visible;background:none;box-shadow:none}.shelf .card .wait{aspect-ratio:.68}
-#main{overflow-x:clip}.intro>div:last-child{position:relative;z-index:1}
+#main,#page{overflow-x:clip}.intro>div:last-child{position:relative;z-index:1}
 /* a box opening into its page, and the disc and cards you can throw around there */
-.opening{position:fixed;inset:0;z-index:60;overflow:hidden}.opening .dim{position:absolute;inset:0;background:var(--bg);opacity:0}.opening canvas{position:absolute;inset:0;width:100%;height:100%}
-.opening .sheet{position:absolute;left:0;top:0;overflow:hidden;isolation:isolate;transform-origin:0 0;will-change:transform}.opening .sheet img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;will-change:transform}.opening canvas{transform-origin:0 0;will-change:transform,opacity}.opening .film{position:absolute;inset:0 0 3px;mix-blend-mode:multiply}.opening .shade{position:absolute;inset:0 0 auto;opacity:0;background:linear-gradient(0deg,var(--bg),rgba(8,7,11,.86) 45%,rgba(8,7,11,.62))}.themed.opening .shade{background:linear-gradient(0deg,var(--bg),color-mix(in oklab,var(--bg) 84%,transparent) 45%,color-mix(in oklab,var(--bg) 50%,transparent))}.opening .shade{height:100%}.opening-now body{transition:none}.opening-now header,.opening-now .game>.back,.opening-now .intro,.opening-now .facts,.opening-now .game~section{position:relative;z-index:61}.opening-now .loose{z-index:62!important}
-.loose{position:absolute;left:0;top:0;z-index:5;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px;will-change:transform}.loose.round{border-radius:50%}.loose.held{cursor:grabbing}.loose canvas{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
+/* A game's page lies on top of the page it was opened from, which stays underneath, parked where it was. `paging`: one of them is coming or going, so both are seen. */
+#home{background:var(--bg)}.themed #home{--bg:#08070B;--ink:#FBF5FF;--soft:#A9A0B8}
+.paged #home{position:fixed;left:0;right:0;min-height:100lvh}.paged:not(.paging) #home{visibility:hidden}
+#page{position:relative;z-index:1}.paged #page{min-height:100lvh}
+#page::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--bg);opacity:var(--pg,1);transition:background-color .6s}#page:empty::before{display:none}
+.game .wash{opacity:var(--pg,1)}
+/* A case in the air, between its card and its game's page: drawn over the page, under the bar. The card it left shows nothing meanwhile, and the page's own case and game wait for it. */
+#fly{position:fixed;left:0;top:0;z-index:2;pointer-events:none}
+.box.gone canvas{visibility:hidden}.box.fled>:not(canvas){transition:opacity .16s!important}.box.bare>:not(canvas){opacity:0!important}
+#page.flown .intro .cover,#page.flown .loose{visibility:hidden}
+.loose{position:absolute;left:0;top:0;z-index:5;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px;will-change:transform}.loose.round{border-radius:50%}.loose.held{cursor:grabbing}.loose canvas{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5));animation:loose-shade .4s ease-out}@keyframes loose-shade{from{filter:drop-shadow(0 10px 14px rgba(0,0,0,0))}}
 /* hype: a line of numbers over a ten-step meter on top of the case, and the layer that opens around it while you hold */
 .rail:has(.hy){padding-top:38px}.all:has(.hy),.rail.open:has(.hy){row-gap:68px}.rail.open:has(.hy),.all:has(.hy){padding-top:26px}.rail.open:has(.hy){overflow:visible}
 .box:has(.hy) a{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.hyping .box a{touch-action:none}
@@ -245,7 +253,7 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 .pop svg{animation:pop .45s cubic-bezier(.3,1.8,.5,1)}@keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.3)}}
 .wait{background:linear-gradient(100deg,#15121C 40%,#241F2E 50%,#15121C 60%) 0 0/300% 100%;animation:shine 1.4s linear infinite}@keyframes shine{from{background-position:120% 0}to{background-position:-20% 0}}
 .card .wait{aspect-ratio:2/3;border-radius:3.8%/2.6%}.game .intro .cover.wait{aspect-ratio:.7;border-radius:10px;box-shadow:none}.wait.line{height:1em;border-radius:6px;margin:0}i.wait.line{display:inline-block;height:.78em}.rail.open.waiting{row-gap:68px;padding-top:26px}
-::view-transition-group(poster){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
 @media(hover:hover){.shots button:hover img{transform:scale(1.05)}}
 @media(max-width:760px){.intro{grid-template-columns:1fr;gap:22px}.intro .cover{width:min(56vw,230px)}.game{padding-top:92px}}
 /* My page: lists of real cases, and the sheet for one game */
@@ -279,14 +287,14 @@ html{touch-action:pan-x pan-y}
 .deck,.upper{display:none}
 .vt{--fill-t:0s}
 /* on wide screens the nav stays at the top while the page scrolls on beneath it. Once the page has moved, it floats on a plate of the same frosted glass as the bar on phones */
-@media(min-width:601px){body>header,.opening-now body>header{position:sticky;top:env(safe-area-inset-top,0px);z-index:48}.opening-now body>header{z-index:61}
+@media(min-width:601px){body>header{position:sticky;top:env(safe-area-inset-top,0px);z-index:48}
 body{padding-top:env(safe-area-inset-top,0px)}.lead{margin-top:calc(-84px - env(safe-area-inset-top,0px))}.game{margin-top:calc(-84px - env(safe-area-inset-top,0px));padding-top:calc(104px + env(safe-area-inset-top,0px))} /* installed on a wide screen the page runs under the status bar: the nav and the words step down, the pictures still reach the top */
 @media(max-width:760px){.game{padding-top:calc(92px + env(safe-area-inset-top,0px))}}
 body>header::before{content:"";position:absolute;inset:11px calc(var(--pad) - 20px);z-index:-1;border-radius:31px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7);opacity:0;transition:opacity .28s,background-color var(--fill-t,.25s);pointer-events:none}
 .down body>header::before{opacity:1}.vt body>header::before{background-color:rgba(26,22,35,.9)}}
 /* on phones the nav floats at the bottom, within reach of a thumb: three pieces of frosted glass, together in the middle, and the page scrolls on beneath them, down to the edge of the screen. --lift raises it above the keyboard */
 @media(max-width:600px){body{--low:max(12px,calc(env(safe-area-inset-bottom) - 8px));--dock:calc(54px + var(--low));padding-top:env(safe-area-inset-top);padding-bottom:calc(var(--dock) + 40px)}
-body>header,.opening-now body>header{position:fixed;inset:auto 0 var(--low);z-index:63;height:54px;gap:8px;justify-content:center;padding:0 12px;pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
+body>header{position:fixed;inset:auto 0 var(--low);z-index:63;height:54px;gap:8px;justify-content:center;padding:0 12px;pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
 body>header>*{pointer-events:auto}
 .tabs,.deck,.find,.themed .find{height:54px;border-radius:27px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7)}
 /* the tabs: only the page you are on shows its name; the other is just its icon */
@@ -315,7 +323,7 @@ body>header:has(.find:focus,.find:not(:placeholder-shown))>.upper{opacity:0;visi
 .deck .amp.bar{flex:none;gap:4px;height:44px;min-height:0;padding:0 4px;border-radius:22px;box-shadow:0 0 0 1px rgba(194,123,255,.55)}.deck .amp.bar .st{width:36px;height:36px}
 .deck .amp.bar .what{gap:0;font-size:0;letter-spacing:0}.deck .amp.bar .cells{display:none}.deck .amp.bar em{flex:none;min-width:36px;text-align:center}
 /* narrower phones: everything sits a little closer, and on the very smallest the search steps aside for hype */
-@media(max-width:400px){body>header,.opening-now body>header{gap:6px;padding:0 10px}.tabs{padding:0 4px}.deck{gap:5px;margin-left:-6px}.deck.on{padding:0 4px}body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{margin-left:-6px}
+@media(max-width:400px){body>header{gap:6px;padding:0 10px}.tabs{padding:0 4px}.deck{gap:5px;margin-left:-6px}.deck.on{padding:0 4px}body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{margin-left:-6px}
 .deck .amp.bar{gap:3px}.deck .amp.bar .st{width:33px;height:33px}.deck .amp.bar em{min-width:32px}}
 @media(max-width:330px){body>header:has(.deck.on) .find:placeholder-shown:not(:focus){flex-basis:0;min-width:0;margin-left:-6px;opacity:0;visibility:hidden}}
 .lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:12px;right:calc(var(--side) + 12px);z-index:64}.toast span{white-space:normal;text-wrap:balance} /* on phones the toast is at the top, clear of the buttons at the bottom and of the Duo's clock strip; a long one takes a second line instead of being cut */}
@@ -325,9 +333,10 @@ body>header:has(.find:focus,.find:not(:placeholder-shown))>.upper{opacity:0;visi
 <header><h1 class="sr">Hype’d</h1><a class="am" href="#/" aria-label="Hype’d, to Discover"><span style="font-variation-settings:'wdth' 60,'wght' 400">H</span><span style="font-variation-settings:'wdth' 80,'wght' 540">Y</span><span style="font-variation-settings:'wdth' 102,'wght' 680">P</span><span style="font-variation-settings:'wdth' 126,'wght' 800">E</span><svg viewBox="1 0 22 24" aria-hidden="true"><path d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span style="font-variation-settings:'wdth' 150,'wght' 900">D</span></a><button data-view="discover" aria-pressed="true"><svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true"><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-135)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-105)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-75)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-45)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(45)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(75)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(105)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(135)"/><path transform="translate(-15.6 -15.6) scale(1.3)" d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span>Discover</span></button><div class="deck" id="deck" role="group" aria-label="Hype for this game"></div><div class="upper" id="upper"></div><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
 <script>/* on phones the two tabs share one capsule of the floating bar */(() => { const h = document.querySelector('header'), t = document.createElement('div'), q = matchMedia('(max-width:600px)'), a = h.querySelector('[data-view=discover]'), b = h.querySelector('#who'), d = h.querySelector('#deck'); t.className = 'tabs'; const seat = () => { if (q.matches) { t.append(a, b); h.insertBefore(t, d); } else { h.insertBefore(a, d); h.append(b); t.remove(); } }; seat(); q.addEventListener('change', seat); })();</script>
 <div id="quick" popover aria-label="Preferences" role="dialog"></div>
-<section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
+<div id="home"><section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
 <main id="main"><p class="sr" role="status">Loading games</p><div class="rail" style="padding-top:40px"><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div></div></main>
-<footer class="note" id="credit" style="margin-top:56px" hidden>Game data from <a href="https://www.igdb.com" target="_blank" rel="noopener" style="color:inherit">IGDB.com</a>, Steam, Xbox and PlayStation.</footer>
+<footer class="note" id="credit" style="margin-top:56px" hidden>Game data from <a href="https://www.igdb.com" target="_blank" rel="noopener" style="color:inherit">IGDB.com</a>, Steam, Xbox and PlayStation.</footer></div>
+<div id="page"></div>
 <dialog id="zoom" aria-label="Screenshot"></dialog>
 <script>document.documentElement.classList.add('shelf')</script>
 <script src="/color.js"></script>
@@ -609,7 +618,7 @@ function picture(g, cls, src, fallback) { if (!src && !fallback) return null; co
 const caseFor = (g, kind) => ({ ps: ['PlayStation'], switch: ['Switch 2', 'Switch'] }[kind] || []).concat(setup.prefer || []).find((p) => g.platforms.includes(p) && iHave(p));
 // The same news and platforms as the stickers, as words under the cover.
 const newsText = (g) => g.off ? '-' + g.off + '%' : !g.date ? '' : left(g) > 0 ? left(g) + (left(g) === 1 ? ' day' : ' days') : left(g) === 0 ? 'Out today' : left(g) > -60 ? 'Out now' : '';
-let openAs = {};
+let openAs = {}; // the case of the card a game's page was opened from: { id, as, ps }
 // On your own lists a game comes in the case of the version you said you have: [the console, and for PlayStation the model].
 // `v` asks for one version's case, whatever you have: My page does, when it shows one console's games.
 const myCase = (g, v) => { const o = v ? [v] : lib[g.id]?.own || []; return o.length !== 1 ? null : PS.includes(o[0]) ? ['PlayStation', o[0]] : o[0] === 'PC' ? [COMPUTER.find((p) => g.platforms.includes(p)) || 'PC'] : [o[0]]; };
@@ -630,7 +639,7 @@ function card(g, kind, v) {
   const away = kind === 'hidden', hot = !away; // every game can be hyped, out or not. Only the ones you hid are left alone
   return el('article', { class: away ? 'card away' : 'card', style: slim ? '--wide:.874;--shape:.612' : null },
     el('div', { class: 'box', 'data-id': g.id, 'data-as': as, 'data-ps': ps, 'data-card': peg?.shop },
-      el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { [g.id]: as }; }, draggable: 'false', 'aria-label': g.title, ontouchmove: hot ? (e) => { if (window.hyping) e.preventDefault(); } : null }, g.title, picture(g, null, g.poster, g.wide)),
+      el('a', { href: '#/game/' + g.id, onclick: () => { openAs = { id: g.id, as, ps }; }, draggable: 'false', 'aria-label': g.title, ontouchmove: hot ? (e) => { if (window.hyping) e.preventDefault(); } : null }, g.title, picture(g, null, g.poster, g.wide)),
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
       kind === 'owned' ? null : el('button', { class: 'opts', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),
       hot ? el('button', { class: 'hy', 'data-hy': g.id }) : null,
@@ -726,9 +735,9 @@ function showSlide() {
 let spent = 0, last = performance.now(), over = false, drag = null;
 setInterval(() => {
   const t = performance.now(), dt = Math.min(t - last, touch ? 1500 : 400); last = t;
-  const box = $('#hero'), hold = over || document.hidden || box.contains(document.activeElement) && document.activeElement.matches(':focus-visible') || box.getBoundingClientRect().bottom < 120;
+  const box = $('#hero'), hold = over || document.hidden || !!route.game || box.contains(document.activeElement) && document.activeElement.matches(':focus-visible') || box.getBoundingClientRect().bottom < 120;
   box.classList.toggle('hold', hold);
-  if (clip?.getAttribute('src')) { const run = playing && !document.hidden && box.getBoundingClientRect().bottom > 120; if (run && clip.paused) clip.play().catch(() => {}); else if (!run && !clip.paused) clip.pause(); }
+  if (clip?.getAttribute('src')) { const run = playing && !document.hidden && !route.game && box.getBoundingClientRect().bottom > 120; if (run && clip.paused) clip.play().catch(() => {}); else if (!run && !clip.paused) clip.pause(); }
   if (!playing || hold || box.hidden || slides.length < 2) return;
   if ((spent += dt) >= HOLD) go(at + 1);
 }, touch ? 1000 : 200);
@@ -745,7 +754,7 @@ let route = parse();
 // A game as your setup shows it: one on the lists, one of yours, or one met outside them. A game on none of your consoles is found all the same, with its own.
 const known = (id) => { const b = beyond.get(id); if (!b) { const g = whole(id); return g ? fit(g, true) : undefined; } let f = fitted.get(id); if (!f) fitted.set(id, f = fit(b, true)); return f; };
 const lookup = (id) => [...everywhere(data), ...data.saved, ...data.hidden].find((g) => g.id === id) || known(id);
-const backButton = (home) => el('button', { class: 'back', onclick: () => { if (cameFrom) history.back(); else location.hash = home; } }, icon('M15 5l-7 7 7 7'), 'Back');
+const backButton = (home) => el('button', { class: 'back', onclick: () => goBack(home) }, icon('M15 5l-7 7 7 7'), 'Back');
 async function saveSetup(next, focus, quiet) {
   const r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(() => null);
   if (!r || !r.ok) { alert('That did not save. Check that the server is still running, then try again.'); return; }
@@ -888,18 +897,17 @@ function dock(g, acts) {
 }
 const lost = new Map(); // games the catalog was asked for and does not have ('gone'), or that did not load ('failed')
 function drawGame() {
-  drawHero([]);
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
   const g = lookup(route.game), back = backButton('#/');
   if (!g) { dock(null); const id = route.game, why = lost.get(id);
     // A game that is on no list may be in the search catalog. It is asked for once, with the outline of a game page in the meantime.
     if (stray(id) && !why) {
-      $('#main').replaceChildren(el('div', { class: 'game', 'aria-busy': 'true' }, back, el('p', { class: 'sr', role: 'status' }, 'Loading the game'),
+      $('#page').replaceChildren(el('div', { class: 'game', 'aria-busy': 'true' }, back, el('p', { class: 'sr', role: 'status' }, 'Loading the game'),
         el('div', { class: 'intro' }, el('div', { class: 'cover wait' }), el('div', {}, el('p', { class: 'wait line', style: 'width:11em' }), el('p', { class: 'wait line', style: 'width:min(15em,80%);height:2.1em;margin:.5em 0 .7em' }), el('p', { class: 'wait line', style: 'height:4.6em;max-width:46em' })))));
       gotCatalog().then((c) => c.need(id)).then((full) => { if (full) meet(full); else lost.set(id, 'gone'); }, () => lost.set(id, 'failed')).then(() => { if (route.game === id) draw(); });
       return;
     }
-    $('#main').replaceChildren(el('div', { class: 'game' }, back, ...(why === 'failed' ? [el('h2', { tabindex: '-1' }, 'This game did not load'), el('p', {}, 'Check your connection, then try again.'), el('button', { class: 'btn', style: 'margin-top:18px', onclick: () => { lost.delete(id); draw(); } }, 'Try again')]
+    $('#page').replaceChildren(el('div', { class: 'game' }, back, ...(why === 'failed' ? [el('h2', { tabindex: '-1' }, 'This game did not load'), el('p', {}, 'Check your connection, then try again.'), el('button', { class: 'btn', style: 'margin-top:18px', onclick: () => { lost.delete(id); draw(); } }, 'Try again')]
       : [el('h2', { tabindex: '-1' }, 'This game is not in the catalog'), el('p', {}, 'Try searching for it by name.')]))); return; }
   document.title = g.title + ' · Hype’d';
   const mineToo = data.owned.games.find((x) => x.id === g.id), dated = g.date && left(g) >= 0;
@@ -919,15 +927,15 @@ function drawGame() {
   fill(); sell(); refill = () => { if (facts.isConnected) fill(); };
   const near = dated ? data.upcoming.filter((x) => x.id !== g.id && x.date && left(x) >= 0).sort((a, b) => Math.abs(day(a) - day(g)) - Math.abs(day(b) - day(g))).slice(0, 8).sort((a, b) => a.date.localeCompare(b.date)) : [];
   const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = wire(stepper('amp bar', g.id));
-  $('#main').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
-    el('div', { class: 'intro' }, (() => { const as = openAs[g.id], peg = pegOf(g, as); return el('div', { class: 'cover', 'data-id': g.id, 'data-as': peg ? peg.as : as || caseFor(g), 'data-ps': peg?.ps, 'data-card': peg?.shop }, picture(g, 'c', g.poster, g.wide)); })(),
+  $('#page').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
+    el('div', { class: 'intro' }, (() => { const from = openAs.id === g.id ? openAs : {}, as = from.as, peg = pegOf(g, as, from.ps); return el('div', { class: 'cover', 'data-id': g.id, 'data-as': peg ? peg.as : as || caseFor(g), 'data-ps': peg ? peg.ps : from.ps, 'data-card': peg?.shop }, picture(g, 'c', g.poster, g.wide)); })(),
       el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off'] : dated ? clock(g, true) : [g.date ? 'Released on ' + nice(g) : mineToo ? 'In your Steam library' : /\d{4}/.test(g.dateText || '') ? 'Releasing in ' + g.dateText : 'No release date yet'])), title, about,
         el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
           keepButton(g, 'btn' + (mineToo ? ' line' : ''), 'keep'), amp,
           mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
     facts, more),
     ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
-  dock(g, $('#main .game .acts')); title.focus({ preventScroll: true }); tune();
+  dock(g, $('#page .game .acts')); title.focus({ preventScroll: true }); tune();
   const asked = route.key;
   detail(g.id).then((d) => {
     if (route.key !== asked) return;
@@ -956,27 +964,80 @@ history.scrollRestoration = 'manual';
 for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false }); // Safari on an iPhone zooms on a pinch whatever the page says, unless this stops it
 const spots = {}; let cameFrom = null, swapping = false, fills = 0;
 const flat = /^Apple/.test(navigator.vendor || ''); // Safari shows a page change as flat pictures of the page, and those leave the frosted glass out
-addEventListener('scroll', () => { if (!swapping) spots[route.key] = scrollY; document.documentElement.classList.toggle('down', scrollY > 40); }, { passive: true }); // `down`: on wide screens the nav floats once the page has moved
-addEventListener('hashchange', () => {
-  const next = parse(); if (next.key === route.key || !data) { route = next; return; }
-  const prev = route, inView = (n) => { const b = n.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; };
-  const boxFor = (id) => [...document.querySelectorAll('.box')].find((n) => n.dataset.id === id && inView(n));
-  if (!prev.game && next.game) { const b = boxFor(next.game); if (b) b.style.viewTransitionName = 'poster'; }
-  swapping = true; $('#zoom').close();
+// A game's page lies on top of the page it was opened from. That page stays underneath, parked where it was: going back draws nothing again,
+// and the game's case can be seen going back to its place (see "A game's page comes and goes" in shelf.js).
+// under: the page a game's page lies on. Its address, how far it was scrolled, what the bar and the title said, and whether anything has changed since it was drawn.
+// going: ends at once whatever is still bringing a page in or taking one away.
+let under = null, going = null;
+const paged = () => document.documentElement.classList.contains('paged');
+// The lists are held where they would be if the window were scrolled by y, whatever the window does from now on. Answers y, or less if the lists have become too short for it.
+function park(y = scrollY) {
+  const root = document.documentElement, ref = $('#main'), home = $('#home'); root.classList.remove('paged'); home.style.top = '';
+  const b = home.getBoundingClientRect(); y = Math.max(0, Math.min(y, b.bottom + scrollY + parseFloat(getComputedStyle(document.body).paddingBottom) - innerHeight));
+  const at = ref.getBoundingClientRect().top + scrollY - y; root.classList.add('paged'); home.style.top = '0px'; home.style.top = at - ref.getBoundingClientRect().top + 'px'; return y;
+}
+function unpark(y) { const p = $('#page'); document.documentElement.classList.remove('paged', 'paging'); $('#home').style.top = ''; p.replaceChildren(); p.className = ''; p.removeAttribute('style'); scrollTo(0, y); }
+// A page that leaves keeps its own colours until it is gone.
+const keepTheme = (id) => { const p = $('#page'), t = themes[id]; if (!t) return; p.classList.add('themed'); for (const k in t) p.style.setProperty('--' + k, t[k]); };
+// Plain ways in and out, for when no case can do it: the page fades in over the lists, or off them.
+function arrive(fresh) { // fresh: a game's page takes the place of another one, so only what is on it fades in
+  const root = document.documentElement, p = $('#page'), all = fresh ? [...p.children] : [p]; if (!fresh) root.classList.add('paging');
+  const runs = all.map((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })), end = going = () => { if (going !== end) return; going = null; runs.forEach((a) => a.cancel()); root.classList.remove('paging'); };
+  runs[0]?.finished.then(end, () => {});
+}
+function depart(done) {
+  const p = $('#page'); document.documentElement.classList.add('paging');
+  const run = p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }), end = going = () => { if (going !== end) return; going = null; done(); run.cancel(); };
+  run.finished.then(end, () => {});
+}
+addEventListener('scroll', () => { if (!swapping && (route.game || !paged())) spots[route.key] = scrollY; document.documentElement.classList.toggle('down', scrollY > 40); }, { passive: true }); // `down`: on wide screens the nav floats once the page has moved
+// seen: the browser has shown this change itself (a swipe back on an iPhone), so it is not shown a second time.
+let seen = false; addEventListener('popstate', (e) => { seen = !!e.hasUAVisualTransition; });
+function turn() {
+  const next = parse(), shown = seen; seen = false; if (next.key === route.key || !data) { route = next; return; }
+  const prev = route, cases = window.pages; $('#zoom').close(); going?.();
+  if (next.game) { // onto a game's page: from a list, which is parked under it, or from another game's page
+    swapping = true;
+    if (!prev.game) { under = { key: prev.key, y: scrollY, find, title: document.title, view, tabs: [...document.querySelectorAll('[data-view]')].map((b) => b.getAttribute('aria-pressed')), stale: false }; park(); }
+    route = next; cameFrom = prev.key; draw(); scrollTo(0, 0); swapping = false;
+    if (!calm.matches && !shown && !prev.game && cases?.enter(next.game)) return; // its case flies in and opens
+    cases?.drop(); if (calm.matches || shown) return;
+    return arrive(!!prev.game);
+  }
+  if (prev.game) { // off a game's page, back to the lists
+    const same = under?.key === next.key && under.find === find; let y = same ? under.y : next.list ? 0 : spots[next.key] || 0;
+    swapping = true; keepTheme(prev.game); route = next; cameFrom = prev.key;
+    if (same && !under.stale) { // the page underneath is as it was left: only the bar and the title change
+      themeFor(null); dock(null); document.title = under.title; view = under.view; document.querySelectorAll('[data-view]').forEach((b, i) => b.setAttribute('aria-pressed', under.tabs[i]));
+      const box = $('#find'); if (document.activeElement !== box) box.value = find;
+    } else { draw(); y = park(y); }
+    swapping = false;
+    const done = () => { under = null; swapping = true; unpark(y); swapping = false; if (next.list && !same) $('.page h2')?.focus({ preventScroll: true }); };
+    if (calm.matches || shown) { cases?.drop(); return done(); }
+    const end = same && cases?.leave(prev.game, () => { if (going === stop) going = null; done(); }), stop = end && (() => { going = null; end(); }); // its case goes back to its place
+    if (end) { going = stop; return; }
+    cases?.drop(); return depart(done);
+  }
+  swapping = true; under = null;
   let done = false;
   const change = () => {
     done = true;
-    route = next; cameFrom = prev.key; draw(); scrollTo(0, next.game || (next.list && !prev.game) ? 0 : spots[next.key] || 0);
-    if (next.list && !prev.game) $('.page h2')?.focus({ preventScroll: true });
-    if (prev.game && !next.game) { const b = boxFor(prev.game); if (b) b.style.viewTransitionName = 'poster'; }
+    route = next; cameFrom = prev.key; draw(); scrollTo(0, next.list ? 0 : spots[next.key] || 0);
+    if (next.list) $('.page h2')?.focus({ preventScroll: true });
     swapping = false;
   };
-  if (!document.startViewTransition || calm.matches || document.documentElement.classList.contains('opening-now')) return change();
+  if (!document.startViewTransition || calm.matches) return change();
   if (flat) { fills++; document.documentElement.classList.add('vt'); } // the bar's glass is filled in while the page is shown as pictures of itself
   const t = document.startViewTransition(change); window.arriving = t.finished.then(() => {}, () => {}); // cases wait for `arriving` before they are built or drawn
   setTimeout(() => { if (!done) t.skipTransition(); }, 400); t.ready.catch(() => {}); t.updateCallbackDone.catch((e) => console.error(e));
-  t.finished.finally(() => { if (flat && !--fills) document.documentElement.classList.remove('vt'); document.querySelectorAll('.box').forEach((n) => { n.style.viewTransitionName = ''; }); }).catch(() => {});
-});
+  t.finished.finally(() => { if (flat && !--fills) document.documentElement.classList.remove('vt'); }).catch(() => {});
+}
+addEventListener('hashchange', turn);
+// A case that is tapped opens its game's page at once, in the same breath as the tap: the address changes without waiting for the browser to say so.
+window.goTo = (href) => { history.pushState(null, '', href); turn(); };
+window.goBack = (home = '#/') => { if (cameFrom) history.back(); else location.hash = home; };
+// The page a game's page lies on, when Back leads to it: a case can only fly home to a card that is there.
+window.underneath = () => !!under && cameFrom === under.key && under.find === find;
 
 /* ---------- Card motion ---------- */
 const greeted = new Set();
@@ -987,32 +1048,22 @@ const watcher = new IntersectionObserver((list) => list.forEach((x) => {
 const greet = () => { if (!calm.matches) document.querySelectorAll('section.row').forEach((r) => { if (r.id === 'near' || !greeted.has(r.id)) watcher.observe(r); }); };
 let held = null;
 const letGo = () => { if (held) { held.classList.remove('held'); held.style.removeProperty('--rx'); held.style.removeProperty('--ry'); held = null; } };
-$('#main').addEventListener('pointermove', (e) => {
+for (const m of [$('#main'), $('#page')]) m.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || calm.matches || document.documentElement.classList.contains('shelf')) return;
   const b = e.target.closest('.box'); if (b !== held) { letGo(); held = b; b?.classList.add('held'); }
   if (!b) return;
   const r = b.parentElement.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / (r.width * 1.5);
   b.style.setProperty('--ry', (x - .5) * 20 + 'deg'); b.style.setProperty('--rx', (.5 - y) * 14 + 'deg'); b.style.setProperty('--mx', x * 100 + '%'); b.style.setProperty('--my', y * 100 + '%');
 });
-$('#main').addEventListener('pointerleave', letGo);
+for (const m of [$('#main'), $('#page')]) m.addEventListener('pointerleave', letGo);
 
-// The main page is kept while you look at a game, so going back does not build every card again.
-let shownMain = null, keptMain = null;
-const mainStamp = () => [data, setup, Object.keys(lib).map((id) => lib[id].digital ? id + '*' : id).join(), span()[0], new Date().toDateString()];
 function draw() {
-  if (shownMain) { keptMain = { stamp: shownMain, nodes: [...$('#main').children], rails: [...document.querySelectorAll('#main .rail')].map((r) => [r, r.scrollLeft]) }; shownMain = null; }
   themeFor(route.game ? lookup(route.game) : null);
   // On a phone the bar has room for the search box or for a game's own buttons, not both. On a game's page the box folds away, and what was typed
   // comes back with the answers when you go back.
   const box = $('#find'); if (document.activeElement !== box) box.value = route.game && phone.matches ? '' : find;
-  if (route.game) return drawGame();
+  if (route.game) { if (!paged()) park(); if (under && !swapping) under.stale = true; return drawGame(); } // (what changes while a game is looked at is drawn into the lists on the way back)
   dock(null); document.title = 'Hype’d'; view = route.view;
-  const plain = !find.trim() && !route.list && view === 'discover', now = plain && mainStamp();
-  if (plain && featured && keptMain?.stamp.every((x, i) => x === now[i])) {
-    drawHero(featured); document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
-    $('#main').replaceChildren(...keptMain.nodes); keptMain.rails.forEach(([r, x]) => { r.scrollLeft = x; }); shownMain = now; keptMain = null; return greet();
-  }
-  keptMain = plain ? null : keptMain;
   const fresh = new Map([...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
@@ -1039,7 +1090,7 @@ function draw() {
     out.push(rowOf(id, name, list));
   }
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
-  $('#main').replaceChildren(...out); if (plain) shownMain = now;
+  $('#main').replaceChildren(...out);
   document.querySelectorAll('.rail').forEach((r) => { r.scrollLeft = scroll[r.dataset.id] || 0; });
   greet();
 }

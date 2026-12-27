@@ -63,7 +63,7 @@ function tab(b) {
     if (!me) { if (live) you.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => you.remove(), () => you.remove()); else you.remove(); }
     else if (live) you.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); }
 }
-const tabs = () => { if (raw) document.querySelectorAll('#main .hy').forEach(tab); };
+const tabs = () => { if (raw) document.querySelectorAll('#main .hy, #page .hy').forEach(tab); };
 // `id`: the game you gave to just now, so its stickers can land the change. Left out when hype changed some other way (the crowd's count, another device of yours).
 const changed = (id) => { book = null; tabs(); dispatchEvent(Object.assign(new Event('hype'), { game: id })); };
 // From a dial: one tap gives one hype, and undoing takes it back. Answers what you have given now, or null when nothing changed.
@@ -139,7 +139,7 @@ function follow() {
 const watch = new ResizeObserver(() => follow());
 function seat(b) { // lay the layer over this case
   if (box && box !== b) { box.style.translate = box.style.rotate = box.style.scale = ''; sc = 1; px = py = vx = vy = vs = 0; } clearTimeout(ending); ghosts = []; rings = []; bits = []; boom = dip = -1; jy = jr = 0; js = 1;
-  if (box !== b) { watch.disconnect(); watch.observe(b); watch.observe(main); }
+  if (box !== b) { watch.disconnect(); watch.observe(b); watch.observe(b.closest('#page') || main); }
   box = b; id = b.dataset.id; lay(lie(b)); layer.hidden = false;
 }
 function begin() { // the numbers grow out of the tab, and the line of help takes the place of the title
@@ -298,8 +298,8 @@ function frame(t) {
 const run = () => { if (!raf && art) { last = performance.now() - 16; raf = requestAnimationFrame(frame); } };
 
 /* ---------- Tap opens the game, hold gives hype ---------- */
-const main = document.getElementById('main'), coverOf = (e) => { const b = e.target.closest?.('.box'); return b?.querySelector('.hy') && e.target.closest('.box a') ? b : null; };
-main.addEventListener('pointerdown', (e) => { const b = coverOf(e); if (!b || e.button || !e.isPrimary || document.documentElement.classList.contains('opening-now')) return; at = spot = [e.clientX, e.clientY]; start(b); });
+const main = document.getElementById('main'), mains = [main, document.getElementById('page')].filter(Boolean), onBoth = (...a) => mains.forEach((m) => m.addEventListener(...a)), coverOf = (e) => { const b = e.target.closest?.('.box'); return b?.querySelector('.hy') && e.target.closest('.box a') ? b : null; };
+onBoth('pointerdown', (e) => { const b = coverOf(e); if (!b || e.button || !e.isPrimary || document.documentElement.classList.contains('paging')) return; at = spot = [e.clientX, e.clientY]; start(b); });
 addEventListener('pointermove', (e) => { if (lull && e.pointerType === 'mouse' && pad.contains(e.target)) linger(); if (on && !keys) slide(e.clientX, e.clientY); if (at && down && !on && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) { at = null; stop(); } }, { passive: true });
 for (const x of ['pointerup', 'pointercancel', 'blur']) addEventListener(x, () => { at = null; if (x !== 'pointerup') zone = ''; if (!keys) stop(); });
 // A press that begins on one of the five buttons. From the keyboard a button acts once.
@@ -309,10 +309,10 @@ pad.addEventListener('contextmenu', (e) => e.preventDefault());
 layer.addEventListener('keydown', linger); layer.addEventListener('focusout', linger);
 document.addEventListener('pointerdown', (e) => { if (open && !on && !layer.contains(e.target) && !box.contains(e.target)) finish(0); }, true);
 // Lifting the finger after a hold, and every tap in hype mode, must not open the game page.
-main.addEventListener('click', (e) => { const b = e.target.closest?.('.box'); if (b && b === box && e.target.closest('a') && (open || performance.now() - block < 400)) { e.preventDefault(); e.stopPropagation(); } }, true);
-main.addEventListener('contextmenu', (e) => { if (down || (open && box.contains(e.target))) e.preventDefault(); });
-main.addEventListener('dragstart', (e) => { if (coverOf(e)) e.preventDefault(); });
-main.addEventListener('click', (e) => { const b = e.target.closest('.hy'); if (!b) return; if (e.detail === 0) { start(b.parentElement, true); stop(); } else ask(b); });
+onBoth('click', (e) => { const b = e.target.closest?.('.box'); if (b && b === box && e.target.closest('a') && (open || performance.now() - block < 400)) { e.preventDefault(); e.stopPropagation(); } }, true);
+onBoth('contextmenu', (e) => { if (down || (open && box.contains(e.target))) e.preventDefault(); });
+onBoth('dragstart', (e) => { if (coverOf(e)) e.preventDefault(); });
+onBoth('click', (e) => { const b = e.target.closest('.hy'); if (!b) return; if (e.detail === 0) { start(b.parentElement, true); stop(); } else ask(b); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) finish(0); });
 addEventListener('scroll', () => { if (!open || down) return; const b = box.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) finish(0, true); }, { passive: true });
 addEventListener('scroll', (e) => { if (open && e.target !== document && e.target.contains?.(box)) { stop(); finish(0, true); } }, { capture: true, passive: true });
@@ -323,8 +323,8 @@ addEventListener('hashchange', () => { if (open) { stop(); finish(0, true); } })
 const ask = (b) => { if (open) return; again(b, 'asks'); setTimeout(() => b.classList.remove('asks'), 2600); };
 const eye = new IntersectionObserver((l) => { const x = l.find((q) => q.isIntersecting); if (!x) return; eye.disconnect(); setTimeout(() => { if (x.target.isConnected && !Object.keys(store.mine).length) ask(x.target); hinted = true; }, 900); }, { threshold: 1, rootMargin: '0px 0px -30% 0px' });
 let hinted = Object.keys(store.mine).length > 0, watched = null;
-const look = () => { tabs(); if (hinted || watched?.isConnected) return; watched = main.querySelector('.hy'); if (watched) { eye.disconnect(); eye.observe(watched); } };
-new MutationObserver(look).observe(main, { childList: true, subtree: true }); look();
+const look = () => { tabs(); if (hinted || watched?.isConnected) return; watched = document.querySelector('#main .hy, #page .hy'); if (watched) { eye.disconnect(); eye.observe(watched); } };
+{ const w = new MutationObserver(look); mains.forEach((m) => w.observe(m, { childList: true, subtree: true })); } look();
 
 /* ---------- Shared counts, for people who are signed in ---------- */
 let cloud = null, line = Promise.resolve();
