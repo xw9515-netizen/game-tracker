@@ -466,7 +466,7 @@ const PEG = { w: 1.3, h: 1.3 / .7, d: .016, r: .045, head: .125, strip: .118, fo
 const FLUSH = { l: 0, r: 0, t: 0 }, STOCK = '#f7f6f2', SCRATCH = document.createElement('canvas').getContext('2d');
 // How each shop signs the foot of its card, in its own artwork (logos.svg). Nintendo's and Sony's are their whole logos, the bag with the name beside it:
 // [mark, how tall against the others, how far down it the line of the name runs, a second part]. The others are the shop's mark, with its name set beside it.
-const PEGSHOP = { 'Nintendo eShop': ['eshop', 1, .549], 'PlayStation Store': ['psstore', 1.3, .615, 'psstore-top'], 'Microsoft Store': ['msstore'], Steam: ['steam'], 'Epic Games Store': ['epic'], GOG: ['gog'] };
+const PEGSHOP = { 'Nintendo eShop': ['eshop', .88, .549], 'PlayStation Store': ['psstore', 1.14, .615, 'psstore-top'], 'Microsoft Store': ['msstore'], Steam: ['steam'], 'Epic Games Store': ['epic'], GOG: ['gog'] };
 const pegGeo = (w, h, d, r, [sw, sh, sy, bw, tw, bh]) => { const s = new T.Shape(), a = w / 2, b = h / 2, q = Math.PI / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -q, 0, false); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, q, false); s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, q, 2 * q, false); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, 2 * q, 3 * q, false);
   const o = new T.Path(), y = b - sy, e = sh / 2, c = sw / 2 - e, B = bw / 2, U = tw / 2, up = y + e, top = up + bh; o.moveTo(-c, y - e); o.lineTo(c, y - e); o.absarc(c, y, e, -q, q, false);
   o.lineTo(B, up); o.bezierCurveTo(B - (B - U) * .55, up, U + (B - U) * .3, top, U * .5, top); o.lineTo(-U * .5, top); o.bezierCurveTo(-U - (B - U) * .3, top, -B + (B - U) * .55, up, -B, up); // the rise: up its right side, along its top, down its left
@@ -493,7 +493,7 @@ const pegFront = (art, g, k, look, m, q, shop, price, dyed) => { const W = 1000,
     x.fillStyle = tone; x.fillRect(0, hd, W, st); x.fillRect(0, h - ft, W, ft + 1);
     // the console's logo and its model, in the middle of the band: laid out once unseen to learn how wide they are together
     const z = st * .56, mark = m[look], gap = z * .27, lay = (y, l) => { y.textBaseline = 'middle'; const a = stamp(y, mark, l, hd + (st - z) / 2, z, '#fff'), end = words(y, m, k, l + a + gap, hd + st / 2, z, '#fff'); return end > l + a + gap ? end - l : a; };
-    lay(x, (W - lay(SCRATCH, 0)) / 2); pegShop(x, m, shop, 42, h - ft / 2, ft * .56); }); };
+    lay(x, (W - lay(SCRATCH, 0)) / 2); pegShop(x, m, shop, 42, h - ft / 2, ft * .5); }); };
 // The back: the game's name, the strip you scratch to find the code, and where to enter it.
 const pegBack = (g, k, m, shop) => { const W = 1000, h = Math.round(W * k.h / k.w), hd = Math.round(h * k.head), ft = Math.round(h * k.foot);
   return sheet(W, h, (x) => { x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = STOCK; x.fillRect(0, 0, W, h); x.fillStyle = k.tone; x.fillRect(0, hd, W, 14); x.fillRect(0, h - ft, W, ft + 1);
@@ -504,7 +504,7 @@ const pegBack = (g, k, m, shop) => { const W = 1000, h = Math.round(W * k.h / k.
     x.fillStyle = '#17161b'; x.font = '600 34px "Instrument Sans"'; x.fillText('Scratch, then enter the code in ' + (PEGSHOP[shop] ? (/^(Steam|GOG)$/.test(shop) ? '' : 'the ') + shop : 'the shop') + '.', 60, y, W - 120);
     // a bar code down by the foot, its bars taken from the game's own number
     let n = [...String(g.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), bx = 60; const by = h - ft - 60 - 130; x.fillStyle = '#17161b'; while (bx < 420) { n = (n * 1103515245 + 12345) >>> 0; const w2 = 3 + (n >>> 28) % 4 * 3; x.fillRect(bx, by, w2, 130); n = (n * 1103515245 + 12345) >>> 0; bx += w2 + 4 + (n >>> 28) % 3 * 4; }
-    pegShop(x, m, shop, 42, h - ft / 2, ft * .56); }); };
+    pegShop(x, m, shop, 42, h - ft / 2, ft * .5); }); };
 // ---- The spine, printed like the real sleeves ----
 // Switch 2: a red block with the little symbol and its 2, then the game's art with the title on it. PS5: a white block with the symbol and PS5
 // on its side (PS4: blue). Series X|S and PC: a dark block. Switch: red all the way down. A game on several consoles: just the art and the title.
@@ -588,6 +588,8 @@ export const spineOf = (g, k, solo, m, pics, line, dyed, pale = 0) => { const W 
   if (onLight) { x.shadowColor = 'rgba(255,255,255,.85)'; x.shadowBlur = 12; t.put(); } // light comes up round dark lettering
   else if (!flat) { x.shadowColor = `rgba(0,0,0,${.6 + .3 * light})`; x.shadowBlur = 10 + 6 * light; for (let i = Math.round(light * 2); i > 0; i--) t.put(); } // drawn again, the shadow builds up under the letters
   t.put(); x.restore(); }); };
+// Lets whatever else is waiting go first: a frame that is due, a touch. (A message arrives as soon as it can, where a timer would wait some ms more each time.)
+const pause = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); });
 const textureOf = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.03 }) {
@@ -607,6 +609,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
 
   const halves = {}; // case shapes, shared by every box of the same size
   async function build(g, kind, platform, first = [], q = 1) {
+    // The case that opens is built while it is already flying to its page. Each of its pictures takes a few ms to print, and all of them in one go would hold the flight up for that long.
+    // So the browser gets a turn between one and the next, to draw a frame if one is due.
+    const breath = kind === 'spread' ? pause : () => {};
     // A closed case that is never turned round shows neither its back, nor its spine, nor the wide picture printed inside, so that picture is not fetched for it.
     // A case that is drawn small, on a shelf or in the lists sheet, takes a lighter copy of it: the same picture, framed the same, so its spine gets the same band as the big case on the game's page.
     const lean = kind === 'still' && !first.back && !first.loose && !first.turn && !first.spine, big = g.hero || g.wide, far0 = kind !== 'still' || first.back || !big ? big : big.replace('/t_1080p/', '/t_720p/').replace(/([?&]w=)1920\b/, '$11280');
@@ -648,6 +653,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       let dyeHead = null, dyeSpine = null, dyeArt = null; // all are printed the first time the case is dyed: most cases never are
       const half2 = peg ? null : halves[[bw, bh, bd].map((v) => v.toFixed(3)).join('/')] ||= slab(bw, bh, bd / 2), look2 = solo && LOOK[solo][2], pg = peg && pegGeo(bw, bh, bd, k.r, k.slot); if (pg) geos.push(pg.body, pg.face);
       const print = peg ? pegFront(art, g, k, look2, m, q, peg.shop, peg.price) : solo ? realFront(art, g, k, look2, m, q) : sheet(Math.round(1000 * q), Math.round(1000 * q * (bh - .055) / (bw - .055)), (x, w, h) => { if (art) cover(x, art, 0, 0, w, h); else plain(x, g.title, 0, 0, w, h); });
+      await breath(); // (the front is printed)
       const flat = (map, w, h, o) => { const geo = new T.PlaneGeometry(w, h); geos.push(geo); return mesh(geo, mat(new T.MeshBasicMaterial({ map, toneMapped: false, ...o })), 0, 0, 0, false); };
       const page = (map, w, h, o) => { const p = flat(map, w, h, o); p.geometry = leaf(w, h); geos.push(p.geometry); return p; };
       const faces = () => { const e = k.edge, fw = bw - e.l - e.r, fh = bh - e.t * 2, a = peg ? Object.assign(flat(print, fw, fh), { geometry: pg.face }) : page(print, fw, fh), b = mesh(a.geometry, sheen, (e.l - e.r) / 2, 0, bd / 2 + .0022, false); a.position.set((e.l - e.r) / 2, 0, bd / 2 + .0012); a.renderOrder = 1; b.renderOrder = 2;
@@ -656,6 +662,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         dyeArt = () => { dyeArt = null; const c = mesh(a.geometry, over(textureOf(inLight(print.image))), 0, 0, .0002, false); c.renderOrder = 1.2; a.add(c); };
         return [a, b]; };
       const spGeo = peg ? null : new T.PlaneGeometry(bd - .03, bh - .055), sp = peg ? null : mesh(spGeo, mat(gloss(textureOf(spineOf(g, k, solo, m, [wide, img], line)))), -bw / 2 - .0012, 0, 0, false); if (sp) { geos.push(spGeo); sp.rotation.y = -Math.PI / 2; sp.renderOrder = 1; }
+      await breath(); // (the spine)
       // The same spine with its block in purple and its art in that light lies over it. It is printed the first time the case is dyed, and only where the spine is seen. A PS5's block is white paper and stays.
       if (first.spine && !peg) dyeSpine = () => { dyeSpine = null; const p = mesh(spGeo, over(textureOf(spineOf(g, k, solo, m, [wide, img], line, solo && !(solo === 'PlayStation' && k.paper === REAL.PlayStation.paper) ? INKED : null, WASH)), {}), 0, 0, .0004, false); p.renderOrder = 1.5; sp.add(p); };
       const makeDisc = (how) => { const q = new T.Group(), still = new T.Group(), R = .59, ring = (a, b, material, z, seg = 128) => { const geo = new T.RingGeometry(a, b, seg); geos.push(geo); return mesh(geo, material, 0, 0, z, false); };
@@ -677,12 +684,14 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         const f = Math.min(1, bh / 1.75), seats = []; if (hasDisc) seats.push(cards.length ? { x: -.06, y: top - .105 - .59 * .8 * f, k: .8 * f } : { x: 0, y: 0, k: Math.min(.98, (bh - .1) / 1.18) }); cards.forEach((p) => seats.push(hasDisc ? { x: .3, y: -bh / 2 + .105 + .43 * .68 * f, k: .68 * f, card: p } : { x: 0, y: 0, k: 1.15 * f, card: p }));
         const part = (from, w, more) => sheet(Math.round(w * U), Math.round(ph * U), (x, a, b) => { cover(x, src, -from * U, 0, full * U, b, .25); x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, a, b); x.globalCompositeOperation = 'source-over'; const l = x.createLinearGradient(0, 0, a, b); l.addColorStop(0, 'rgba(255,255,255,.16)'); l.addColorStop(.35, 'rgba(255,255,255,0)'); l.addColorStop(1, 'rgba(0,0,0,.2)'); x.fillStyle = l; x.fillRect(0, 0, a, b); more?.(x, a, b); });
         const pw = bw - .055, right = part(full - pw, pw, (x, a, b) => seats.forEach((q) => { const cx = a / 2 + q.x * U, cy = b / 2 - q.y * U; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 34; x.shadowOffsetY = 12; x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); if (q.card) x.roundRect(cx - .3 * q.k * U, cy - .43 * q.k * U, .6 * q.k * U, .86 * q.k * U, 40 * q.k); else x.arc(cx, cy, .6 * q.k * U, 0, 7); x.fill(); x.restore(); }));
+        await breath(); // (the tray's half of the picture inside)
         const h1 = new T.Group(), h2 = new T.Group(), lid = new T.Group(), a = page(part(0, pw), pw, ph), b = flat(part(pw + .0275, gap), bd, ph), c = page(right, pw, ph), wh = bh - ROUND * 2, wallGeo = new T.BoxGeometry(.012, wh, bd); geos.push(wallGeo); { const g2 = b.geometry, u = g2.attributes.uv; g2.scale(1, wh / ph, 1); for (let i = 0; i < u.count; i++) u.setY(i, .5 + (u.getY(i) - .5) * wh / ph); }
         h1.position.set(-bw / 2, 0, -bd / 2); h2.position.set(0, 0, bd); lid.position.set(bw / 2, 0, -bd / 2); h1.add(h2); h2.add(lid); const wall = mesh(wallGeo, shell, .006, 0, bd / 2); sp.position.set(-.0012, 0, bd / 2); b.position.set(.0135, 0, bd / 2); b.rotation.y = Math.PI / 2; const spine = new T.Group(); spine.add(sp, wall, b); h1.add(spine); // as deep as the case when closed, drawn in to a narrow hinge as it opens
         a.rotation.y = Math.PI; a.position.z = -.0015; lid.add(mesh(half2, shell, 0, 0, bd / 4), ...faces(), a); c.position.z = .0015; const rear = mesh(half2, shell, 0, 0, -bd / 4); inner.add(rear, h1, c); holder = lid;
         // The game lies in the tray and can leave it. Each piece has its seat there, and is drawn wherever `float` puts it between that seat and a place in the window.
         // The pieces are kept apart from the case, at the depth of the tray: the lid covers them as a lid would, and a case that turns does not take them along once they are out.
         const afloat = new T.Group(), seated = seats.map((q) => { const node = q.card ? makeCard([q.card]) : makeDisc('plain'), seat = new T.Object3D(); seat.position.set(q.x, q.y, .03); inner.add(seat); afloat.add(node); return { node, seat, k: q.k }; });
+        await breath(); // (the game itself)
         const deepAt = (open) => bd + (gap - bd) * open * open * (3 - 2 * open);
         pose = (out, open = 0) => { const deep = deepAt(open); spine.scale.z = deep / bd; h2.position.z = deep; h1.rotation.y = h2.rotation.y = -open * Math.PI / 2; inner.position.x = open * (bw + gap) / 2; a.visible = b.visible = c.visible = open > .004; };
         const at = new T.Vector3();
@@ -694,8 +703,10 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
             n.rotation.set(0, angle * (1 - e), 0); const turn = e ? f.rot * e : 0; if (n.userData.turn) n.userData.turn(turn); else n.rotation.z = turn; n.scale.setScalar(k); }),
           // Where the outer edge of the lid is, halfway up, for a case that faces straight ahead.
           rim: (open) => { const t = open * Math.PI / 2, deep = deepAt(open), z = -bd / 4; return { x: open * (bw + gap) / 2 - bw / 2 + bw * Math.cos(2 * t) - z * Math.sin(2 * t) - deep * Math.sin(t), y: (bh - H) / 2, z: bw * Math.sin(2 * t) + z * Math.cos(2 * t) + deep * Math.cos(t) - bd / 2 }; } };
+        await breath();
         if (first.back) back = lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); // the case that opens is also the one that stands on the game's page, to be turned round
       }
+      await breath();
       if (first.loose && !peg) { // the disc and cards on their own, for the game page
         const own3 = list.filter((p) => mine.includes(p)), some = own3.length ? own3 : list; extra.loose = [];
         const wrap = (node, w, h, name) => { const t = new T.Group(); t.add(node); extra.loose.push({ t, node, w, h, name }); };
@@ -926,7 +937,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   // The same box, drawn over the whole window. `view` is where a card's own canvas would sit, so it starts exactly in place.
   // loose: where the game is, for a case whose game can leave its tray (see `float`). sharp: the most pixels drawn for each one on the page.
   function stage(canvas, item, { angle = 0, out = 0, open = 0, lift = 0, view, ground = 0, sharp = 1.5, loose }) {
-    const q = Math.min(devicePixelRatio, sharp), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const q = Math.min(devicePixelRatio, sharp, Math.max(1, Math.sqrt(2.6e6 / (innerWidth * innerHeight)))), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } // (on a big window it is drawn a little less sharp while it moves: every frame of it is the whole window)
     const { group, afloat } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1); item.pose(out, open); item.float?.(view, angle, open, loose);
     cam.setViewOffset(view.w, view.w / ratio, -view.x, -view.y, innerWidth, innerHeight); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0)); scene.add(group); if (afloat) scene.add(afloat); item.aim?.(cam); const put = shoot(w, h, cam, canvas); scene.remove(group); if (afloat) scene.remove(afloat); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix(); put();
   }
@@ -952,6 +963,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   // The programs a case still needs are built before it is first drawn, in the background where the browser can do that. Drawing it straight away would wait for them with everything else at a standstill.
   const apart = r.extensions.has('KHR_parallel_shader_compile'), ready = (item) => apart && item?.group ? r.compileAsync(item.group, cam, scene).then(() => {}, () => {}) : Promise.resolve();
   // Its pictures are handed to the graphics chip ahead of time too, so the first frame of a case that flies does not wait for them.
-  const warm = (item) => { try { for (const x of item?.own || []) for (const k of ['map', 'bumpMap', 'alphaMap']) if (x[k]?.image) r.initTexture(x[k]); } catch { /* they are sent when it is first drawn */ } };
-  return { lost, end, build, paint, stage, spot, frame, turned, loose, free, ready, warm };
+  // One at a time, with a turn for the browser between them: sent all at once they held everything up for as long as the lot took.
+  const warm = async (item) => { const sent = new Set(); try { for (const x of item?.own || []) for (const k of ['map', 'bumpMap', 'alphaMap']) { const t = x[k]; if (!t?.image || sent.has(t)) continue; sent.add(t); r.initTexture(t); await pause(); } } catch { /* they are sent when it is first drawn */ } };
+  // The surface is made big enough for a case in the air ahead of time (see `stage`), so the first one to fly does not wait for that.
+  const fit = () => { try { const q = Math.min(devicePixelRatio, 1.5, Math.max(1, Math.sqrt(2.6e6 / (innerWidth * innerHeight)))), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (room.x < w || room.y < h) { room.set(Math.max(room.x, w), Math.max(room.y, h)); r.setSize(room.x, room.y, false); } } catch { /* it grows when it has to */ } };
+  return { lost, end, build, paint, stage, spot, frame, turned, loose, free, ready, warm, fit };
 }

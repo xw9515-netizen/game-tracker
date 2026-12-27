@@ -40,7 +40,7 @@ h1,h2,h3,p{margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header{position:relative;z-index:2;display:flex;gap:28px;align-items:center;padding:20px var(--pad);height:84px}
 header button{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-size:18px;font-weight:600;color:#A9A0B8;white-space:nowrap;transition:color .2s}header button:is(:hover,[aria-pressed=true]){color:#FBF5FF}
-header button svg{width:22px;height:22px;flex:none}#who .pl.in{width:28px;height:28px}
+header button svg{width:22px;height:22px;flex:none}header>.bk{display:none}#who .pl.in{width:28px;height:28px}
 .find{flex:1;min-width:0;min-height:44px;padding:0 16px 0 44px;border:0;border-radius:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E9E4F0' stroke-width='2.200' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.500'/%3E%3Cpath d='M16 16l4.500 4.500'/%3E%3C/svg%3E") 15px 50%/20px no-repeat rgba(58,51,70,.94);transition:background-color .15s}.find:hover,.find:focus{background-color:rgba(80,71,96,.9)}.find::placeholder{color:#E9E4F0;opacity:1}
 .lead{position:relative;margin-top:-84px;height:clamp(500px,46vw,680px);display:flex;align-items:flex-end;padding:0 var(--pad) 12px;overflow:hidden}
 .lead[hidden]{display:none}
@@ -102,15 +102,15 @@ section.row{margin-top:60px}
 @media(prefers-reduced-motion:reduce){.lead .art{transition:none}.lead.play .dots [aria-current] i::after{animation:none}}
 /* game page */
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;margin-bottom:14px}
-.game{position:relative;margin-top:-84px;padding:104px var(--pad) 0}
+.game{position:relative;padding:104px var(--pad) 0}
 .game .wash{position:absolute;inset:0 0 auto;height:min(78vh,720px);overflow:hidden;z-index:-1}
 .game .wash img{width:100%;height:calc(100% - 3px);object-fit:cover;object-position:50% 25%}
 .game .wash::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(0deg,var(--bg),rgba(8,7,11,.86) 45%,rgba(8,7,11,.62))}
-.intro{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}
+.intro{position:relative;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}.intro>.cover.was{position:absolute;margin:0;pointer-events:none}
 .intro .cover{aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#17141F;box-shadow:0 30px 60px -20px #000}
 .intro .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .intro h2{font:800 calc(clamp(34px,4.6vw,64px)*var(--fit,1))/.96 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance;margin:8px 0 14px;overflow-wrap:anywhere}.intro h2:focus{outline:none}
-.intro .about{font-size:18px;line-height:1.55;max-width:38em;color:#DDD7E6;min-height:3.1em}
+.intro .about{font-size:18px;line-height:1.55;max-width:38em;color:#DDD7E6;min-height:3.1em}.intro .about.wait{min-height:6.2em;border-radius:8px}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
 .btn{text-decoration:none;transition:transform .15s,background-color .2s}.btn:active{transform:scale(.96)}.btn.line{background:rgba(8,7,11,.5);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}@media(hover:hover){.btn:hover{background:#A03DFF}.btn.line:hover{background:rgba(255,255,255,.14)}}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:22px 28px;margin:44px 0 0}
@@ -155,11 +155,11 @@ body{transition:background-color .6s}
 .themed .game .wash::after{background:linear-gradient(0deg,var(--bg),color-mix(in oklab,var(--bg) 84%,transparent) 45%,color-mix(in oklab,var(--bg) 50%,transparent))}
 .themed .game .btn{background:var(--accent);color:var(--on)}.themed .game .btn.line{background:color-mix(in oklab,var(--bg) 60%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 65%,transparent)}
 @media(hover:hover){.themed .game .btn:hover{background:color-mix(in oklab,var(--accent) 88%,#FBF5FF)}.themed .game .btn.line:hover{background:color-mix(in oklab,var(--accent) 22%,var(--bg))}}
-.themed .intro .when,.themed .back svg,.themed #page .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
+.themed .intro .when,.themed .back svg,#page.themed .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
 .themed .facts{background:var(--panel);border-radius:14px;padding:24px 26px}.themed .facts .svc span{background:var(--second);color:var(--on2)}
 .themed .find{background-color:color-mix(in oklab,var(--accent) 24%,var(--bg))}.themed .find:is(:hover,:focus){background-color:color-mix(in oklab,var(--accent) 34%,var(--bg))}
-.themed #page .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .trailer{accent-color:var(--accent)}
-.themed #zoom button{background:var(--panel);color:var(--accent)}
+#page.themed .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .trailer{accent-color:var(--accent)}
+#zoom.themed button{background:var(--panel);color:var(--accent)}
 .game .btn,.facts{transition:background-color .6s,color .3s,box-shadow .3s,transform .15s}
 /* covers as real boxes; shelf.js draws them, and without it the flat covers stay */
 .shelf{--card:clamp(158px,14.4vw,216px)}
@@ -172,14 +172,17 @@ body{transition:background-color .6s}
 .box.real img,.cover.real img{visibility:hidden}.box.real a{color:transparent}.box.real .off,.box.real .svc{opacity:0}.shelf .box .svc{right:42%}.box .svc,.box .off,.box .save{z-index:1}
 .shelf .card .logos{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.shelf .card{position:relative}
 .shelf .intro .cover{position:relative;aspect-ratio:var(--boxr);overflow:visible;background:none;box-shadow:none}.shelf .card .wait{aspect-ratio:.68}
-#main,#page{overflow-x:clip}.intro>div:last-child{position:relative;z-index:1}
+#main{overflow-x:clip}.intro>div:last-child{position:relative;z-index:1}
 /* a box opening into its page, and the disc and cards you can throw around there */
-/* A game's page lies on top of the page it was opened from, which stays underneath, parked where it was. `paging`: one of them is coming or going, so both are seen. */
-#home{background:var(--bg)}.themed #home{--bg:#08070B;--ink:#FBF5FF;--soft:#A9A0B8}
-.paged #home{position:fixed;left:0;right:0;min-height:100lvh}.paged:not(.paging) #home{visibility:hidden}
-#page{position:relative;z-index:1}.paged #page{min-height:100lvh}
-#page::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--bg);opacity:var(--pg,1);transition:background-color .6s}#page:empty::before{display:none}
-.game .wash{opacity:var(--pg,1)}
+/* A game's page lies on top of the page it was opened from, in a layer of its own that scrolls by itself. The page underneath is left exactly as it is: nothing in it is moved, hidden, laid out or styled again,
+   so it cannot jump, and going back to it costs nothing. #veil is the page's ground, which covers the list (a little more than the window, so no edge of the list ever shows). */
+#home{isolation:isolate} /* whatever stands in front within the list (the hero's logo and buttons) stays under a page that covers it */
+#veil,#page{position:fixed;z-index:1;display:none}.paged :is(#veil,#page){display:block}
+#veil{inset:-120px 0;background:var(--bg);transition:background-color .6s;pointer-events:none}
+#page{inset:0;overflow:hidden auto;overscroll-behavior:contain;color:var(--ink)}
+#page::before{content:"";float:left;width:0;height:calc(100% + 1px)} /* it can always be scrolled, if only by a hair: a layer that cannot hands the scroll on to the list under it */
+#page::after{content:"";display:block;clear:both;height:72px} /* room for the bar under the last thing on it */
+body>header.themed{color:var(--ink)}
 /* A case in the air, between its card and its game's page: drawn over the page, under the bar. The card it left shows nothing meanwhile, and the page's own case and game wait for it. */
 #fly{position:fixed;left:0;top:0;z-index:2;pointer-events:none}
 .box.gone canvas{visibility:hidden}.box.fled>:not(canvas){transition:opacity .16s!important}.box.bare>:not(canvas){opacity:0!important}
@@ -307,16 +310,18 @@ html{touch-action:pan-x pan-y}
 .deck,.upper{display:none}
 .vt{--fill-t:0s}
 /* on wide screens the nav stays at the top while the page scrolls on beneath it. Once the page has moved, it floats on a plate of the same frosted glass as the bar on phones */
-@media(min-width:601px){body>header{position:sticky;top:env(safe-area-inset-top,0px);z-index:48}
-body{padding-top:env(safe-area-inset-top,0px)}.lead{margin-top:calc(-84px - env(safe-area-inset-top,0px))}.game{margin-top:calc(-84px - env(safe-area-inset-top,0px));padding-top:calc(104px + env(safe-area-inset-top,0px))} /* installed on a wide screen the page runs under the status bar: the nav and the words step down, the pictures still reach the top */
-@media(max-width:760px){.game{padding-top:calc(92px + env(safe-area-inset-top,0px))}}
+/* --top: how far the page runs under a status bar on a wide screen. That is only so where it is installed; in a browser's tab the browser has the top of the screen, and what it reports there is left out (one reported a status bar's height while the page began below its own bar, which left a gap over the nav) */
+@media(min-width:601px){:root{--top:0px}@media(display-mode:standalone),(display-mode:fullscreen){:root{--top:env(safe-area-inset-top,0px)}}
+body>header{position:sticky;top:var(--top);z-index:48}
+body{padding-top:var(--top)}.lead{margin-top:calc(-84px - var(--top))}.game{padding-top:calc(104px + var(--top))} /* installed on a wide screen the page runs under the status bar: the nav and the words step down, the pictures still reach the top */
+@media(max-width:760px){.game{padding-top:calc(92px + var(--top))}}
 body>header::before{content:"";position:absolute;inset:11px calc(var(--pad) - 20px);z-index:-1;border-radius:31px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7);opacity:0;transition:opacity .28s,background-color var(--fill-t,.25s);pointer-events:none}
 .down body>header::before{opacity:1}.vt body>header::before{background-color:rgba(26,22,35,.9)}}
 /* on phones the nav floats at the bottom, within reach of a thumb: three pieces of frosted glass, together in the middle, and the page scrolls on beneath them, down to the edge of the screen. --lift raises it above the keyboard */
 @media(max-width:600px){body{--low:max(12px,calc(env(safe-area-inset-bottom) - 8px));--dock:calc(54px + var(--low));padding-top:env(safe-area-inset-top);padding-bottom:calc(var(--dock) + 40px)}
 body>header{position:fixed;inset:auto 0 var(--low);z-index:63;height:54px;gap:8px;justify-content:center;padding:0 12px;pointer-events:none;transform:translateY(calc(-1*var(--lift,0px)))}
 body>header>*{pointer-events:auto}
-.tabs,.deck,.find,.themed .find{height:54px;border-radius:27px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7)}
+.tabs,.deck,.find,.themed .find,header>.bk{height:54px;border-radius:27px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7)}
 /* the tabs: only the page you are on shows its name; the other is just its icon */
 .tabs{display:flex;align-items:center;flex:none;padding:0 5px}
 .tabs button{justify-content:center;gap:0;min-width:44px;padding:0 10px;font-size:16px;color:#D6D0DF}.tabs button svg{width:24px;height:24px}.tabs .dial rect{fill:rgba(251,245,255,.3)}.tabs .dial rect.on,.tabs .dial path{fill:#D8B4FF}.tabs button[aria-pressed=false] .dial{opacity:.86}
@@ -328,7 +333,7 @@ body>header>*{pointer-events:auto}
 .find:is(:hover,:focus),.themed .find:is(:hover,:focus){background-color:rgba(46,39,60,.62)}.find:focus-visible{outline:0;box-shadow:inset 0 0 0 1.5px rgba(251,245,255,.5),0 10px 26px -10px rgba(0,0,0,.7)}
 body>header:has(.find:focus,.find:not(:placeholder-shown)) .tabs button span{max-width:0;margin:0;opacity:0}
 /* while one page changes into the next, the browser shows pictures of both, and on an iPhone those pictures leave the frosting out. For that moment the glass is filled in, so the bar does not flash clear. The fill arrives at once and eases off after (--fill-t) */
-.tabs{transition:background-color var(--fill-t,.25s)}.vt :is(.tabs,.deck,.find,.themed .find:is(:hover,:focus)),.vt .upper .dk-keep:not([data-on=true]){background-color:rgba(26,22,35,.9)}
+.tabs{transition:background-color var(--fill-t,.25s)}.vt :is(.tabs,.deck,.find,.bk,.themed .find:is(:hover,:focus)),.vt .upper .dk-keep:not([data-on=true]){background-color:rgba(26,22,35,.9)}
 /* a game's own buttons join the bar while its page is open and the ones on the page are out of sight: hype in the bar, and the add button floating over the bar's right end */
 .deck{order:2;display:flex;align-items:center;gap:6px;flex:none;max-width:0;margin-left:-8px;padding:0;overflow:hidden;opacity:0;visibility:hidden;white-space:nowrap;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .2s,visibility 0s .34s,background-color var(--fill-t,.25s)}
 .deck.on{max-width:220px;margin-left:0;padding:0 5px;opacity:1;visibility:visible;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .24s .08s,visibility 0s,background-color var(--fill-t,.25s)}
@@ -342,20 +347,33 @@ body>header:has(.find:focus,.find:not(:placeholder-shown))>.upper{opacity:0;visi
 .upper .dk-keep:active{scale:.95}.upper .dk-keep[data-on=true]{background-color:#FBF5FF;color:#08070B;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 10px 26px -10px rgba(0,0,0,.7)}.upper .dk-keep svg{width:20px;height:20px}.upper .dk-keep .ed svg{width:15px;height:15px}.upper .dk-keep[data-on=true]{padding-right:16px}
 .deck .amp.bar{flex:none;gap:4px;height:44px;min-height:0;padding:0 4px;border-radius:22px;box-shadow:0 0 0 1px rgba(194,123,255,.55)}.deck .amp.bar .st{width:36px;height:36px}
 .deck .amp.bar .what{gap:0;font-size:0;letter-spacing:0}.deck .amp.bar .cells{display:none}.deck .amp.bar em{flex:none;min-width:36px;text-align:center}
+/* the way back is in the bar too, within reach of a thumb, wherever a page has one: a game's page, a list's. It comes and goes like hype does, and the Back at the top of those pages is left out */
+header>.bk{display:inline-flex;flex:none;justify-content:center;gap:0;min-width:0;max-width:0;margin-right:-8px;padding:0;overflow:hidden;font-size:16px;color:#D6D0DF;opacity:0;visibility:hidden;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .2s,visibility 0s .34s,background-color var(--fill-t,.25s),scale .15s}
+header>.bk.on{max-width:120px;margin-right:0;padding:0 14px 0 10px;opacity:1;visibility:visible;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .24s .08s,visibility 0s,background-color var(--fill-t,.25s),scale .15s}
+header>.bk svg{width:24px;height:24px}header>.bk:active{scale:.95}
+header>.bk span{max-width:50px;margin:0 3px 0 2px;overflow:hidden;transition:max-width .28s ease-out,margin .28s ease-out,opacity .2s}
+/* its name gives way where the bar has no room for it: beside an open search box, and on narrower phones beside hype */
+body>header:has(.find:focus,.find:not(:placeholder-shown))>.bk span{max-width:0;margin:0;opacity:0}body>header:has(.find:focus,.find:not(:placeholder-shown))>.bk.on{padding:0 15px}
+@media(max-width:440px){body>header:has(.deck.on)>.bk span{max-width:0;margin:0;opacity:0}body>header:has(.deck.on)>.bk.on{padding:0 15px}}
+@media(max-width:340px){header>.bk span{max-width:0;margin:0;opacity:0}header>.bk.on{padding:0 15px}}
+.game>.back,.page>.back{display:none}
 /* narrower phones: everything sits a little closer, and on the very smallest the search steps aside for hype */
 @media(max-width:400px){body>header{gap:6px;padding:0 10px}.tabs{padding:0 4px}.deck{gap:5px;margin-left:-6px}.deck.on{padding:0 4px}body>header:has(.find:focus,.find:not(:placeholder-shown)) .deck{margin-left:-6px}
 .deck .amp.bar{gap:3px}.deck .amp.bar .st{width:33px;height:33px}.deck .amp.bar em{min-width:32px}}
+@media(max-width:380px){.deck .amp.bar .st{width:30px;height:30px}.deck .amp.bar em{min-width:28px}header>.bk{margin-right:-6px}}
+@media(max-width:370px){body>header:has(.deck.on):has(.bk.on) .find:placeholder-shown:not(:focus){flex-basis:0;min-width:0;margin-left:-6px;opacity:0;visibility:hidden}}
 @media(max-width:330px){body>header:has(.deck.on) .find:placeholder-shown:not(:focus){flex-basis:0;min-width:0;margin-left:-6px;opacity:0;visibility:hidden}}
-.lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{margin-top:calc(-1*env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}.toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:12px;right:calc(var(--side) + 12px);z-index:64}.toast span{white-space:normal;text-wrap:balance} /* on phones the toast is at the top, clear of the buttons at the bottom and of the Duo's clock strip; a long one takes a second line instead of being cut */}
+.lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{padding-top:calc(16px + env(safe-area-inset-top))}#page::after{height:calc(var(--dock) + 40px)}.toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:12px;right:calc(var(--side) + 12px);z-index:64}.toast span{white-space:normal;text-wrap:balance} /* on phones the toast is at the top, clear of the buttons at the bottom and of the Duo's clock strip; a long one takes a second line instead of being cut */}
 </style>
 </head>
 <body>
-<header><h1 class="sr">Hype’d</h1><a class="am" href="#/" aria-label="Hype’d, to Discover"><span style="font-variation-settings:'wdth' 60,'wght' 400">H</span><span style="font-variation-settings:'wdth' 80,'wght' 540">Y</span><span style="font-variation-settings:'wdth' 102,'wght' 680">P</span><span style="font-variation-settings:'wdth' 126,'wght' 800">E</span><svg viewBox="1 0 22 24" aria-hidden="true"><path d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span style="font-variation-settings:'wdth' 150,'wght' 900">D</span></a><button data-view="discover" aria-pressed="true"><svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true"><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-135)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-105)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-75)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-45)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(45)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(75)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(105)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(135)"/><path transform="translate(-15.6 -15.6) scale(1.3)" d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span>Discover</span></button><div class="deck" id="deck" role="group" aria-label="Hype for this game"></div><div class="upper" id="upper"></div><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
+<header><h1 class="sr">Hype’d</h1><a class="am" href="#/" aria-label="Hype’d, to Discover"><span style="font-variation-settings:'wdth' 60,'wght' 400">H</span><span style="font-variation-settings:'wdth' 80,'wght' 540">Y</span><span style="font-variation-settings:'wdth' 102,'wght' 680">P</span><span style="font-variation-settings:'wdth' 126,'wght' 800">E</span><svg viewBox="1 0 22 24" aria-hidden="true"><path d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span style="font-variation-settings:'wdth' 150,'wght' 900">D</span></a><button class="bk" id="bk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button><button data-view="discover" aria-pressed="true"><svg class="dial" viewBox="-50 -50 100 100" aria-hidden="true"><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-135)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-105)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-75)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-45)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(-15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(15)"/><rect class="on" x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(45)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(75)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(105)"/><rect x="-3" y="-48" width="6" height="13" rx="3" transform="rotate(135)"/><path transform="translate(-15.6 -15.6) scale(1.3)" d="M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z"/></svg><span>Discover</span></button><div class="deck" id="deck" role="group" aria-label="Hype for this game"></div><div class="upper" id="upper"></div><input class="find" id="find" type="search" placeholder="Search" aria-label="Search all games"><button data-view="mine" id="who" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My page</span></button></header>
 <script>/* on phones the two tabs share one capsule of the floating bar */(() => { const h = document.querySelector('header'), t = document.createElement('div'), q = matchMedia('(max-width:600px)'), a = h.querySelector('[data-view=discover]'), b = h.querySelector('#who'), d = h.querySelector('#deck'); t.className = 'tabs'; const seat = () => { if (q.matches) { t.append(a, b); h.insertBefore(t, d); } else { h.insertBefore(a, d); h.append(b); t.remove(); } }; seat(); q.addEventListener('change', seat); })();</script>
 <div id="quick" popover aria-label="Preferences" role="dialog"></div>
 <div id="home"><section id="hero" class="lead" aria-roledescription="carousel" aria-label="Featured games" hidden></section>
 <main id="main"><p class="sr" role="status">Loading games</p><div class="rail" style="padding-top:40px"><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div><div class="card"><div class="wait"></div></div></div></main>
 <footer class="note" id="credit" style="margin-top:56px" hidden>Game data from <a href="https://www.igdb.com" target="_blank" rel="noopener" style="color:inherit">IGDB.com</a>, Steam, Xbox and PlayStation.</footer></div>
+<div id="veil"></div>
 <div id="page"></div>
 <dialog id="zoom" aria-label="Screenshot"></dialog>
 <script>document.documentElement.classList.add('shelf')</script>
@@ -427,9 +445,10 @@ function loud(h, t, move) {
 }
 // Every big title follows its game's tone, and every dial and its label what you gave.
 let stepping = 0;
-function tune(move) {
-  document.querySelectorAll('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move); });
-  document.querySelectorAll('[data-vol]').forEach((b) => {
+function tune(move, where = [document]) { // where: the parts of the document to look in, when only they are new
+  const all = (q) => where.flatMap((n) => [...n.querySelectorAll(q)]);
+  all('[data-loud]').forEach((h) => { const g = whole(h.dataset.loud); if (g && h.offsetParent) loud(h, tone(g), move); });
+  all('[data-vol]').forEach((b) => {
     const g = whole(b.dataset.vol); b.classList.toggle('off', !g); if (!g) return;
     const n = volume(g) || 0;
     const bar = b.classList.contains('bar'); if (bar) { b.querySelectorAll('.cells i').forEach((c, i) => c.classList.toggle('on', i < n)); b.classList.toggle('max', n >= 10); } else setDial(b.querySelector('.dial'), n);
@@ -712,7 +731,17 @@ let clip = null, clipTimer = 0;
 // the page learns the rest of the game itself (its shops, its IGDB page), in case you save it.
 const gotCatalog = () => window.catalog ? Promise.resolve(window.catalog) : new Promise((ok, no) => { const t = setTimeout(no, 8000); addEventListener('catalog', () => { clearTimeout(t); ok(window.catalog); }, { once: true }); });
 const listed = (id) => everywhere(raw).some((g) => g.id === id), stray = (id) => /^i\d{1,9}$/.test(id) && !listed(id);
-const details = {}, detail = (id) => details[id] ||= (stray(id) ? gotCatalog().then((c) => Promise.all([c.detail(id), c.need(id)])).then(([d, g]) => { if (!d) throw 0; if (g) meet(g); return d; }) : fetch('/api/game/' + id).then((r) => { if (!r.ok) throw 0; return r.json(); })).catch((e) => { delete details[id]; throw e; });
+// got: the ones that have arrived. A game's page whose file is here already is drawn whole at once.
+const details = {}, got = {}, detail = (id) => details[id] ||= (stray(id) ? gotCatalog().then((c) => Promise.all([c.detail(id), c.need(id)])).then(([d, g]) => { if (!d) throw 0; if (g) meet(g); return d; }) : fetch('/api/game/' + id).then((r) => { if (!r.ok) throw 0; return r.json(); })).then((d) => got[id] = d).catch((e) => { delete details[id]; throw e; });
+// What arrives late changes the sizes of things on a page that is already being read. Each grows or shrinks to its new size instead of jumping there, and what is new fades in.
+// (Nothing of it is shown on a page whose words have not come in yet, or below the screen: there nothing that is seen moves.)
+function settle(nodes, change, fresh = []) {
+  const live = !calm.matches && nodes[0].isConnected && (nodes[0].checkVisibility?.({ opacityProperty: true, checkOpacity: true }) ?? true), was = live ? nodes.map((n) => n.getBoundingClientRect().height) : [];
+  change(); if (!live) return;
+  nodes.forEach((n, i) => { const b = n.getBoundingClientRect(); if (b.top > innerHeight) return;
+    if (Math.abs(b.height - was[i]) > .5) { n.style.overflow = 'clip'; n.animate([{ height: was[i] + 'px' }, { height: b.height + 'px' }], { duration: 340, easing: 'cubic-bezier(.3,.8,.2,1)' }).finished.catch(() => {}).then(() => { n.style.overflow = ''; }); }
+    if (fresh.includes(n)) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out' }); });
+}
 function dropClip() { clearTimeout(clipTimer); if (clip) { clip.pause(); clip.removeAttribute('src'); clip.load(); clip.remove(); clip = null; } }
 function startClip(g) {
   dropClip();
@@ -775,6 +804,9 @@ let route = parse();
 const known = (id) => { const b = beyond.get(id); if (!b) { const g = whole(id); return g ? fit(g, true) : undefined; } let f = fitted.get(id); if (!f) fitted.set(id, f = fit(b, true)); return f; };
 const lookup = (id) => [...everywhere(data), ...data.saved, ...data.hidden].find((g) => g.id === id) || known(id);
 const backButton = (home) => el('button', { class: 'back', onclick: () => goBack(home) }, icon('M15 5l-7 7 7 7'), 'Back');
+// On phones the same button is in the bar instead (#bk), on every page that has a way back: a game's and a list's.
+let backTo = '#/';
+const backBar = () => { backTo = !route.game && route.view === 'mine' ? '#/mine' : '#/'; $('#bk').classList.toggle('on', !!(route.game || route.list)); };
 async function saveSetup(next, focus, quiet) {
   const r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(() => null);
   if (!r || !r.ok) { alert('That did not save. Check that the server is still running, then try again.'); return; }
@@ -891,10 +923,11 @@ function drawList(id, name, all, at, kind = id) { // `kind` is how its cards are
   $('#main').replaceChildren(el('section', { class: 'page', id }, backButton(route.view === 'mine' ? '#/mine' : '#/'), el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. New and upcoming games that people are watching on Twitch, buying and playing on Steam, and looking up on IGDB right now.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.', recent: '. The ones most people were waiting for come first.' }[id] || '')), ...(all.length || id === 'recent' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
 }
 /* ---------- Colours from the cover ---------- */
+// They go on the game's page and on the few things outside it that follow them (the search box in the nav, the screenshot viewer). Never on the whole document:
+// that would have every card on the lists styled again, each time a page opens or closes.
 const themes = {};
-function themeFor(g) {
-  const root = document.documentElement, put = (t) => { root.classList.toggle('themed', !!t); for (const k in t || {}) root.style.setProperty('--' + k, t[k]);
- };
+function themeFor(g, keep) { // keep: a page that is leaving keeps its own colours until it is gone
+  const put = (t) => { for (const n of [$('#page'), $('#veil'), $('body>header'), $('#zoom')].slice(keep ? 2 : 0)) { n.classList.toggle('themed', !!t); for (const k in t || {}) n.style.setProperty('--' + k, t[k]); } };
   if (!g) return put(null);
   if (g.id in themes) return put(themes[g.id]);
   put(null);
@@ -914,6 +947,28 @@ function dock(g, acts) {
   upper.replaceChildren(keepButton(g, 'dk-keep'));
   deck.replaceChildren(wire(stepper('amp bar', g.id)));
   deckEye = new IntersectionObserver((seen) => { const away = !seen[seen.length - 1].isIntersecting; deck.classList.toggle('on', away); upper.classList.toggle('on', away); }, { rootMargin: '0px 0px -76px 0px' }); deckEye.observe(acts);
+}
+// The case, or the card, that stands on a game's page: as the card the page was opened from showed it (openAs), else as your lists say.
+const coverOf = (g) => { const from = openAs.id === g.id ? openAs : {}, as = from.as, peg = pegOf(g, as, from.ps); return el('div', { class: 'cover', 'data-id': g.id, 'data-as': peg ? peg.as : as || caseFor(g), 'data-ps': peg ? peg.ps : from.ps, 'data-card': peg?.shop }, picture(g, 'c', g.poster, g.wide)); };
+// The lists sheet says which version of a game you have, and whether it is a download. A page that is open on that game shows it so at once:
+// the old case stays where it stands until the new one is drawn, then the new one turns in as the old one goes, and so does what lies loose beside it.
+let swap = null; // a change that is not drawn yet: { next, ghost, loose, eye, timer }
+function recase(id) {
+  const old = $('#page .intro > .cover[data-id]'), g = old && old.dataset.id === id && route.game === id ? lookup(id) : null; if (!g) return;
+  const [as, ps] = caseAs(g, 'mine'); openAs = { id, as, ps };
+  const next = coverOf(g); if (['as', 'ps', 'card'].every((k) => (next.dataset[k] || '') === (old.dataset[k] || ''))) return;
+  if (under) under.stale = true; // the list underneath still shows it the old way: it is drawn again on the way back
+  const intro = old.parentNode, game = intro.parentNode;
+  if (calm.matches || !document.documentElement.classList.contains('shelf')) { game.querySelectorAll('.loose').forEach((n) => n.remove()); old.replaceWith(next); return; }
+  let s = swap && swap.next === old ? swap : null; // (the last change is not drawn yet: this one takes its place, and what stood there before both still stands)
+  if (s) { s.eye.disconnect(); clearTimeout(s.timer); old.replaceWith(next); }
+  else { s = { ghost: old, loose: [...game.querySelectorAll('.loose')] }; Object.assign(old.style, { left: old.offsetLeft + 'px', top: old.offsetTop + 'px', width: old.offsetWidth + 'px', height: old.offsetHeight + 'px' }); old.replaceWith(next); old.classList.add('was'); intro.append(old); }
+  const show = () => { if (swap !== s) return; swap = null; s.eye.disconnect(); clearTimeout(s.timer); next.style.opacity = '';
+    const go = (n, a, b, ms, after) => { const done = n.animate([{ opacity: a }, { opacity: b }], { duration: ms, easing: 'ease-out', fill: after ? 'forwards' : 'none' }).finished; if (after) done.then(after, after); };
+    go(next, 0, 1, 260); go(s.ghost, 1, 0, 220, () => s.ghost.remove());
+    for (const n of game.querySelectorAll('.loose')) if (s.loose.includes(n)) go(n, 1, 0, 200, () => n.remove()); else go(n, 0, 1, 240); };
+  next.dataset.turnIn = '1'; next.style.opacity = 0; swap = Object.assign(s, { next, eye: new MutationObserver(() => { if (next.classList.contains('real')) show(); }), timer: setTimeout(show, 4000) }); // (it is shown as it is if its case cannot be drawn)
+  s.eye.observe(next, { attributes: true, attributeFilter: ['class'] });
 }
 const lost = new Map(); // games the catalog was asked for and does not have ('gone'), or that did not load ('failed')
 function drawGame() {
@@ -944,22 +999,10 @@ function drawGame() {
     fact('Genre', (d.genres || []).slice(0, 3).join(', ')), fact('Players', (d.players || []).join(', ')), fact('Developer', d.developer), d.publisher !== d.developer ? fact('Publisher', d.publisher) : null,
     g.esrb || d.esrb ? fact('ESRB rating', { E: 'Everyone', 'E10+': 'Everyone 10+', T: 'Teen', M: 'Mature 17+', AO: 'Adults Only 18+', EC: 'Early Childhood', RP: 'Rating pending' }[g.esrb || d.esrb]) : null, fact('Metacritic', d.score ? String(d.score) : ''), mineToo ? fact('You have played', mineToo.hours + ' hours') : null].filter(Boolean));
   const sell = (more) => { const l = shops(g, more); sellers.hidden = !l.length && store !== 'IGDB'; sellers.replaceChildren(el('p', {}, l.length ? 'Open in' : 'No store page found yet'), ...(l.length ? l : [{ name: 'See it on IGDB', url: g.url }]).map((x) => el('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.icon ? svgUse(x.icon) : null, x.name))); };
-  fill(); sell(); refill = () => { if (facts.isConnected) fill(); };
-  const near = dated ? data.upcoming.filter((x) => x.id !== g.id && x.date && left(x) >= 0).sort((a, b) => Math.abs(day(a) - day(g)) - Math.abs(day(b) - day(g))).slice(0, 8).sort((a, b) => a.date.localeCompare(b.date)) : [];
-  const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = wire(stepper('amp bar', g.id));
-  $('#page').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
-    el('div', { class: 'intro' }, (() => { const from = openAs.id === g.id ? openAs : {}, as = from.as, peg = pegOf(g, as, from.ps); return el('div', { class: 'cover', 'data-id': g.id, 'data-as': peg ? peg.as : as || caseFor(g), 'data-ps': peg ? peg.ps : from.ps, 'data-card': peg?.shop }, picture(g, 'c', g.poster, g.wide)); })(),
-      el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off'] : dated ? clock(g, true) : [g.date ? 'Released on ' + nice(g) : mineToo ? 'In your Steam library' : /\d{4}/.test(g.dateText || '') ? 'Releasing in ' + g.dateText : 'No release date yet'])), title, about,
-        el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
-          keepButton(g, 'btn' + (mineToo ? ' line' : ''), 'keep'), amp,
-          mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
-    facts, more),
-    ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
-  dock(g, $('#page .game .acts')); title.focus({ preventScroll: true }); tune();
-  const asked = route.key;
-  detail(g.id).then((d) => {
-    if (route.key !== asked) return;
-    about.textContent = d.about || ''; fill(known = d); sell(d.shops);
+  // The description, the stores and the pictures come from the game's own file. With the file here, the page is drawn whole at once. Without it, the outline of the description waits in its place,
+  // and a page that is on its way in holds its words back until the file is here (see `ready` in shelf.js), so that nothing is seen to move when it comes.
+  const rest = (d) => {
+    about.classList.remove('wait'); about.removeAttribute('aria-busy'); about.textContent = d.about || ''; fill(known = d); sell(d.shops);
     const parts = [];
     if (d.trailer) {
       const v = el('video', { class: 'trailer', controls: '', playsinline: '', preload: 'none', poster: d.trailer.still, 'aria-label': d.trailer.name });
@@ -968,8 +1011,23 @@ function drawGame() {
     if (d.youtube) parts.push(el('h3', { class: 'sec' }, 'Trailer'), el('iframe', { class: 'trailer', style: 'border:0', src: 'https://www.youtube-nocookie.com/embed/' + d.youtube, title: 'Trailer', allow: 'fullscreen; encrypted-media; picture-in-picture', loading: 'lazy', referrerpolicy: 'strict-origin-when-cross-origin' }));
     if (d.shots?.length) parts.push(el('h3', { class: 'sec' }, 'Screenshots'), el('div', { class: 'shots' }, ...d.shots.map((x, i) => el('button', { 'aria-label': 'Screenshot ' + (i + 1), onclick: () => zoom(d.shots, i) }, el('img', { src: x.small, alt: '', loading: 'lazy' })))));
     more.replaceChildren(...parts);
-    if (!calm.matches) [about, more].forEach((n) => n.animate([{ opacity: 0, transform: 'translateY(14px)' }, {}], { duration: 420, easing: 'ease-out' }));
-  }).catch(() => { if (route.key === asked) about.textContent = 'The full description did not load. Reload to try again.'; });
+  };
+  const had = got[g.id]; if (had) rest(had); else { fill(); sell(); about.classList.add('wait'); about.setAttribute('aria-busy', 'true'); }
+  refill = () => { if (facts.isConnected) fill(); };
+  const near = dated ? data.upcoming.filter((x) => x.id !== g.id && x.date && left(x) >= 0).sort((a, b) => Math.abs(day(a) - day(g)) - Math.abs(day(b) - day(g))).slice(0, 8).sort((a, b) => a.date.localeCompare(b.date)) : [];
+  const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = wire(stepper('amp bar', g.id));
+  $('#page').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
+    el('div', { class: 'intro' }, coverOf(g),
+      el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off'] : dated ? clock(g, true) : [g.date ? 'Released on ' + nice(g) : mineToo ? 'In your Steam library' : /\d{4}/.test(g.dateText || '') ? 'Releasing in ' + g.dateText : 'No release date yet'])), title, about,
+        el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
+          keepButton(g, 'btn' + (mineToo ? ' line' : ''), 'keep'), amp,
+          mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
+    facts, more),
+    ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
+  dock(g, $('#page .game .acts')); title.focus({ preventScroll: true }); tune(false, [$('#page'), $('#deck')]);
+  const asked = route.key;
+  if (!had) detail(g.id).then((d) => { if (route.key === asked && about.isConnected) settle([about, sellers, facts, more], () => rest(d), [about, more]); })
+    .catch(() => { if (route.key === asked && about.isConnected) settle([about], () => { about.classList.remove('wait'); about.removeAttribute('aria-busy'); about.textContent = 'The full description did not load. Reload to try again.'; }, [about]); });
 }
 function zoom(list, i) {
   const d = $('#zoom'), img = el('img', { alt: '' }), step = (n) => { i = (i + n + list.length) % list.length; img.src = list[i].full; img.alt = 'Screenshot ' + (i + 1) + ' of ' + list.length; };
@@ -984,33 +1042,43 @@ history.scrollRestoration = 'manual';
 for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, (e) => e.preventDefault(), { passive: false }); // Safari on an iPhone zooms on a pinch whatever the page says, unless this stops it
 const spots = {}; let cameFrom = null, swapping = false, fills = 0;
 const flat = /^Apple/.test(navigator.vendor || ''); // Safari shows a page change as flat pictures of the page, and those leave the frosted glass out
-// A game's page lies on top of the page it was opened from. That page stays underneath, parked where it was: going back draws nothing again,
-// and the game's case can be seen going back to its place (see "A game's page comes and goes" in shelf.js).
-// under: the page a game's page lies on. Its address, how far it was scrolled, what the bar and the title said, and whether anything has changed since it was drawn.
+// A game's page lies on top of the page it was opened from, in a layer of its own (see #page in the styles). That page stays underneath exactly as it was:
+// it is not moved, hidden or drawn again, and the game's case can be seen going back to its place in it (see "A game's page comes and goes" in shelf.js).
+// under: the page a game's page lies on. Its address, what the bar and the title said, and whether anything has changed since it was drawn.
 // going: ends at once whatever is still bringing a page in or taking one away.
 let under = null, going = null;
 const paged = () => document.documentElement.classList.contains('paged');
-// The lists are held where they would be if the window were scrolled by y, whatever the window does from now on. Answers y, or less if the lists have become too short for it.
-function park(y = scrollY) {
-  const root = document.documentElement, ref = $('#main'), home = $('#home'); root.classList.remove('paged'); home.style.top = '';
-  const b = home.getBoundingClientRect(); y = Math.max(0, Math.min(y, b.bottom + scrollY + parseFloat(getComputedStyle(document.body).paddingBottom) - innerHeight));
-  const at = ref.getBoundingClientRect().top + scrollY - y; root.classList.add('paged'); home.style.top = '0px'; home.style.top = at - ref.getBoundingClientRect().top + 'px'; return y;
-}
-function unpark(y) { const p = $('#page'); document.documentElement.classList.remove('paged', 'paging'); $('#home').style.top = ''; p.replaceChildren(); p.className = ''; p.removeAttribute('style'); scrollTo(0, y); }
-// A page that leaves keeps its own colours until it is gone.
-const keepTheme = (id) => { const p = $('#page'), t = themes[id]; if (!t) return; p.classList.add('themed'); for (const k in t) p.style.setProperty('--' + k, t[k]); };
+// `down`: on wide screens the nav floats on a plate once what is under it has moved. That is the game's page while one is open, and the list again from the moment it starts to leave.
+const plate = (list) => document.documentElement.classList.toggle('down', (paged() && !list ? $('#page').scrollTop : scrollY) > 40);
+// While a game's page covers the list, the list is out of reach: a screen reader skips it, and the Tab key steps over it (see the focus listener below).
+// Where a scrollbar takes room of its own (a mouse on a desktop), there would be two side by side: the list's and the page's.
+// So the list's makes way while a page covers it, and the page's stands where it stood. What the list loses in a scrollbar it gets as padding, so nothing in it moves; the same goes for the bar and a toast that is up.
+// On the way home it is the other way round: the list gets its scrollbar back at once, to be scrolled again, and the leaving page gives its own up.
+let barred = 0; // how wide the list's scrollbar was, while it is put away
+const aside = (w, back) => { const bar = $('body>header'); if (getComputedStyle(bar).position === 'fixed') bar.style.right = w && !back ? w + 'px' : '';
+  for (const t of document.querySelectorAll('.toast')) { if (!back) t.style.right = 16 + w + 'px'; else if (t.style.right) t.style.right = ''; else t.style.left = 16 + w + 'px'; } };
+function bars(page) { const root = document.documentElement;
+  if (page) { const w = barred || innerWidth - root.clientWidth; if (w <= 0 || barred) return; barred = w; root.style.overflow = 'hidden'; document.body.style.paddingRight = w + 'px'; aside(w); return; }
+  if (!barred) return; const w = barred; barred = 0; root.style.overflow = ''; document.body.style.paddingRight = ''; aside(w, true); if (paged()) $('#page').style.overflowY = 'hidden'; }
+function openPage() { const root = document.documentElement; if (root.classList.contains('paged')) return; bars(true); root.classList.add('paged'); $('#home').setAttribute('aria-hidden', 'true'); $('#page').scrollTop = 0; plate(); }
+function closePage() { const p = $('#page'); bars(false); document.documentElement.classList.remove('paged', 'paging'); $('#home').removeAttribute('aria-hidden'); p.replaceChildren(); for (const n of [p, $('#veil')]) { n.className = ''; n.removeAttribute('style'); } plate(); }
+$('#home').addEventListener('focusin', (e) => { // the keyboard has walked under the page: on to the page from the nav, back to the nav from the page
+  if (!paged() || $('#page').style.pointerEvents === 'none') return; const from = e.relatedTarget, to = from && $('#page').contains(from) ? [...document.querySelectorAll('body>header :is(a,button,input)')].filter((n) => n.offsetParent).pop() : $('#page').querySelector('a[href],button:not([disabled]),[tabindex="0"]');
+  if (to) to.focus({ preventScroll: true }); else e.target.blur();
+});
 // Plain ways in and out, for when no case can do it: the page fades in over the lists, or off them.
 function arrive(fresh) { // fresh: a game's page takes the place of another one, so only what is on it fades in
-  const root = document.documentElement, p = $('#page'), all = fresh ? [...p.children] : [p]; if (!fresh) root.classList.add('paging');
+  const root = document.documentElement, p = $('#page'), all = fresh ? [...p.children] : [p, $('#veil')]; if (!fresh) root.classList.add('paging');
   const runs = all.map((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })), end = going = () => { if (going !== end) return; going = null; runs.forEach((a) => a.cancel()); root.classList.remove('paging'); };
   runs[0]?.finished.then(end, () => {});
 }
 function depart(done) {
-  const p = $('#page'); document.documentElement.classList.add('paging');
-  const run = p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }), end = going = () => { if (going !== end) return; going = null; done(); run.cancel(); };
-  run.finished.then(end, () => {});
+  const p = $('#page'); document.documentElement.classList.add('paging'); p.style.pointerEvents = 'none';
+  const runs = [p, $('#veil')].map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' })), end = going = () => { if (going !== end) return; going = null; done(); runs.forEach((a) => a.cancel()); };
+  runs[0].finished.then(end, () => {});
 }
-addEventListener('scroll', () => { if (!swapping && (route.game || !paged())) spots[route.key] = scrollY; document.documentElement.classList.toggle('down', scrollY > 40); }, { passive: true }); // `down`: on wide screens the nav floats once the page has moved
+addEventListener('scroll', () => { if (!swapping && !route.game && !paged()) spots[route.key] = scrollY; plate(!route.game); }, { passive: true });
+$('#page').addEventListener('scroll', () => plate(!route.game), { passive: true });
 // seen: the browser has shown this change itself (a swipe back on an iPhone), so it is not shown a second time.
 let seen = false; addEventListener('popstate', (e) => { seen = !!e.hasUAVisualTransition; });
 function turn() {
@@ -1018,21 +1086,21 @@ function turn() {
   const prev = route, cases = window.pages; $('#zoom').close(); going?.();
   if (next.game) { // onto a game's page: from a list, which is parked under it, or from another game's page
     swapping = true;
-    if (!prev.game) { under = { key: prev.key, y: scrollY, find, title: document.title, view, tabs: [...document.querySelectorAll('[data-view]')].map((b) => b.getAttribute('aria-pressed')), stale: false }; park(); }
-    route = next; cameFrom = prev.key; draw(); scrollTo(0, 0); swapping = false;
+    if (!prev.game) under = { key: prev.key, find, title: document.title, view, tabs: [...document.querySelectorAll('[data-view]')].map((b) => b.getAttribute('aria-pressed')), stale: false };
+    route = next; cameFrom = prev.key; draw(); $('#page').scrollTop = 0; plate(); swapping = false;
     if (!calm.matches && !shown && !prev.game && cases?.enter(next.game)) return; // its case flies in and opens
     cases?.drop(); if (calm.matches || shown) return;
     return arrive(!!prev.game);
   }
   if (prev.game) { // off a game's page, back to the lists
-    const same = under?.key === next.key && under.find === find; let y = same ? under.y : next.list ? 0 : spots[next.key] || 0;
-    swapping = true; keepTheme(prev.game); route = next; cameFrom = prev.key;
+    const same = under?.key === next.key && under.find === find;
+    swapping = true; route = next; cameFrom = prev.key;
     if (same && !under.stale) { // the page underneath is as it was left: only the bar and the title change
-      themeFor(null); dock(null); document.title = under.title; view = under.view; document.querySelectorAll('[data-view]').forEach((b, i) => b.setAttribute('aria-pressed', under.tabs[i]));
+      themeFor(null, true); backBar(); dock(null); document.title = under.title; view = under.view; document.querySelectorAll('[data-view]').forEach((b, i) => b.setAttribute('aria-pressed', under.tabs[i]));
       const box = $('#find'); if (document.activeElement !== box) box.value = find;
-    } else { draw(); y = park(y); }
-    swapping = false;
-    const done = () => { under = null; swapping = true; unpark(y); swapping = false; if (next.list && !same) $('.page h2')?.focus({ preventScroll: true }); };
+    } else { const y = same ? scrollY : next.list ? 0 : spots[next.key] || 0; draw(); scrollTo(0, y); } // (drawn under the page that is leaving, which still covers it)
+    swapping = false; $('#home').removeAttribute('aria-hidden'); bars(false); plate(true);
+    const done = () => { under = null; swapping = true; closePage(); swapping = false; if (next.list && !same) $('.page h2')?.focus({ preventScroll: true }); };
     if (calm.matches || shown) { cases?.drop(); return done(); }
     const end = same && cases?.leave(prev.game, () => { if (going === stop) going = null; done(); }), stop = end && (() => { going = null; end(); }); // its case goes back to its place
     if (end) { going = stop; return; }
@@ -1056,6 +1124,7 @@ addEventListener('hashchange', turn);
 // A case that is tapped opens its game's page at once, in the same breath as the tap: the address changes without waiting for the browser to say so.
 window.goTo = (href) => { history.pushState(null, '', href); turn(); };
 window.goBack = (home = '#/') => { if (cameFrom) history.back(); else location.hash = home; };
+$('#bk').onclick = () => goBack(backTo);
 // The page a game's page lies on, when Back leads to it: a case can only fly home to a card that is there.
 window.underneath = () => !!under && cameFrom === under.key && under.find === find;
 
@@ -1078,11 +1147,11 @@ for (const m of [$('#main'), $('#page')]) m.addEventListener('pointermove', (e) 
 for (const m of [$('#main'), $('#page')]) m.addEventListener('pointerleave', letGo);
 
 function draw() {
-  themeFor(route.game ? lookup(route.game) : null);
+  themeFor(route.game ? lookup(route.game) : null, !route.game && paged()); backBar();
   // On a phone the bar has room for the search box or for a game's own buttons, not both. On a game's page the box folds away, and what was typed
   // comes back with the answers when you go back.
   const box = $('#find'); if (document.activeElement !== box) box.value = route.game && phone.matches ? '' : find;
-  if (route.game) { if (!paged()) park(); if (under && !swapping) under.stale = true; return drawGame(); } // (what changes while a game is looked at is drawn into the lists on the way back)
+  if (route.game) { openPage(); if (under && !swapping) under.stale = true; return drawGame(); } // (what changes while a game is looked at is drawn into the lists on the way back)
   dock(null); document.title = 'Hype’d'; view = route.view;
   const fresh = new Map([...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
   const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));

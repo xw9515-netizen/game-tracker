@@ -292,13 +292,13 @@ function turner(canvas, lost) {
 function resize(box, act) { const a = box.offsetHeight; act(); const b = box.offsetHeight; if (a !== b && !calm.matches) box.animate([{ height: a + 'px' }, { height: b + 'px' }], { duration: 260, easing: EASE }); }
 function sheet(g) {
   if (document.querySelector('.ls-sheet')) return;
-  const id = g.id, on = () => listsOf(id).map((l) => l.id); let kept = { lists: on(), own: lib[id] ? about(id).own : [], digital: !!lib[id]?.digital }, peek = null, recased = false;
+  const id = g.id, on = () => listsOf(id).map((l) => l.id); let kept = { lists: on(), own: lib[id] ? about(id).own : [], digital: !!lib[id]?.digital }, peek = null, recased = false, relisted = false;
   const now = () => lib[id] ? { ...about(id), lists: on() } : { ...whole(id), ...g, lists: [], own: kept.own, digital: kept.digital }, all = versions(now()), out = !g.date || left(g) > 0;
   // A game is kept while it is on a list: taken off its last one, it is let go. Saying which version you have of a game on no list puts it on the list that suits it.
   const keep = (next) => {
     kept = { lists: on(), own: kept.own, digital: kept.digital, ...next }; if (!kept.lists.length && (next.own?.length || next.digital) && homeFor(g)) kept.lists = [homeFor(g).id];
-    if ('digital' in next) recased = true; // the pages behind the sheet still show the game the old way
-    const done = kept.lists.length ? put({ ...g, ...(whole(id) || {}), ...kept, digital: kept.digital || null }, true) : lib[id] ? put(g, false) : Promise.resolve(true); after(); return done;
+    const look = 'digital' in next || 'own' in next; if (look) recased = recased || 'digital' in next || download(now()); // the pages behind the sheet still show the game the old way (which version you have only shows on a download's card there)
+    const done = kept.lists.length ? put({ ...g, ...(whole(id) || {}), ...kept, digital: kept.digital || null }, true) : lib[id] ? put(g, false) : Promise.resolve(true); after(); if (look) { relisted = true; recase(id); } return done; // (a game's page that is open on it shows the change at once)
   };
   const after = () => { marks(id); update(); peek?.show(now()); refresh(); };
   const row = (key, name, on, act) => el('button', { class: 'ls-check', role: 'checkbox', 'data-key': key, 'aria-checked': String(on), onclick: act }, el('span', {}, name), el('i', { 'aria-hidden': 'true' }, icon('M5 12.500l4.500 4.500L19 7.500')));
@@ -319,8 +319,8 @@ function sheet(g) {
   const box = el('dialog', { class: 'ls-sheet', 'aria-label': g.title }, el('button', { class: 'ls-x', 'aria-label': 'Close', onclick: () => close() }, icon(CROSS)), body);
   let closing = false;
   const close = () => { if (closing) return; closing = true; box.classList.remove('on'); setTimeout(() => { box.close(); box.remove(); peek?.end(); peek = null; }, calm.matches ? 0 : 280);
-    // A game that changed between case and card is drawn again wherever it shows. My page's lists have done so already.
-    if (recased && (route.game || route.list || route.view !== 'mine')) { draw(); if (!calm.matches) document.querySelector('.intro .cover')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); } };
+    // A game that changed between case and card, or to another version, is drawn again wherever it shows. My page's lists have done so already, and so has a game's page.
+    if (route.game ? recased && route.game !== id : route.list ? relisted : recased && route.view !== 'mine') draw(); };
   box.oncancel = (e) => { e.preventDefault(); close(); }; box.onclick = (e) => { if (e.target === box) close(); }; addEventListener('hashchange', close, { once: true });
   refresh(); document.body.append(box); box.showModal(); box.offsetHeight; box.classList.add('on');
   peek = turner(canvas, () => { if (canvas.isConnected) resize(box, () => canvas.remove()); }); peek.show(now());
