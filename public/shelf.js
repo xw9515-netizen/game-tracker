@@ -63,6 +63,7 @@ async function work() {
   await hyped;
   while (queue.length) {
     await window.arriving; // nothing is drawn while one page gives way to another
+    { const since = performance.now() - landedAt; if (since < 140) await rest(140 - since); } // nor in the same breath as its landing
     if (touch) await still();
     let first = 0, least = Infinity; queue.forEach((b, i) => { const d = away(b) + (b.dataset.turn ? .5 : 0); if (d < least) { least = d; first = i; } }); // of two on screen, a card comes before a case on a shelf
     const box = queue.splice(first, 1)[0]; if (!box) continue; // the other worker took the last one while this one waited
@@ -234,6 +235,7 @@ async function spin(box) {
   const tick = (t) => { const dt = Math.min((t - last) / 1000, .033); last = t; if (!box.isConnected) return;
     const d = me.to - me.angle, pull = me.grab ? 22 : 6; me.speed += (d * pull * pull - 2 * pull * me.speed) * dt; me.angle += me.speed * dt; if (Math.abs(d) < .0008 && Math.abs(me.speed) < .004) { me.angle = me.to; me.speed = 0; run = false; } draw(); if (run) requestAnimationFrame(tick); };
   const turnTo = (a) => { me.to = a; if (calm.matches) { me.angle = a; me.speed = 0; draw(); } else go(); };
+  if (box.dataset.turnIn) { delete box.dataset.turnIn; if (!calm.matches) { me.angle = me.to + .9; me.speed = 0; draw(); go(); } } // another version of the game takes the last one's place (see recase): it turns in
   // The case follows the game's hype. Hype you give lands with a hit. A change never cuts into one that is still landing: it waits, and all that came in meanwhile is taken in one move.
   let hitting = false; me.restick = () => {
     const tag = item.amp, g = lookup(box.dataset.id), to = g && ampOf(g); if (!tag || !to || hitting || !box.isConnected) return;
@@ -318,8 +320,9 @@ function scatter(box, item, from) {
    One case does all of it. The one that is built when its card is pressed is the one that stands on the page afterwards, to be turned by hand. */
 const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * t * (t * (t * 6 - 15) + 10); }, mix = (a, b, t) => a + (b - a) * t, part = (v) => Math.min(1, Math.max(0, v));
 // AJAR: how far a lid opens to let the game in or out sideways (0 is shut, 1 flat open). SINK: how much smaller a case gets under a finger. BEAT: how long the open case is looked at, ms.
-const AJAR = .4, SINK = .045, BEAT = 110, IN = 21, OUT = 19, FAST = { o: 1.7, lid: 2, pc: 1.6 }, TAU = Math.PI * 2;
-const pageEl = document.getElementById('page');
+// IN, OUT: how quick the springs are on the way to a page and on the way home (bigger is quicker). LATE: the longest a page's words wait for the rest of what is on it, ms.
+const AJAR = .4, SINK = .045, BEAT = 200, IN = 13.5, OUT = 12.5, FAST = { o: 1.9, lid: 2, pc: 1.6 }, LATE = 650, TAU = Math.PI * 2;
+const pageEl = document.getElementById('page'), veil = document.getElementById('veil');
 // The case of the game whose page is open, and the one that a finger has just picked: { key, id, item }.
 let held = null, picked = null;
 const dataOf = (box) => ({ id: box.dataset.id, as: box.dataset.as, ps: box.dataset.ps, card: box.dataset.card });
@@ -327,7 +330,7 @@ const caseKey = (d) => [d.id, d.as || '', d.ps || '', d.card || '', setup.consol
 const letGoOf = (h) => { h?.item.then((i) => { if (i) kit?.free(i); }, () => {}); };
 function pick(d) {
   const key = caseKey(d); if (held?.key === key) return held; if (picked?.key === key) return picked; letGoOf(picked);
-  const item = need().then((ok) => ok && !gone() ? makeOf(d, 0, true, 'spread') : null).then(async (i) => { if (i) { await kit?.ready(i); kit?.warm(i); } return i || null; }); // drawn for the first time, it holds nothing up
+  const item = need().then((ok) => ok && !gone() ? makeOf(d, 0, true, 'spread') : null).then(async (i) => { if (i) { await kit?.ready(i); await kit?.warm(i); } return i || null; }); // drawn for the first time, it holds nothing up
   item.catch(() => {}); return picked = { key, id: d.id, item };
 }
 const adopt = (h) => { if (h !== held) { letGoOf(held); held = h; } if (picked === h) picked = null; return h.item; }, keepCase = (d) => adopt(pick(d));
@@ -352,8 +355,11 @@ let fly = null, origin = null, queued = null, pending = null, drag = null;
 const layer = () => { let c = document.getElementById('fly'); if (!c) { c = document.createElement('canvas'); c.id = 'fly'; c.hidden = true; c.setAttribute('aria-hidden', 'true'); document.body.append(c); } return c; };
 const clearLayer = () => { const c = document.getElementById('fly'); if (!c) return; c.hidden = true; c.style.opacity = ''; c.getContext('2d').clearRect(0, 0, c.width, c.height); };
 const cover = () => pageEl.querySelector('.intro .cover[data-id]');
-const WORDS = '.game > .back, .intro > div:last-child > *, .game > .facts, .game > .facts + div, .game ~ section'; // what a game's page is made of besides its case, its game and its picture, top to bottom
-const wipe = () => { for (const n of pageEl.querySelectorAll(WORDS)) n.style.opacity = n.style.translate = ''; pageEl.style.removeProperty('--pg'); pageEl.style.pointerEvents = ''; };
+const WORDS = '.game > .back, .intro > div:last-child, .game > .facts, .game > .facts + div, .game ~ section'; // what a game's page is made of besides its case, its game and its picture
+const GROUND = '.game > .wash'; // its picture, which comes and goes with the ground it lies on
+// Each is only made more or less see-through, which the browser does without laying out or painting anything again. (Words that moved as they came in read as the page shifting.)
+const dim = (n, k) => { const v = k < 1 ? k.toFixed(3) : ''; if (n.style.opacity !== v) n.style.opacity = v; };
+const wipe = () => { for (const n of [veil, ...pageEl.querySelectorAll(WORDS + ', ' + GROUND)]) n.style.opacity = ''; pageEl.style.pointerEvents = ''; };
 // Where a picture of a case is in the window: the page's own, and a card's.
 const spotOf = (box) => { const c = canvasIn(box).getBoundingClientRect(); return { x: c.left, y: c.top, w: c.width }; };
 const seat = () => { const b = cover(); return b ? spotOf(b) : null; };
@@ -385,10 +391,9 @@ const homesOf = (box, item) => { if (!item.loose?.length || !box.closest('.game'
 
 function paintFly() {
   const f = fly; if (!f) return;
-  if (f.phase === 'out' && Math.abs(scrollY - S.sc) > .5) scrollTo(0, Math.max(0, S.sc));
+  if (f.phase === 'out' && Math.abs(pageEl.scrollTop - S.sc) > .5) pageEl.scrollTop = Math.max(0, S.sc);
   const box = cover(), b = box && spotOf(box); if (!b) return;
-  const o = part(S.o); pageEl.style.setProperty('--pg', part(S.bg).toFixed(3));
-  pageEl.querySelectorAll(WORDS).forEach((n, i) => { const lag = .1 + Math.min(i, 8) * .055, k = part((o - lag) / (1 - lag)); n.style.opacity = k < 1 ? k.toFixed(3) : ''; n.style.translate = k < 1 ? '0 ' + ((1 - k) * 16).toFixed(1) + 'px' : ''; }); // the words come up one after another, top first
+  const o = part(S.o), bg = part(S.bg); dim(veil, bg); for (const n of pageEl.querySelectorAll(GROUND)) dim(n, bg); for (const n of pageEl.querySelectorAll(WORDS)) dim(n, o);
   const cv = layer(), i = f.item, w = Math.max(1, S.w), lid = part(S.lid), view = { x: b.x + S.x - (i?.span ? lid * i.span / 2 * f.unit * w : 0), y: b.y + S.y, w };
   const W = innerWidth + 'px', H = innerHeight + 'px'; if (cv.style.width !== W) cv.style.width = W; if (cv.style.height !== H) cv.style.height = H; cv.style.opacity = S.fade > .004 ? (1 - part(S.fade)).toFixed(3) : ''; cv.hidden = false;
   if (i && kit && !kit.lost()) {
@@ -408,7 +413,7 @@ const runFly = () => { if (!flying) { flast = performance.now(); flying = reques
 function stepFly(dt) {
   const f = fly, to = f.goal(dt), haste = f.hurry ? 2.2 : f.phase === 'out' && queued ? 4 : 1, h = dt / 1000; let rest = true; // (a page going home makes haste once the next card has been picked, and so does an opening that a press cuts short)
   for (const k in to) { const q = f.w * haste * (f.stiff[k] || 1), e = Math.exp(-q * h), d0 = S[k] - to[k], c = (V[k] || 0) + q * d0; let d = (d0 + c * h) * e, v = (c - q * (d0 + c * h)) * e; const fine = FINE[k] || .3; if (Math.abs(d) < fine && Math.abs(v) < fine * 40) d = v = 0; else rest = false; S[k] = to[k] + d; V[k] = v; }
-  paintFly(); if (rest && fly === f) { const done = f.done; f.goal = null; done(); }
+  paintFly(); if (rest && fly === f && f.ready !== false) { const done = f.done; f.goal = null; done(); } // (a page is not there until its words are)
 }
 function frame(t) {
   flying = 0; const f = fly; if (!f) return; const dt = Math.max(0, Math.min(34, t - flast)); flast = t;
@@ -432,26 +437,30 @@ function enter(id) {
   const p = pending; pending = null; if (!p || p.id !== id || !kit || gone() || !p.box.isConnected || calm.matches) return false;
   const b = seat(); if (!b) return false; // (the game was not found: its page has no case)
   drop(); const box = p.box, c = spotOf(box), hover = live?.box === box ? live.now : REST; // the card as it is pressed, a little smaller than it rests
-  const f = fly = { id, phase: 'in', card: box, item: null, pic: canvasIn(box), flat: !!box.dataset.card, turn: TURNED, sharp: 1.5, hurry: false, B: false, t: 0, all: 0, edge: 0, homes: [], left: false, bolts: false, bare: false, byKey: p.byKey };
+  const f = fly = { id, phase: 'in', card: box, item: null, pic: canvasIn(box), flat: !!box.dataset.card, turn: TURNED, sharp: 1.5, hurry: false, B: false, t: 0, all: 0, edge: 0, homes: [], left: false, bolts: false, bare: false, byKey: p.byKey, ready: false };
+  // ready: the rest of what the page says has arrived and is in its place (see drawGame), so its words can come in with nothing left to move them. They wait for that, but not for long.
+  { const go = () => { f.ready = true; }; detail(id).then(go, go); setTimeout(go, LATE); }
   { const r = box.getBoundingClientRect(), wide = c.w ? r.width / c.w : .7, right = c.w ? (r.right - c.x) / c.w : .85; f.guess = Math.max(0, Math.min(b.w * wide * 1.03, innerWidth - 8 - b.x - right * b.w)); } // where its tray will be, until the case is built and says so itself
   f.rested = new Promise((ok) => { f.land = ok; }); window.arriving = f.rested; origin = { id, box }; adopt(p.h);
   p.h.item.then((i) => { if (fly !== f) return; if (!i) { f.bare = true; return; } tuneTo(i, id); i.amp?.arm?.(0); f.item = i; f.unit = i.span ? unitOf(i) : 0; if (!f.flat && f.phase === 'in' && !f.B) V.lid = IN * .15; }, () => { if (fly === f) f.bare = true; });
   letGo(); sinkTo(cardOf(box), 0); leaveCard(box); root.classList.add('paging'); pageEl.classList.add('flown');
   halt(); Object.assign(S, { o: 0, bg: 0, x: c.x - b.x, y: c.y - b.y, w: c.w, lid: 0, pc: 0, ang: 0, lift: hover.lift || 0, out: hover.out || 0, sc: 0, fade: 0 });
-  const stiff = { bg: 1.5, o: 1.15, x: 1.2, lid: 1.15, ang: 1.4 };
+  const stiff = { bg: 1.6, o: 1.25, x: 1.2, lid: 1.15, ang: 1.4 };
   // It opens flat, like a book. Its lid comes down on the case's own place on the page and its tray beside it: on a phone that is where the game will stay, so nothing is over the words.
   // Then the lid turns over and shuts as the tray slides in under it. The tray goes only as fast as the lid gets out of its way, so the lid's outer edge stays where it lay.
-  const goal = (dt) => { const b = seat(), i = f.item, rest = restAt(f, b);
+  const goal = (dt) => { const b = seat(), i = f.item, o = f.ready ? 1 : 0, rest = { ...restAt(f, b), o };
     if (f.flat || f.bare) return rest; // a download card has no lid: it flies to its place and turns
-    if (!f.B && i) { f.all += dt; if (S.lid > .93) f.t += dt; if (f.hurry || f.t >= BEAT || f.all > 450) { f.B = true; Object.assign(stiff, { y: .95, w: .95, lid: .95, pc: .95, x: 1.5 }); f.edge = Math.max(2, Math.min(b.x + kit.frame(i.front).x * b.w, edgeAt(f, b, part(S.lid), S.x, S.w)) - 4); } }
-    if (!f.B) return i ? { o: 1, bg: 1, ...openAt(f, b), lid: room(f, b), pc: 0, ang: 0, lift: 0, out: 0 } : { o: 1, bg: 1, x: f.guess, y: 0, w: b.w, lid: 0, pc: 0, ang: 0, lift: 0, out: 0 };
+    if (!f.B && i) { f.all += dt; if (S.lid > .93) f.t += dt; if (f.hurry || f.t >= BEAT || f.all > 800) { f.B = true; Object.assign(stiff, { y: .95, w: .95, lid: .95, pc: .95, x: 1.5 }); f.edge = Math.max(2, Math.min(b.x + kit.frame(i.front).x * b.w, edgeAt(f, b, part(S.lid), S.x, S.w)) - 4); } }
+    if (!f.B) return i ? { o, bg: 1, ...openAt(f, b), lid: room(f, b), pc: 0, ang: 0, lift: 0, out: 0 } : { o, bg: 1, x: f.guess, y: 0, w: b.w, lid: 0, pc: 0, ang: 0, lift: 0, out: 0 };
     return { ...rest, x: Math.max(0, f.edge - edgeAt(f, b, part(S.lid), 0, S.w)), ang: TURNED * (1 - part(S.lid / .75)) }; }; // (it turns to face the way it stands on the page as its lid comes down)
   const to = goal(0); for (const k of ['x', 'y', 'w']) V[k] = (to[k] - S[k]) * IN * .5; // let go: it leaves at speed, with no slow start
   spring(goal, IN, landed, stiff); return true;
 }
 // The case has come to rest on the page. The page's own picture of it is drawn now (see spin), and takes its place.
-function landed() { const f = fly; f.phase = 'rest'; f.hurry = false; f.sharp = 2; halt(); Object.assign(S, restAt(f, seat())); paintFly(); if (f.stood || f.bare) return settle(); f.land(); runFly(); }
-function settle() { const f = fly; if (!f) return; fly = null; f.land?.(); wipe(); clearLayer(); pageEl.classList.remove('flown'); root.classList.remove('paging'); }
+// (That happens before this frame is shown, as soon as this returns. Only a case that is not built yet leaves the one in the air standing, and then it is drawn as sharp as the page's own will be.)
+function landed() { const f = fly; f.phase = 'rest'; f.hurry = false; f.ready = true; halt(); Object.assign(S, restAt(f, seat())); if (f.stood || f.bare) { paintFly(); return settle(); } f.land(); queueMicrotask(() => { if (fly !== f) return; f.sharp = 2; paintFly(); runFly(); }); }
+let landedAt = -1e9; // when the last page came to rest: the cards on it are drawn a moment after, not in the same breath
+function settle() { const f = fly; if (!f) return; fly = null; landedAt = performance.now(); f.land?.(); wipe(); clearLayer(); pageEl.classList.remove('flown'); root.classList.remove('paging'); }
 
 /* ---------- Going back ---------- */
 // The case that stands on the page leaves it: from here on it is drawn in the air, as it stands and with its game wherever it lies.
@@ -459,7 +468,7 @@ function takeOver(id) {
   const me = big, b = seat(), i = me?.item; if (!b || !i || !me.box.isConnected || me.box.dataset.id !== id || !kit || gone()) return null;
   const f = fly = { id, phase: 'rest', card: null, item: i, flat: !i.span, turn: me.angle, sharp: 2, hurry: false, stood: true, left: true, bolts: !!i.amp?.armed?.(), unit: i.span ? unitOf(i) : 0, stiff: {},
     homes: (me.pieces || []).map((p) => ({ x: p.x, y: p.y, k: p.w / p.piece.w * p.k, rot: p.rot })) };
-  me.grab = null; me.to = me.angle; me.speed = 0; me.box.classList.remove('held'); halt(); Object.assign(S, restAt(f, b), { sc: scrollY }); pageEl.classList.add('flown'); root.classList.add('paging'); paintFly(); return f; // (it stops turning where it is)
+  me.grab = null; me.to = me.angle; me.speed = 0; me.box.classList.remove('held'); halt(); Object.assign(S, restAt(f, b), { sc: pageEl.scrollTop }); pageEl.classList.add('flown'); root.classList.add('paging'); paintFly(); return f; // (it stops turning where it is)
 }
 // Going home: the lid lifts to take the game back, then shuts, while the case flies to its card. A card can move meanwhile, and one that is gone leaves the case to fade where it is.
 const wayHome = () => { const f = fly, b = seat(); if (!f.card?.isConnected) { f.card = target(f.id, !route.game); if (f.card) leaveCard(f.card); }
@@ -467,7 +476,7 @@ const wayHome = () => { const f = fly, b = seat(); if (!f.card?.isConnected) { f
   const c = spotOf(f.card), x = c.x - b.x, y = c.y - b.y; if (Math.abs(S.x - x) < 5 && Math.abs(S.y - y) < 5 && Math.abs(S.w - c.w) < 5) f.card.classList.remove('bare'); // nearly there: what lies on the card comes back
   return { o: 0, bg: 0, x: f.item?.span ? Math.max(x, 2 - edgeAt(f, b, part(S.lid), 0, S.w)) : x, y, w: c.w, sc: 0, pc: 0, lid: f.flat || !f.item ? 0 : S.pc > .3 ? AJAR : 0, ang: f.home ?? 0, lift: 0, out: 0, fade: 0 }; };
 function sendHome(f, done) {
-  const rested = f.phase === 'rest'; f.phase = 'out'; f.done2 = done; f.arrived = false; f.hurry = false; f.sharp = 1.5; f.home ??= Math.round(S.ang / TAU) * TAU; S.sc = scrollY; V.sc = 0;
+  const rested = f.phase === 'rest'; f.phase = 'out'; f.done2 = done; f.arrived = false; f.hurry = false; f.sharp = 1.5; f.home ??= Math.round(S.ang / TAU) * TAU; S.sc = pageEl.scrollTop; V.sc = 0;
   pageEl.style.pointerEvents = 'none'; root.classList.add('paging'); // the list is in reach again under the leaving page, so the next card can be picked at once
   if (!f.gone) { const gone = new Promise((ok) => { f.gone = ok; }); window.arriving = gone; }
   if (rested) { const to = wayHome(); for (const k of ['x', 'y', 'w']) if (k in to) V[k] = (to[k] - S[k]) * OUT * .35; }
@@ -505,7 +514,7 @@ window.pages = { enter, leave, drop };
 
 /* ---------- Pulling the page down puts the game back in its case, under the finger ---------- */
 // From the top of the page only, and never from the things on it that are dragged themselves.
-const pullable = (t) => !!route.game && !calm.matches && scrollY <= 0 && !!kit && (!fly ? !!big?.item && big.box.isConnected && big.box.dataset.id === route.game : fly.id === route.game && ['in', 'rest', 'back'].includes(fly.phase))
+const pullable = (t) => !!route.game && !calm.matches && pageEl.scrollTop <= 0 && !!kit && (!fly ? !!big?.item && big.box.isConnected && big.box.dataset.id === route.game : fly.id === route.game && ['in', 'rest', 'back'].includes(fly.phase))
   && !t.closest?.('.loose, .shots, .trailer, .back, .rail, a, button, input, dialog');
 function grab(x, y) {
   const id = route.game; let f = fly; const card = f?.card?.isConnected ? f.card : target(id); if (!card) return false;
@@ -587,13 +596,11 @@ try {
   pageEl.addEventListener('pointerdown', () => { if (fly?.phase === 'in') fly.hurry = true; });
   // Pulling down: a finger decides on its first move, and only a pull that is more down than sideways takes the page. The browser is told at once, or it would scroll instead.
   let touched = null;
-  // The list under the page is hidden while the page rests. It is brought back, still covered, as soon as a finger that could pull the page touches it, so the first frame of a pull has it painted.
-  const cool = () => { if (touched?.warm && !fly) root.classList.remove('paging'); };
-  pageEl.addEventListener('touchstart', (e) => { cool(); touched = e.touches.length === 1 && pullable(e.target) && target(route.game) ? { id: e.touches[0].identifier, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, warm: !root.classList.contains('paging') } : null; if (touched?.warm) root.classList.add('paging'); }, { passive: true });
+  pageEl.addEventListener('touchstart', (e) => { touched = e.touches.length === 1 && pullable(e.target) && target(route.game) ? { id: e.touches[0].identifier, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false } : null; }, { passive: true });
   pageEl.addEventListener('touchmove', (e) => { const t = touched && [...e.touches].find((q) => q.identifier === touched.id); if (!t) return;
-    if (!touched.on) { const dx = t.clientX - touched.x, dy = t.clientY - touched.y; if (!(dy > 0 && dy >= Math.abs(dx) && e.cancelable && scrollY <= 0 && grab(touched.x, touched.y))) { cool(); touched = null; return; } touched.on = true; }
+    if (!touched.on) { const dx = t.clientX - touched.x, dy = t.clientY - touched.y; if (!(dy > 0 && dy >= Math.abs(dx) && e.cancelable && pageEl.scrollTop <= 0 && grab(touched.x, touched.y))) { touched = null; return; } touched.on = true; }
     if (e.cancelable) e.preventDefault(); moved(t.clientX, t.clientY, e.timeStamp); }, { passive: false });
-  for (const k of ['touchend', 'touchcancel']) pageEl.addEventListener(k, (e) => { if (touched?.on) release(e.timeStamp); else cool(); touched = null; });
+  for (const k of ['touchend', 'touchcancel']) pageEl.addEventListener(k, (e) => { if (touched?.on) release(e.timeStamp); touched = null; });
   // With a mouse: from the empty part of the page.
   let moused = null;
   pageEl.addEventListener('pointerdown', (e) => { moused = e.pointerType === 'mouse' && !e.button && e.target.matches('#page, .game, .wash, .intro, .intro > div') && pullable(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, on: false } : null; });
@@ -606,7 +613,7 @@ try {
   main.addEventListener('focusin', (e) => { const box = e.target.closest('[data-id].box'); if (box && !calm.matches && e.target.matches(':focus-visible')) hold(box, 0); });
   main.addEventListener('focusout', letGo);
   { const w = new MutationObserver(scan); mains.forEach((m) => w.observe(m, { childList: true, subtree: true })); } scan();
-  // Get the opening animation ready once the page is quiet.
-  const warm = () => { if (kit) return; if (queue.length || busy || document.hidden || performance.now() - scrolled < 1500) return setTimeout(warm, 1500); need(); }; setTimeout(warm, 3000);
+  // Get the opening animation ready once the page is quiet: the 3D code, and a surface big enough for a case in the air.
+  const warm = () => { if (queue.length || busy || document.hidden || performance.now() - scrolled < 1500) return setTimeout(warm, 1500); need().then((ok) => { if (ok && !fly) kit?.fit?.(); }); }; setTimeout(warm, 3000);
   let soon; addEventListener('resize', () => { clearTimeout(soon); soon = setTimeout(() => { if (big?.box.isConnected) big.draw?.(); for (const box of near) { box.classList.remove('real'); if (!reuse(box)) queue.push(box); } work(); }, 200); });
 } catch (e) { console.error(e); root.classList.remove('shelf'); }
