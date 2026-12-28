@@ -189,7 +189,7 @@ body>header.themed{color:var(--ink)}
 #fly{position:fixed;left:0;top:0;z-index:2;pointer-events:none}
 .box.gone canvas{visibility:hidden}.box.fled>:not(canvas){transition:opacity .16s!important}.box.bare>:not(canvas){opacity:0!important}
 #page.flown .intro .cover,#page.flown .loose{visibility:hidden}
-.loose{position:absolute;left:0;top:0;z-index:5;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px;will-change:transform}.loose.round{border-radius:50%}.loose.held{cursor:grabbing}.loose canvas{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5));animation:loose-shade .4s ease-out}@keyframes loose-shade{from{filter:drop-shadow(0 10px 14px rgba(0,0,0,0))}}
+.loose{position:absolute;left:0;top:0;z-index:5;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px;will-change:transform}.loose.round{border-radius:50%}.loose.held{cursor:grabbing}.loose canvas{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))} /* (a case in the air draws its game with the same shadow: see stage in boxes.js) */
 /* hype: a line of numbers over a ten-step meter on top of the case, and the layer that opens around it while you hold */
 .rail:has(.hy){padding-top:38px}.all:has(.hy),.rail.open:has(.hy){row-gap:68px}.rail.open:has(.hy),.all:has(.hy){padding-top:26px}.rail.open:has(.hy){overflow:visible}
 .box:has(.hy) a{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.hyping .box a{touch-action:none}
@@ -247,7 +247,7 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 .amp .st::after{content:"";position:absolute;inset:-6px}.amp .st svg{width:16px;height:16px;margin:0}.amp .st:active{scale:.86}.amp .st[aria-disabled=true]{opacity:.32}.amp .st:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media(hover:hover){.amp .st:not([aria-disabled=true]):hover{background:color-mix(in oklab,currentColor 22%,transparent)}}
 .facts dd small{display:block;margin-top:4px;color:var(--soft);font-size:13px;font-weight:400;line-height:1.35}
-.facts .hy-n{display:inline-flex;align-items:center;gap:6px}.facts .hy-n svg{flex:none;width:15px;height:16px;overflow:visible;color:var(--glow)}.facts .hy-n path{fill:none;stroke:currentColor;stroke-width:2}.facts .hy-n.gave path{fill:currentColor}
+.facts .hy-n{display:inline-flex;align-items:center;gap:6px}.facts .hy-n svg{flex:none;width:15px;height:17px;fill:var(--glow)}
 /* On a game's page hype is a bar of its own: always volt purple, whatever colours the page took from the cover. Ten cells light as you give, and at ten it goes white-hot. */
 .amp.bar{position:relative;display:flex;align-items:center;gap:10px;flex:0 1 400px;min-height:48px;padding:0 7px;border-radius:12px;overflow:hidden;background:var(--volt);color:#fff;box-shadow:0 0 0 1px rgba(194,123,255,.55),0 8px 26px -6px rgba(147,39,255,.8);font:800 14px/1 var(--loud);font-stretch:88%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .3s,color .3s,box-shadow .3s}
 .amp.bar .what{display:flex;align-items:center;gap:6px}.amp.bar .bolt{flex:none;width:17px;height:19px;fill:currentColor}
@@ -281,12 +281,10 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
 @media(hover:hover){.shots button:hover img{transform:scale(1.05)}}
 @media(max-width:760px){.intro{grid-template-columns:1fr;gap:22px}.intro .cover{width:min(56vw,230px,max(150px,calc((100svh - 124px - var(--top,0px))*var(--boxr))))}.game{padding-top:92px}}
-/* On a wide screen the words stand beside the case, so the game that is out of it lies where it takes none of their room: half out of the case's right side, as if it had been slid out,
-   with the case in front of the rest of it (.tuck, until it is picked up: see lay() in shelf.js, which has the same .27). The words keep clear of what shows of it.
-   A game that is tucked lies under the intro, so the intro lets a finger through wherever it is empty, and so does the room that the case's picture has round the case. */
-.shelf .game{isolation:isolate}.loose.tuck{z-index:-1} /* a game that is behind its case: half out of it on a wide screen, and on its way out of it anywhere */
-@media(min-width:761px){.shelf .intro{pointer-events:none}.shelf .intro>*{pointer-events:auto}.shelf .intro .cover canvas{pointer-events:none}
-.shelf .intro:has(>.cover:not([data-card])){column-gap:calc(var(--case)*.27 + 36px)}}
+/* The game that is out of its case lies on the cover's lower right corner, in front of the case, and sticks out past it by .46 of the case's width (see lay() in shelf.js).
+   On a wide screen the words stand beside the case, and keep clear of that. */
+.shelf .game{isolation:isolate}.loose.tuck{z-index:-1} /* a game that is still behind its case, on its way out of its side */
+@media(min-width:761px){.shelf .intro:has(>.cover:not([data-card])){column-gap:calc(var(--case)*.46 + 28px)}}
 /* My page: lists of real cases, and the sheet for one game */
 #lists{display:block;margin-top:20px}.ls-row{padding-top:22px}.ls-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 calc(var(--pad) - 12px) 0 var(--pad)}.ls-head h2{min-width:0;font:800 clamp(19px,1.7vw,24px)/44px var(--loud);font-stretch:84%;letter-spacing:.02em;text-transform:uppercase}
 .ls-name{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left}.ls-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ls-name svg{flex:none;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.ls-name[aria-expanded=true] svg{transform:rotate(90deg)}.ls-name small{color:var(--soft);font:500 16px/1 'Instrument Sans',system-ui,sans-serif;letter-spacing:0;text-transform:none}
@@ -996,7 +994,7 @@ function drawGame() { // (the tabs stay as the page underneath left them: a game
   const store = { s: 'Steam', x: 'Xbox', i: 'IGDB' }[g.id[0]];
   let known = {}; const fill = (d = known) => facts.replaceChildren(...[
     ...(() => { const h = window.hype?.says(g.id); if (!h?.count) return []; const n = (x) => x.toLocaleString('en-US'), src = h.wished ? 'Steam wishlists and IGDB' : 'IGDB', from = h.start && h.here ? n(h.start) + ' from ' + src + ', ' + n(h.here) + ' given here' : h.start ? 'From ' + src : h.here ? 'All given here' : '';
-      return [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, el('span', { class: 'hy-n' + (window.hype.mine(g.id) > 0 ? ' gave' : '') }, built('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + BOLT + '"/></svg>'), n(h.count)), ...h.ranks.map((x) => el('div', {}, x)), from ? el('small', {}, from) : null))]; })(),
+      return [el('div', {}, el('dt', {}, 'Hype'), el('dd', {}, el('span', { class: 'hy-n' }, built('<svg viewBox="1 0 22 24" aria-hidden="true"><path d="' + BOLT + '"/></svg>'), n(h.count)), ...h.ranks.map((x) => el('div', {}, x)), from ? el('small', {}, from) : null))]; })(),
     fact('Release', nice(g) === '' ? '' : g.date || g.dateText ? nice(g) : ''),
     g.off ? el('div', {}, el('dt', {}, 'Price on Steam'), el('dd', {}, g.now + ' ', el('s', { style: 'font-weight:400' }, g.was))) : !steamToo() && store !== 'IGDB' ? null : fact('Price', d.price || g.price || (store === 'IGDB' ? 'No price found' : 'Not announced')),
     (g.services || []).length ? el('div', {}, el('dt', {}, dated || !g.date ? 'Coming to' : 'Included with'), el('dd', {}, el('div', { class: 'svc' }, ...g.services.map((x) => el('span', {}, x))))) : null, el('div', {}, el('dt', {}, 'Platforms'), el('dd', {}, logos(g, true))),
