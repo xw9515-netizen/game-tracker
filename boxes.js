@@ -295,6 +295,9 @@ const lightIn = (x, l, t, w, h, o = 1, dx = w * .46, dy = h * .34) => { if (!BLE
   const side = (x0, y0, x1, y1, a, b, c, d) => { const g = x.createLinearGradient(x0, y0, x1, y1); for (const [at, much] of LIGHT) g.addColorStop(at, `rgba(178,100,255,${much})`); x.fillStyle = g; x.fillRect(a, b, c, d); };
   side(l, 0, l + dx, 0, l, t, dx, h); side(l + w, 0, l + w - dx, 0, l + w - dx, t, dx, h); side(0, t, 0, t + dy, l, t, w, dy); side(0, t + h, 0, t + h - dy, l, t + h - dy, w, dy); x.restore(); };
 const inLight = (src) => canvasOf(src.width, src.height, (x, w, h) => { x.drawImage(src, 0, 0); lightIn(x, 0, 0, w, h); });
+// A back cover takes the same light as one small sheet with nothing under it. The graphics chip blends it over whatever is printed there, the way the copy above is made (screen),
+// so a back is not printed a second time, and one sheet does for every case: the light is as wide and as high as the cover it lies on.
+let lightMap = null; const lightSheet = () => lightMap ||= sheet(384, 480, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); lightIn(x, 0, 0, w, h); });
 // The bolt of hype mode, as a neon tube: one stands on the case of a game page for each hype you gave.
 let boltMap = null; const boltArt = () => boltMap ||= sheet(240, 240, (x) => { x.translate(120, 120); const p = new Path2D(), k = 66 / 10.6; p.addPath(new Path2D(BOLT), new DOMMatrix([k, 0, 0, k, -12 * k, -12 * k])); x.lineJoin = 'miter'; x.fillStyle = 'rgba(33,6,71,.88)'; x.fill(p); x.shadowColor = '#8A1CFF'; x.shadowBlur = 44; x.strokeStyle = '#9327FF'; x.lineWidth = 17; x.stroke(p); x.shadowBlur = 18; x.strokeStyle = '#C27BFF'; x.lineWidth = 10; x.stroke(p); x.shadowBlur = 0; x.strokeStyle = '#F8F0FF'; x.lineWidth = 4.6; x.stroke(p); });
 const BOLTH = .17, BOLTS = [[0, -.16], [.02, .12], [-.025, .2], [-.01, -.22], [.02, -.08], [-.02, .18], [-.015, .14], [.025, -.12], [.01, -.2], [0, .1]]; // how tall a bolt is on the case, and how far each is off its line and how it leans
@@ -458,7 +461,7 @@ const realDye = (k, look, m, q) => { const h = Math.round(1000 * (k.h - k.edge.t
     else { const z = 140; stamp(x, mark, (226 - mark.w * z / 24) / 2, 40, z); } });
   return { map, w: wide / 1000, h: tall / h }; };
 // ---- A game that is only sold as a download comes as the card shops hang on a peg, not in a case ----
-// Laid out as Nintendo's cards are, for every console: white stock with a hole to hang it by, what it is and its price, a band in the console's colour
+// Laid out as Nintendo's cards are, for every console: white stock with a hole to hang it by, a band in the console's colour
 // with its logo, the cover, and along the foot the shop the game is redeemed in. head, strip and foot are shares of the card's height.
 // slot: the hole a shop's peg goes through. A long slot (how wide, how tall, how far its middle is from the top edge) with a rise in the middle of its
 // upper side (how wide at its foot, how wide at its top, how high), which is what the card hangs from.
@@ -478,25 +481,18 @@ const pegShop = (x, m, shop, l, mid, z) => { const [id, grow, on, more] = PEGSHO
   if (grow) { const t = mid - z * grow * on; if (more) stamp(x, m[more], l, t, z * grow, '#fff'); stamp(x, m[id], l, t, z * grow, '#fff'); return; }
   const at = id ? l + stamp(x, m[id], l, mid - z / 2, z, '#fff') + z * .32 : l;
   x.fillStyle = '#fff'; x.font = `700 ${Math.round(z * .62)}px "Instrument Sans"`; x.fillText(shop || 'Digital download', at, mid + z * .04); };
-// Capitals with air between them, one letter at a time (not every browser spaces the letters of a canvas itself).
-const spaced = (x, t, l, y, gap) => { for (const c of t) { x.fillText(c, l, y); l += x.measureText(c).width + gap; } };
-// The price, set the way shops set it on a tag: the currency's sign and the cents small and raised, beside the whole number. It ends at r.
-const pegPrice = (x, price, r, mid) => { const m = String(price).match(/^(\D{0,3})(\d[\d,.]*?)[.,](\d\d)$/), small = '700 34px "Instrument Sans"', big = '700 76px "Instrument Sans"';
-  if (!m) { x.font = '700 44px "Instrument Sans"'; x.textAlign = 'right'; x.fillText(price, r, mid); x.textAlign = 'left'; return; }
-  x.font = small; const cents = x.measureText(m[3]).width, sign = m[1] ? x.measureText(m[1]).width + 3 : 0; x.font = big; const l = r - cents - 3 - x.measureText(m[2]).width - sign; x.fillText(m[2], l + sign, mid + 3);
-  x.font = small; if (m[1]) x.fillText(m[1], l, mid - 12); x.fillText(m[3], r - cents, mid - 12); };
 // The front. `dyed`: only what is printed in the console's colour, once more in hype purple, to lie over the print as far as the card is dyed (see realDye).
-const pegFront = (art, g, k, look, m, q, shop, price, dyed) => { const W = 1000, h = Math.round(W * k.h / k.w), hd = Math.round(h * k.head), st = Math.round(h * k.strip), ft = Math.round(h * k.foot), tone = dyed ? AMPD.volt : k.tone;
+const pegFront = (art, g, k, look, m, q, shop, dyed) => { const W = 1000, h = Math.round(W * k.h / k.w), hd = Math.round(h * k.head), st = Math.round(h * k.strip), ft = Math.round(h * k.foot), tone = dyed ? AMPD.volt : k.tone;
   return sheet(Math.round(W * q), Math.round(h * q), (x) => { x.scale(q, q); x.textBaseline = 'middle'; x.textAlign = 'left';
-    if (!dyed) { x.fillStyle = STOCK; x.fillRect(0, 0, W, h); if (art) whole(x, art, 0, hd + st, W, h - hd - st - ft); else plain(x, g.title, 0, hd + st, W, h - hd - st - ft);
-      x.fillStyle = '#17161b'; x.font = '700 33px "Instrument Sans"'; spaced(x, 'FULL GAME', 42, hd * .52 - 22, 2.4); spaced(x, 'DOWNLOAD', 42, hd * .52 + 22, 2.4); if (price) pegPrice(x, price, W - 42, hd * .52); } // what it is on the left of the hole, the price on its right
+    if (!dyed) { x.fillStyle = STOCK; x.fillRect(0, 0, W, h); if (art) whole(x, art, 0, hd + st, W, h - hd - st - ft); else plain(x, g.title, 0, hd + st, W, h - hd - st - ft); } // the stock above the band is left bare: only the hole is in it
     x.fillStyle = tone; x.fillRect(0, hd, W, st); x.fillRect(0, h - ft, W, ft + 1);
     // the console's logo and its model, in the middle of the band: laid out once unseen to learn how wide they are together
     const z = st * .56, mark = m[look], gap = z * .27, lay = (y, l) => { y.textBaseline = 'middle'; const a = stamp(y, mark, l, hd + (st - z) / 2, z, '#fff'), end = words(y, m, k, l + a + gap, hd + st / 2, z, '#fff'); return end > l + a + gap ? end - l : a; };
     lay(x, (W - lay(SCRATCH, 0)) / 2); pegShop(x, m, shop, 42, h - ft / 2, ft * .5); }); };
-// The back: the game's name, the strip you scratch to find the code, and where to enter it.
-const pegBack = (g, k, m, shop) => { const W = 1000, h = Math.round(W * k.h / k.w), hd = Math.round(h * k.head), ft = Math.round(h * k.foot);
-  return sheet(W, h, (x) => { x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = STOCK; x.fillRect(0, 0, W, h); x.fillStyle = k.tone; x.fillRect(0, hd, W, 14); x.fillRect(0, h - ft, W, ft + 1);
+// The back: the game's name, the strip you scratch to find the code, and where to enter it. `dyed`: as for the front.
+const pegBack = (g, k, m, shop, dyed) => { const W = 1000, h = Math.round(W * k.h / k.w), hd = Math.round(h * k.head), ft = Math.round(h * k.foot);
+  return sheet(W, h, (x) => { x.textBaseline = 'middle'; x.textAlign = 'left'; if (!dyed) { x.fillStyle = STOCK; x.fillRect(0, 0, W, h); } x.fillStyle = dyed ? AMPD.volt : k.tone; x.fillRect(0, hd, W, 14); x.fillRect(0, h - ft, W, ft + 1);
+    if (dyed) return pegShop(x, m, shop, 42, h - ft / 2, ft * .5);
     x.fillStyle = '#17161b'; const f = fitText(x, g.title, W - 120, 3, 66, 40); f.l.forEach((t, i) => x.fillText(t, 60, hd + 100 + i * f.z * 1.14)); let y = hd + 100 + f.l.length * f.z * 1.14 + 46;
     x.fillStyle = '#6a6772'; x.font = '700 26px "Instrument Sans"'; x.fillText('DOWNLOAD CODE', 60, y); y += 38;
     const s = x.createLinearGradient(60, y, W - 60, y + 150); s.addColorStop(0, '#c2c5cc'); s.addColorStop(.45, '#e3e5ea'); s.addColorStop(.55, '#a4a8b1'); s.addColorStop(1, '#cfd2d8'); x.fillStyle = s; x.beginPath(); x.roundRect(60, y, W - 120, 150, 16); x.fill();
@@ -620,10 +616,10 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
     const mat = (x) => { own.push(x); return x; }, geos = [];
     const lookBack = (box, w, h, d, bg, cards) => { // adds the printed back; call the result again once the details have loaded
       const on = flow(first.all || g.platforms).map((q) => q.p), tall = 1000 * (h - .055) / (w - .055), geo = leaf(w - .055, h - .055), skin = mat(new T.MeshBasicMaterial({ map: backArt(g, null, wide || img, [], on, first.mine || [], m, tall, bg, cards), toneMapped: false })), p = mesh(geo, skin, 0, 0, -d / 2 - .002, false); geos.push(geo); p.rotation.y = Math.PI; box.add(p);
-      return async (info) => { const shots = (await Promise.all((info.shots || []).slice(0, 6).map((q) => pic(q.small)))).filter(Boolean); const old = skin.map; skin.map = backArt(g, info, wide || img, shots, on, first.mine || [], m, tall, bg, cards); old.dispose(); };
+      return Object.assign(async (info) => { const shots = (await Promise.all((info.shots || []).slice(0, 6).map((q) => pic(q.small)))).filter(Boolean); const old = skin.map; skin.map = backArt(g, info, wide || img, shots, on, first.mine || [], m, tall, bg, cards); old.dispose(); }, { panel: p });
     };
     if (['still', 'rise', 'side', 'open', 'flip', 'spread'].includes(kind)) {
-      // peg: the game comes as a download card, { shop, price }. A card is for one console: the one asked for, else the first of yours the game is on. It has no case to open and nothing inside.
+      // peg: the game comes as a download card, { shop }. A card is for one console: the one asked for, else the first of yours the game is on. It has no case to open and nothing inside.
       const peg = first.card || null, mine = first.mine || [], on = flow(first.all || g.platforms).map((q) => q.p), list = on.length ? on : ['PC'], solo0 = soloOf({ ...g, platforms: first.all || g.platforms }), one = list.find((p) => mine.includes(p)) || list[0];
       const solo = solo0 || (peg ? (DESK.includes(one) ? 'PC' : one) : null), art = img || wide; if (peg) kind = 'still';
       const k = peg ? { ...realOf(solo, g), ...PEG, edge: FLUSH, shell: { color: STOCK, opacity: 1 }, inside: STOCK, band: PEG.head + PEG.strip, mid: true, tab: null, tone: LOOK[solo][1] } : { edge: EVEN, ...(solo ? { ...realOf(solo, g), ...(CARDS.includes(solo) ? SLIM : ONE) } : { ...sized({ d: .135 }, first.shape || shapeOf(img)), shell: { color: RIM, opacity: 1 }, inside: LINING }) }, { w: bw, h: bh, d: bd } = k, discs = list.filter((p) => !CARDS.includes(p)), chips = list.filter((p) => CARDS.includes(p)), both = discs.length && chips.length;
@@ -648,16 +644,19 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
           const L = side(cast[0], cast[1]), R = side(cast[3], cast[2]), half = (L.x + R.x) / 2, xs = [L.x - out * q, Math.min(L.x + rq, half), Math.max(R.x - rq, half), R.x + out * q];
           for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const o = i < 2 ? L : R; spots.setXYZ(j * 4 + i, xs[i], [o.yt + up * q, o.yt - rq, o.yb + rq, o.yb - FOOT * q][j], zh); }
           spots.needsUpdate = true; }; }
-      const plastic = new T.Color(k.shell.color), dyes = [], dye = (n) => { const d = part01(n / 10); lit = d; shell.color.copy(plastic).lerp(NEON, d); shell.emissive.copy(NEON).multiplyScalar(GLOWS * d * d); if (d) { dyeHead?.(); dyeSpine?.(); dyeArt?.(); } for (const q of dyes) { q.opacity = d * (q.userData.most ?? 1); q.visible = d > 0; } shine(); };
+      const plastic = new T.Color(k.shell.color), dyes = [], dye = (n) => { const d = part01(n / 10); lit = d; shell.color.copy(plastic).lerp(NEON, d); shell.emissive.copy(NEON).multiplyScalar(GLOWS * d * d); if (d) { dyeHead?.(); dyeSpine?.(); dyeArt?.(); dyeBack?.(); } for (const q of dyes) { q.opacity = d * (q.userData.most ?? 1); q.visible = d > 0; } shine(); };
       const over = (map, o) => { const q = mat(o ? gloss(map, { transparent: true, opacity: 0, depthWrite: false, ...o }) : new T.MeshBasicMaterial({ map, toneMapped: false, transparent: true, opacity: 0, depthWrite: false })); q.visible = false; dyes.push(q); return q; };
-      let dyeHead = null, dyeSpine = null, dyeArt = null; // all are printed the first time the case is dyed: most cases never are
+      let dyeHead = null, dyeSpine = null, dyeArt = null, dyeBack = null; // all are printed the first time the case is dyed: most cases never are
+      // The back is lit as the front is, by the one sheet of light (see lightSheet). It is laid on with the back itself: there is nothing to print.
+      const lightOn = (p) => { const q = mat(new T.MeshBasicMaterial({ map: lightSheet(), toneMapped: false, transparent: true, opacity: 0, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneMinusDstColorFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }));
+        q.userData.shared = true; q.visible = false; dyes.push(q); const c = mesh(p.geometry, q, 0, 0, .0002, false); c.renderOrder = 1.2; p.add(c); };
       const half2 = peg ? null : halves[[bw, bh, bd].map((v) => v.toFixed(3)).join('/')] ||= slab(bw, bh, bd / 2), look2 = solo && LOOK[solo][2], pg = peg && pegGeo(bw, bh, bd, k.r, k.slot); if (pg) geos.push(pg.body, pg.face);
-      const print = peg ? pegFront(art, g, k, look2, m, q, peg.shop, peg.price) : solo ? realFront(art, g, k, look2, m, q) : sheet(Math.round(1000 * q), Math.round(1000 * q * (bh - .055) / (bw - .055)), (x, w, h) => { if (art) cover(x, art, 0, 0, w, h); else plain(x, g.title, 0, 0, w, h); });
+      const print = peg ? pegFront(art, g, k, look2, m, q, peg.shop) : solo ? realFront(art, g, k, look2, m, q) : sheet(Math.round(1000 * q), Math.round(1000 * q * (bh - .055) / (bw - .055)), (x, w, h) => { if (art) cover(x, art, 0, 0, w, h); else plain(x, g.title, 0, 0, w, h); });
       await breath(); // (the front is printed)
       const flat = (map, w, h, o) => { const geo = new T.PlaneGeometry(w, h); geos.push(geo); return mesh(geo, mat(new T.MeshBasicMaterial({ map, toneMapped: false, ...o })), 0, 0, 0, false); };
       const page = (map, w, h, o) => { const p = flat(map, w, h, o); p.geometry = leaf(w, h); geos.push(p.geometry); return p; };
       const faces = () => { const e = k.edge, fw = bw - e.l - e.r, fh = bh - e.t * 2, a = peg ? Object.assign(flat(print, fw, fh), { geometry: pg.face }) : page(print, fw, fh), b = mesh(a.geometry, sheen, (e.l - e.r) / 2, 0, bd / 2 + .0022, false); a.position.set((e.l - e.r) / 2, 0, bd / 2 + .0012); a.renderOrder = 1; b.renderOrder = 2;
-        if (peg) dyeHead = () => { dyeHead = null; const c = mesh(a.geometry, over(pegFront(art, g, k, look2, m, q, peg.shop, peg.price, true)), 0, 0, .0004, false); c.renderOrder = 1.5; a.add(c); };
+        if (peg) dyeHead = () => { dyeHead = null; const c = mesh(a.geometry, over(pegFront(art, g, k, look2, m, q, peg.shop, true)), 0, 0, .0004, false); c.renderOrder = 1.5; a.add(c); };
         else if (solo) dyeHead = () => { dyeHead = null; const hd = realDye(k, look2, m, q); if (!hd) return; const part = leafPart(fw, fh, fw * hd.w, fh * hd.h), c = mesh(part, over(hd.map), 0, 0, .0004, false); geos.push(part); c.renderOrder = 1.5; a.add(c); };
         dyeArt = () => { dyeArt = null; const c = mesh(a.geometry, over(textureOf(inLight(print.image))), 0, 0, .0002, false); c.renderOrder = 1.2; a.add(c); };
         return [a, b]; };
@@ -704,7 +703,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
           // Where the outer edge of the lid is, halfway up, for a case that faces straight ahead.
           rim: (open) => { const t = open * Math.PI / 2, deep = deepAt(open), z = -bd / 4; return { x: open * (bw + gap) / 2 - bw / 2 + bw * Math.cos(2 * t) - z * Math.sin(2 * t) - deep * Math.sin(t), y: (bh - H) / 2, z: bw * Math.sin(2 * t) + z * Math.cos(2 * t) + deep * Math.cos(t) - bd / 2 }; } };
         await breath();
-        if (first.back) back = lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); // the case that opens is also the one that stands on the game's page, to be turned round
+        if (first.back) { back = lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); lightOn(back.panel); } // the case that opens is also the one that stands on the game's page, to be turned round
       }
       await breath();
       if (first.loose && !peg) { // the disc and cards on their own, for the game page
@@ -712,7 +711,8 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         const wrap = (node, w, h, name) => { const t = new T.Group(); t.add(node); extra.loose.push({ t, node, w, h, name }); };
         if (some.some((p) => !CARDS.includes(p))) wrap(makeDisc('plain'), 1.18, 1.18, 'disc'); oneCard(some.filter((p) => CARDS.includes(p))).forEach((p) => wrap(makeCard([p]), .606, .866, p + ' game card'));
       }
-      if (kind === 'still') { whole(); back = lean ? null : peg ? (() => { const p = mesh(pg.face, mat(new T.MeshBasicMaterial({ map: pegBack(g, k, m, peg.shop), toneMapped: false })), 0, 0, -bd / 2 - .0012, false); p.rotation.y = Math.PI; inner.add(p); return async () => {}; })() : lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); if (first.turn) pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
+      if (kind === 'still') { whole(); back = lean ? null : peg ? (() => { const p = mesh(pg.face, mat(new T.MeshBasicMaterial({ map: pegBack(g, k, m, peg.shop), toneMapped: false })), 0, 0, -bd / 2 - .0012, false); p.rotation.y = Math.PI; inner.add(p);
+          dyeBack = () => { dyeBack = null; const c = mesh(pg.face, over(pegBack(g, k, m, peg.shop, true)), 0, 0, .0004, false); c.renderOrder = 1.5; p.add(c); }; return Object.assign(async () => {}, { panel: p }); })() : lookBack(inner, bw, bh, bd, k.inside, CARDS.includes(solo)); if (back) lightOn(back.panel); if (first.turn) pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
       if (!solo && first.lid) {
         const L = LID.night, tw = bw - L.narrow, pw = tw - L.rim, ph = L.th - L.rim, zf = bd * L.deep / 2, cw = Math.round(1240 * pw), ch = Math.round(cw * ph / pw), cap = L.near * 1240, some = flow(g.platforms), geo = tabGeo(tw, L.th, bd * L.deep, { r: .035, flare: .012 }), p = new T.Group(); geos.push(geo); p.position.y = top; p.add(mesh(geo, shell)); inner.add(p);
         const glow = flat(sheet(cw, ch, (x, w, h) => { x.beginPath(); x.roundRect(0, 0, w, h, 32); x.clip(); x.fillStyle = '#0f1116'; x.fillRect(0, 0, w, h); GLOW.night(x, w, h, spots(some, w, cap)); }), pw, ph, { transparent: true, depthWrite: false }), marks2 = flat(sheet(cw, ch, (x, w, h) => { const q = spots(some, w, cap), z = h * L.logo; q.at.forEach((o) => row(x, m, [o.p], o.x - q.cell / 2 + 14, (h - z) / 2, q.cell - 28, z)); }), pw, ph, { transparent: true, depthWrite: false });
