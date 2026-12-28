@@ -1,5 +1,5 @@
 // Hype: hold the cover of any game. Glowing bolts slam onto the case and are collected into a count, up to 10 per person. The tenth comes down as a strike.
-// Counts start from a baseline the server works out from Steam wishlists and IGDB (see baseline() in server.js), plus the hype given here. Games are only ranked against others out the same week or in the same genre.
+// Counts start from the server's estimate of how many people follow a game (see starts() in server.js), plus the hype given here. Games are only ranked against others out the same week or in the same genre.
 // The dials show what you gave a game, 0 to 10, and its title gets louder with it.
 /* global raw, lib, el, toast, everywhere, left, calm, beyond, beyondAt */
 const MAX = 10, WAIT = 240, KEY = 'game-tracker-hype', TAU = Math.PI * 2, SHAPE = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
@@ -11,20 +11,26 @@ let store = { mine: {}, dirty: {}, uid: '' }, sent = {}, totals = {}, book = nul
 try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* storage is off */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* storage is off */ } };
 const given = (id) => store.mine[id] || 0;
+// Where a game's hype starts: `crowd`, the server's estimate. A copy saved before there was one, and a game found by searching, know only their follows on IGDB:
+// `lift` reads those on the same scale, from the table the server sends along (raw.lift, made by curve() and read as readAs() reads it there).
+const lift = (v) => { const t = raw?.lift; if (!(v > 0) || !t?.length) return v || 0; const end = t[t.length - 1]; if (v <= t[0][0]) return Math.max(1, Math.round(t[0][1] * v / t[0][0])); if (v >= end[0]) return Math.round(end[1] * v / end[0]);
+  const i = t.findIndex((r) => r[0] > v), [a, b] = t[i - 1], [c, d] = t[i]; return Math.round(Math.exp(Math.log(b) + (Math.log(d) - Math.log(b)) * (Math.log(v) - Math.log(a)) / (Math.log(c) - Math.log(a)))); };
+const first = (g) => g.crowd ?? lift(g.base ?? g.hypes ?? 0);
+const short = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }), brief = (n) => (n < 10000 ? n.toLocaleString('en-US') : short.format(n)); // 9,412, then 18.2K and 1.66M
 const week = (d) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 const GENRE = { 'Role-playing (RPG)': 'RPGs', Shooter: 'shooters', Simulator: 'sims', Platform: 'platformers', Puzzle: 'puzzle games', 'Real Time Strategy (RTS)': 'real-time strategy', 'Turn-based strategy (TBS)': 'turn-based strategy', "Hack and slash/Beat 'em up": 'hack and slash', 'Card & Board Game': 'card and board games' };
 function pools() { // worked out once, until a count changes
   if (book?.raw === raw && book.lib === lib && book.at === beyondAt) return book; // saving a game makes a new library, so that is noticed too, and so is a game met in a search
   book = { raw, lib, at: beyondAt, base: new Map(), weeks: new Map(), genres: new Map(), of: new Map() };
   // Where a game starts. Today's lists know best; a saved copy only speaks for a game that has left them.
-  for (const g of Object.values(lib)) book.base.set(g.id, g.base ?? g.hypes ?? 0);
-  const fresh = new Set(); for (const g of everywhere(raw)) { const n = g.base ?? g.hypes ?? 0; book.base.set(g.id, fresh.has(g.id) ? Math.max(n, book.base.get(g.id)) : n); fresh.add(g.id); }
+  for (const g of Object.values(lib)) book.base.set(g.id, first(g));
+  const fresh = new Set(); for (const g of everywhere(raw)) { const n = first(g); book.base.set(g.id, fresh.has(g.id) ? Math.max(n, book.base.get(g.id)) : n); fresh.add(g.id); }
   const add = (m, k, id) => m.set(k, [...(m.get(k) || []), id]);
   // Every game can be hyped: the ones on the way, the ones that are out, and anything you saved.
   for (const g of [...everywhere(raw), ...Object.values(lib)]) { if (book.of.has(g.id)) continue; book.of.set(g.id, g); if (g.date) add(book.weeks, week(g.date), g.id); for (const n of g.genres || []) add(book.genres, n, g.id); }
   // A game found by searching (see `beyond` in index.html) can be hyped like any other, from where the catalog says it starts. It is given no place:
   // the page does not know the other games of its week, only the few on the lists.
-  for (const g of beyond.values()) { if (!fresh.has(g.id)) book.base.set(g.id, g.base ?? g.hypes ?? 0); if (!book.of.has(g.id)) book.of.set(g.id, g); }
+  for (const g of beyond.values()) { if (!fresh.has(g.id)) book.base.set(g.id, first(g)); if (!book.of.has(g.id)) book.of.set(g.id, g); }
   return book;
 }
 const count = (id) => Math.max(0, (pools().base.get(id) || 0) + (totals[id] || 0) - (sent[id] || 0) + given(id));
@@ -32,10 +38,10 @@ const count = (id) => Math.max(0, (pools().base.get(id) || 0) + (totals[id] || 0
 const mine = (id) => typeof raw === 'object' && raw && pools().of.has(id) ? given(id) : null;
 // How loud its title speaks, 0 to 1. A close date and a crowd give a game on its way a start of up to half, and a game that is out starts at half.
 // The rest is yours, so ten from you is always the loudest. On the day it comes out a game is at its loudest for everyone.
-const NEAR = [[7, 3], [30, 2], [90, 1]], isOut = (g) => !!g.off || g.hours != null || (!!g.date && left(g) < 0);
+const NEAR = [[7, 3], [30, 2], [90, 1]], CROWDS = [5, 31, 180], isOut = (g) => !!g.off || g.hours != null || (!!g.date && left(g) < 0);
 function tone(id) {
   if (mine(id) == null) return null; const g = pools().of.get(id), days = g.date ? left(g) : Infinity; if (days === 0) return 1;
-  const close = (NEAR.find((x) => days <= x[0]) || [0, 0])[1], crowd = Math.min(3, Math.floor(Math.log2(count(id) - given(id) + 1) / 2.5)), start = isOut(g) ? .5 : Math.min(.5, .15 + close * .09 + crowd * .04);
+  const close = (NEAR.find((x) => days <= x[0]) || [0, 0])[1], others = count(id) - given(id), crowd = CROWDS.filter((x) => others >= lift(x)).length, start = isOut(g) ? .5 : Math.min(.5, .15 + close * .09 + crowd * .04);
   return start + (1 - start) * given(id) / MAX;
 }
 const place = (list, id, mine) => 1 + list.filter((x) => x !== id && count(x) > mine).length;
@@ -46,19 +52,19 @@ function says(id) { // for the game's own page: every ranking it does well in
   const b = pools(), g = b.of.get(id); if (!g) return null;
   const n = count(id), out = [[inWeek(id), 'in its release week'], ...(g.genres || []).map((x) => [shown(b.genres.get(x), id, n), 'in ' + (GENRE[x] || x.toLowerCase() + ' games')]).sort((a, c) => a[0] - c[0])].filter((x) => x[0]);
   const from = Math.min(n, b.base.get(id) || 0);
-  return { count: n, start: from, here: n - from, wished: !!g.wished, ranks: out.slice(0, 4).map(([p, where]) => '#' + p + ' ' + where) };
+  return { count: n, start: from, here: n - from, by: g.by || (from ? ['IGDB'] : []), ranks: out.slice(0, 4).map(([p, where]) => '#' + p + ' ' + where) };
 }
 
 /* ---------- The tab on top of each case ---------- */
 const bolt = () => { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SHAPE + '"/></svg>'; return t.content.firstChild; };
 function tab(b) {
   const id = b.dataset.hy, n = count(id), r = inWeek(id), me = given(id), key = [n, r, me].join(); if (b.dataset.at === key) return; b.dataset.at = key;
-  b.setAttribute('aria-label', (n === 1 ? '1 hype' : n + ' hypes') + (r ? ', number ' + r + ' in its release week' : '') + (me ? ', ' + me + ' of ' + MAX + ' from you' : '') + '. Press Enter to add one.'); b.classList.toggle('gave', me > 0);
+  b.setAttribute('aria-label', (n === 1 ? '1 hype' : n.toLocaleString('en-US') + ' hypes') + (r ? ', number ' + r + ' in its release week' : '') + (me ? ', ' + me + ' of ' + MAX + ' from you' : '') + '. Press Enter to add one.'); b.classList.toggle('gave', me > 0);
   // The count, and at the far end how much of it is yours. A place always says what it is a place in.
   if (!b.firstChild) b.append(el('small', { class: 'hy-rank' }), el('span', { class: 'hy-at' }), el('span', { class: 'hy-ask' }, 'Hold to hype'));
   b.firstChild.replaceChildren(...(r ? [el('b', {}, '#' + r), ' in its release week'] : [])); b.firstChild.hidden = !r;
   const old = +b.dataset.me || 0, first = b.dataset.me === undefined, you = me || old ? el('em', { class: 'hy-me' }, (me || old) + '/' + MAX) : null; b.dataset.me = me;
-  b.children[1].replaceChildren(bolt(), el('b', {}, n ? n.toLocaleString('en-US') : 'Hype'), ...(you ? [you] : []));
+  b.children[1].replaceChildren(bolt(), el('b', {}, n ? brief(n) : 'Hype'), ...(you ? [you] : []));
   if (you && me !== old) { const live = !first && !still() && !!b.offsetParent; // your share comes, changes and goes without a jump
     if (!me) { if (live) you.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(() => you.remove(), () => you.remove()); else you.remove(); }
     else if (live) you.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); }
@@ -92,6 +98,9 @@ const jag = (x, a, b, w) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 
 /* ---------- The layer that shows it, laid over the page around one case ---------- */
 const num = el('b'), pos = el('i'), mineAt = el('small'), where = el('small', {}, 'release week'), sign = el('span', { class: 'hy-ic' }, bolt()), tube = el('div', { class: 'hy-tube' }, ...Array.from({ length: MAX }, (_, i) => el('u', { style: '--i:' + i }))), cells = [...tube.children];
 const panel = el('div', { class: 'hy-panel' }, el('p', {}, sign, num, pos), el('div', { class: 'hy-two' }, mineAt, where), tube);
+// A long count is set smaller, so it never runs into the place beside it. It is measured with every digit as an 8, so the size holds still while the count ticks.
+const fit = () => { const text = num.textContent, p = num.parentElement; num.style.fontSize = ''; num.textContent = text.replace(/\d/g, '8'); const room = p.clientWidth - sign.offsetWidth - 7 - (pos.offsetWidth ? pos.offsetWidth + 8 : 0); if (room > 0 && num.offsetWidth > room) num.style.fontSize = Math.max(13, Math.floor(parseFloat(getComputedStyle(p).fontSize) * room / num.offsetWidth)) + 'px'; num.textContent = text; };
+const show = (v) => { num.textContent = v.toLocaleString('en-US'); fit(); };
 const tip = el('p', { role: 'status' }), acts = el('div', { class: 'hy-acts' }, tip);
 // One mode, five round buttons in an arc over the finger: hold the bolt for more, add one, take one off, start over, done.
 // While the finger is still down you slide onto one. Once it has lifted they stay where they are, to tap or to hold.
@@ -144,7 +153,7 @@ function seat(b) { // lay the layer over this case
 }
 function begin() { // the numbers grow out of the tab, and the line of help takes the place of the title
   open = true; clearInterval(tally); n = got = given(id); base = count(id) - n; was = inWeek(id);
-  num.textContent = (base + got).toLocaleString('en-US'); pos.textContent = was ? '#' + was : ''; where.style.visibility = was ? '' : 'hidden'; cells.forEach((e, i) => e.classList.toggle('f', i < n)); share();
+  pos.textContent = was ? '#' + was : ''; show(base + got); where.style.visibility = was ? '' : 'hidden'; cells.forEach((e, i) => e.classList.toggle('f', i < n)); share();
   spread(lie(box));
   void layer.offsetWidth; layer.classList.add('live'); box.parentElement.classList.add('hyping'); window.plainCase?.(box, true);
 }
@@ -176,7 +185,7 @@ function less() { // the last one comes off again: its bolt if that is still aro
   n--; record(); share(); cells[n].classList.remove('f'); tube.classList.remove('over'); navigator.vibrate?.(10);
   const k = stars.findIndex((q) => q.i === n);
   if (k >= 0) { const q = stars.splice(k, 1)[0]; if (q.go === undefined && q.t >= T) ghosts.push({ x: q.x, y: q.y, r: q.r, a: q.a, t: 0 }); }
-  else if (got > n) { got = n; clearInterval(tally); num.textContent = (base + got).toLocaleString('en-US'); again(num, 'hit'); rank(); }
+  else if (got > n) { got = n; clearInterval(tally); show(base + got); again(num, 'hit'); rank(); }
   const p = local(cells[n]); flash(p[0], p[1], 26, .2); spray(p[0], p[1], 5, 190); run(); return true;
 }
 function pour() { // while the finger stays on the bolt: one, a breath, then faster and faster
@@ -243,10 +252,10 @@ let told = false;
 const IDLE = 4000; let lull = 0;
 function linger() { clearTimeout(lull); lull = 0; if (open && !down) lull = setTimeout(() => { lull = 0; if (!open || down || on) return; if (stars.length || layer.contains(document.activeElement)) return linger(); finish(0); }, IDLE); }
 function reset() {
-  if (on || !n) return; let c = got; fizz(); n = got = 0; record(); share(); cells.forEach((e) => e.classList.remove('f')); tube.classList.remove('over'); clearInterval(tally); if (still() || !c) num.textContent = base.toLocaleString('en-US'); else tally = setInterval(() => { num.textContent = (base + --c).toLocaleString('en-US'); if (!c) { clearInterval(tally); again(num, 'hit'); } }, 32); rank(); say(idle()); finish(); run();
+  if (on || !n) return; let c = got; fizz(); n = got = 0; record(); share(); cells.forEach((e) => e.classList.remove('f')); tube.classList.remove('over'); clearInterval(tally); if (still() || !c) show(base); else tally = setInterval(() => { show(base + --c); if (!c) { clearInterval(tally); again(num, 'hit'); } }, 32); rank(); say(idle()); finish(); run();
 }
-function rank() { const r = inWeek(id, base + got); if (r && r !== was) { roll(pos, '#' + r); if (!was || r < was) { const p = local(pos); flash(p[0], p[1], 52, .24); spray(p[0], p[1], 14, 320); } } if (!r) pos.textContent = ''; where.style.visibility = r ? '' : 'hidden'; was = r; }
-function land() { clearInterval(tally); got++; tube.classList.remove('over'); num.textContent = (base + got).toLocaleString('en-US'); again(num, 'hit'); rank(); }
+function rank() { const r = inWeek(id, base + got); if (r && r !== was) { roll(pos, '#' + r); if (!was || r < was) { const p = local(pos); flash(p[0], p[1], 52, .24); spray(p[0], p[1], 14, 320); } } if (!r) pos.textContent = ''; where.style.visibility = r ? '' : 'hidden'; was = r; fit(); }
+function land() { clearInterval(tally); got++; tube.classList.remove('over'); show(base + got); again(num, 'hit'); rank(); }
 
 function scene(dt, wall) {
   let moving = false; const aim = on ? .38 + .62 * n / MAX : stars.length ? .5 : squash ? .3 : 0; heat += (aim - heat) * (1 - Math.exp(-(aim > heat ? 16 : 7) * dt)); if (heat < .01) heat = 0;
