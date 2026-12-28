@@ -284,7 +284,8 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 /* On a wide screen the words stand beside the case, so the game that is out of it lies where it takes none of their room: half out of the case's right side, as if it had been slid out,
    with the case in front of the rest of it (.tuck, until it is picked up: see lay() in shelf.js, which has the same .27). The words keep clear of what shows of it.
    A game that is tucked lies under the intro, so the intro lets a finger through wherever it is empty, and so does the room that the case's picture has round the case. */
-@media(min-width:761px){.shelf .game{isolation:isolate}.loose.tuck{z-index:-1}.shelf .intro{pointer-events:none}.shelf .intro>*{pointer-events:auto}.shelf .intro .cover canvas{pointer-events:none}
+.shelf .game{isolation:isolate}.loose.tuck{z-index:-1} /* a game that is behind its case: half out of it on a wide screen, and on its way out of it anywhere */
+@media(min-width:761px){.shelf .intro{pointer-events:none}.shelf .intro>*{pointer-events:auto}.shelf .intro .cover canvas{pointer-events:none}
 .shelf .intro:has(>.cover:not([data-card])){column-gap:calc(var(--case)*.27 + 36px)}}
 /* My page: lists of real cases, and the sheet for one game */
 #lists{display:block;margin-top:20px}.ls-row{padding-top:22px}.ls-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 calc(var(--pad) - 12px) 0 var(--pad)}.ls-head h2{min-width:0;font:800 clamp(19px,1.7vw,24px)/44px var(--loud);font-stretch:84%;letter-spacing:.02em;text-transform:uppercase}
