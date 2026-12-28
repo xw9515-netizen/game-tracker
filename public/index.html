@@ -81,12 +81,13 @@ section.row{margin-top:60px}
 @media(max-width:600px){header{gap:16px}#who .pl.in{width:24px;height:24px}}
 @media(prefers-reduced-motion:reduce){.lead .art{transition:none}.lead.play .dots [aria-current] i::after{animation:none}}
 /* game page */
-.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;margin-bottom:14px}
 .game{position:relative;padding:104px var(--pad) 0}
 .game .wash{position:absolute;inset:0 0 auto;height:min(78vh,720px);overflow:hidden;z-index:-1}
 .game .wash img{width:100%;height:calc(100% - 3px);object-fit:cover;object-position:50% 25%}
 .game .wash::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(0deg,var(--bg),rgba(8,7,11,.86) 45%,rgba(8,7,11,.62))}
-.intro{position:relative;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}.intro>.cover.was{position:absolute;margin:0;pointer-events:none}
+/* --case: how wide a game's case is on its page. It is never so tall that the foot of the window cuts it off, and never so small that it is lost.
+   (By the small viewport, which is what a phone shows with its own bars out: the case keeps its size as they come and go.) The words beside it end level with its foot, or run on below it if they are longer. */
+.intro{--case:max(190px,min(300px,calc((100svh - 128px - var(--top,0px))*var(--boxr))));position:relative;display:grid;grid-template-columns:var(--case) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}.intro>.cover{align-self:start}.intro>.cover.was{position:absolute;margin:0;pointer-events:none}
 .intro .cover{aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#17141F;box-shadow:0 30px 60px -20px #000}
 .intro .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .intro h2{font:800 calc(clamp(34px,4.6vw,64px)*var(--fit,1))/.96 var(--loud);letter-spacing:0;text-transform:uppercase;text-wrap:balance;margin:8px 0 14px;overflow-wrap:anywhere}.intro h2:focus{outline:none}
@@ -135,7 +136,7 @@ body{transition:background-color .6s}
 .themed .game .wash::after{background:linear-gradient(0deg,var(--bg),color-mix(in oklab,var(--bg) 84%,transparent) 45%,color-mix(in oklab,var(--bg) 50%,transparent))}
 .themed .game .btn{background:var(--accent);color:var(--on)}.themed .game .btn.line{background:color-mix(in oklab,var(--bg) 60%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 65%,transparent)}
 @media(hover:hover){.themed .game .btn:hover{background:color-mix(in oklab,var(--accent) 88%,#FBF5FF)}.themed .game .btn.line:hover{background:color-mix(in oklab,var(--accent) 22%,var(--bg))}}
-.themed .intro .when,.themed .back svg,#page.themed .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
+.themed .intro .when,#page.themed .top h2 svg{color:var(--accent)}.themed .intro .about{color:oklch(.89 .02 var(--h))}
 .themed .facts{background:var(--panel);border-radius:14px;padding:24px 26px}.themed .facts .svc span{background:var(--second);color:var(--on2)}
 .themed .find{background-color:color-mix(in oklab,var(--accent) 24%,var(--bg))}.themed .find:is(:hover,:focus){background-color:color-mix(in oklab,var(--accent) 34%,var(--bg))}
 #page.themed .box,.themed .intro .cover,.themed .shots button{background:var(--panel)}.themed .trailer{accent-color:var(--accent)}
@@ -259,7 +260,12 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 .card .wait{aspect-ratio:2/3;border-radius:3.8%/2.6%}.game .intro .cover.wait{aspect-ratio:.7;border-radius:10px;box-shadow:none}.wait.line{height:1em;border-radius:6px;margin:0}i.wait.line{display:inline-block;height:.78em}.rail.open.waiting{row-gap:68px;padding-top:26px}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
 @media(hover:hover){.shots button:hover img{transform:scale(1.05)}}
-@media(max-width:760px){.intro{grid-template-columns:1fr;gap:22px}.intro .cover{width:min(56vw,230px)}.game{padding-top:92px}}
+@media(max-width:760px){.intro{grid-template-columns:1fr;gap:22px}.intro .cover{width:min(56vw,230px,max(150px,calc((100svh - 124px - var(--top,0px))*var(--boxr))))}.game{padding-top:92px}}
+/* On a wide screen the words stand beside the case, so the game that is out of it lies where it takes none of their room: half out of the case's right side, as if it had been slid out,
+   with the case in front of the rest of it (.tuck, until it is picked up: see lay() in shelf.js, which has the same .27). The words keep clear of what shows of it.
+   A game that is tucked lies under the intro, so the intro lets a finger through wherever it is empty, and so does the room that the case's picture has round the case. */
+@media(min-width:761px){.shelf .game{isolation:isolate}.loose.tuck{z-index:-1}.shelf .intro{pointer-events:none}.shelf .intro>*{pointer-events:auto}.shelf .intro .cover canvas{pointer-events:none}
+.shelf .intro:has(>.cover:not([data-card])){column-gap:calc(var(--case)*.27 + 36px)}}
 /* My page: lists of real cases, and the sheet for one game */
 #lists{display:block;margin-top:20px}.ls-row{padding-top:22px}.ls-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 calc(var(--pad) - 12px) 0 var(--pad)}.ls-head h2{min-width:0;font:800 clamp(19px,1.7vw,24px)/44px var(--loud);font-stretch:84%;letter-spacing:.02em;text-transform:uppercase}
 .ls-name{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left}.ls-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ls-name svg{flex:none;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.ls-name[aria-expanded=true] svg{transform:rotate(90deg)}.ls-name small{color:var(--soft);font:500 16px/1 'Instrument Sans',system-ui,sans-serif;letter-spacing:0;text-transform:none}
@@ -294,6 +300,9 @@ html{touch-action:pan-x pan-y}
 /* --top: how far the page runs under a status bar on a wide screen. That is only so where it is installed; in a browser's tab the browser has the top of the screen, and what it reports there is left out (one reported a status bar's height while the page began below its own bar, which left a gap over the nav) */
 @media(min-width:601px){:root{--top:0px}@media(display-mode:standalone),(display-mode:fullscreen){:root{--top:env(safe-area-inset-top,0px)}}
 body>header{position:sticky;top:var(--top);z-index:48}
+/* the way back is in the nav, wherever a page has one: a game's page, a list's. It folds out beside the name, and what follows it in the nav makes room: a row of its own at the top of the page cost the page that row */
+header>.bk{display:inline-flex;gap:3px;flex:none;min-width:0;max-width:0;margin-right:-28px;overflow:hidden;opacity:0;visibility:hidden;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s cubic-bezier(.3,.8,.2,1),opacity .2s,visibility 0s .34s,color .2s}
+header>.bk.on{max-width:100px;margin-right:0;opacity:1;visibility:visible;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s cubic-bezier(.3,.8,.2,1),opacity .24s .08s,visibility 0s,color .2s}
 body{padding-top:var(--top)}.lead{margin-top:calc(-84px - var(--top))}.game{padding-top:calc(104px + var(--top))} /* installed on a wide screen the page runs under the status bar: the nav and the words step down, the pictures still reach the top */
 @media(max-width:760px){.game{padding-top:calc(92px + var(--top))}}
 body>header::before{content:"";position:absolute;inset:11px calc(var(--pad) - 20px);z-index:-1;border-radius:31px;background-color:rgba(32,27,43,.56);-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(.6);backdrop-filter:blur(18px) saturate(1.8) brightness(.6);box-shadow:inset 0 0 0 1px rgba(251,245,255,.1),0 10px 26px -10px rgba(0,0,0,.7);opacity:0;transition:opacity .28s,background-color var(--fill-t,.25s);pointer-events:none}
@@ -324,7 +333,7 @@ body>header:has(.find:focus,.find:not(:placeholder-shown))>.upper{opacity:0;visi
 .deck{display:flex;flex:none;pointer-events:auto}.deck button{min-width:0;min-height:0}
 .deck .amp.bar{flex:none;gap:4px;height:46px;min-height:0;padding:0 4px;border-radius:23px;box-shadow:0 0 0 1px rgba(194,123,255,.55),0 10px 26px -10px rgba(0,0,0,.7)}.deck .amp.bar .st{width:38px;height:38px}
 .deck .amp.bar .what{gap:0;font-size:0;letter-spacing:0}.deck .amp.bar .cells{display:none}.deck .amp.bar em{flex:none;min-width:36px;text-align:center}
-/* the way back is in the bar too, within reach of a thumb, wherever a page has one: a game's page, a list's. It folds out of the bar's left end, and the Back at the top of those pages is left out */
+/* the way back is in the bar, within reach of a thumb, wherever a page has one: a game's page, a list's. It folds out of the bar's left end */
 header>.bk{display:inline-flex;flex:none;justify-content:center;gap:0;min-width:0;max-width:0;margin-right:-8px;padding:0;overflow:hidden;font-size:16px;color:#D6D0DF;opacity:0;visibility:hidden;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .2s,visibility 0s .34s,background-color var(--fill-t,.25s),scale .15s}
 header>.bk.on{max-width:120px;margin-right:0;padding:0 14px 0 10px;opacity:1;visibility:visible;transition:max-width .34s cubic-bezier(.3,.8,.2,1),margin .34s,padding .34s,opacity .24s .08s,visibility 0s,background-color var(--fill-t,.25s),scale .15s}
 header>.bk svg{width:24px;height:24px}header>.bk:active{scale:.95}
@@ -332,10 +341,9 @@ header>.bk span{max-width:50px;margin:0 3px 0 2px;overflow:hidden;transition:max
 /* its name gives way where the bar has no room for it: beside an open search box, and on the narrowest phones */
 body>header:has(.find:focus,.find:not(:placeholder-shown))>.bk span{max-width:0;margin:0;opacity:0}body>header:has(.find:focus,.find:not(:placeholder-shown))>.bk.on{padding:0 15px}
 @media(max-width:350px){header>.bk span{max-width:0;margin:0;opacity:0}header>.bk.on{padding:0 15px}}
-.game>.back,.page>.back{display:none}
 /* narrower phones: everything sits a little closer */
 @media(max-width:400px){body>header{gap:6px;padding:0 10px}.tabs{padding:0 4px}header>.bk{margin-right:-6px}body>header>.upper{gap:6px;padding:0 10px}}
-.lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{padding-top:calc(16px + env(safe-area-inset-top))}#page::after{height:calc(var(--dock) + 40px)}.toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:12px;right:calc(var(--side) + 12px);z-index:64}.toast span{white-space:normal;text-wrap:balance} /* on phones the toast is at the top, clear of the buttons at the bottom and of the Duo's clock strip; a long one takes a second line instead of being cut */}
+.lead{margin-top:calc(-1*env(safe-area-inset-top))}.game{padding-top:calc(16px + env(safe-area-inset-top))}.intro .cover{width:min(56vw,230px,max(150px,calc((100svh - 80px - env(safe-area-inset-top,0px) - var(--dock))*var(--boxr))))}#page::after{height:calc(var(--dock) + 40px)}.toast{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:12px;right:calc(var(--side) + 12px);z-index:64}.toast span{white-space:normal;text-wrap:balance} /* on phones the toast is at the top, clear of the buttons at the bottom and of the Duo's clock strip; a long one takes a second line instead of being cut */}
 </style>
 </head>
 <body>
@@ -775,7 +783,6 @@ let route = parse();
 // A game as your setup shows it: one on the lists, one of yours, or one met outside them. A game on none of your consoles is found all the same, with its own.
 const known = (id) => { const b = beyond.get(id); if (!b) { const g = whole(id); return g ? fit(g, true) : undefined; } let f = fitted.get(id); if (!f) fitted.set(id, f = fit(b, true)); return f; };
 const lookup = (id) => [...everywhere(data), ...data.saved, ...data.hidden].find((g) => g.id === id) || known(id);
-const backButton = (home) => el('button', { class: 'back', onclick: () => goBack(home) }, icon('M15 5l-7 7 7 7'), 'Back');
 // On phones the same button is in the bar instead (#bk), on every page that has a way back: a game's and a list's.
 let backTo = '#/';
 const backBar = () => { backTo = !route.game && route.view === 'mine' ? '#/mine' : '#/'; $('#bk').classList.toggle('on', !!(route.game || route.list)); };
@@ -892,7 +899,7 @@ function drawList(id, name, all, at, kind = id) { // `kind` is how its cards are
     for (const g of all) { const k = !g.date ? 'No date yet' : left(g) < 0 && id !== 'released' ? 'Out now' : day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }); months.set(k, [...(months.get(k) || []), g]); }
     body = [...months].flatMap(([k, l]) => [el('h3', { class: 'month' }, k), el('div', { class: 'all' }, ...l.map((g) => card(g, kind)))]);
   }
-  $('#main').replaceChildren(el('section', { class: 'page', id }, backButton(route.view === 'mine' ? '#/mine' : '#/'), el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. New and upcoming games that people are watching on Twitch, buying and playing on Steam, and looking up on IGDB right now.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.', recent: '. The ones most people were waiting for come first.' }[id] || '')), ...(all.length || id === 'recent' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
+  $('#main').replaceChildren(el('section', { class: 'page', id }, el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. New and upcoming games that people are watching on Twitch, buying and playing on Steam, and looking up on IGDB right now.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.', recent: '. The ones most people were waiting for come first.' }[id] || '')), ...(all.length || id === 'recent' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
 }
 /* ---------- Colours from the cover ---------- */
 // They go on the game's page and on the few things outside it that follow them (the search box in the nav, the screenshot viewer). Never on the whole document:
@@ -945,16 +952,16 @@ function recase(id) {
 }
 const lost = new Map(); // games the catalog was asked for and does not have ('gone'), or that did not load ('failed')
 function drawGame() { // (the tabs stay as the page underneath left them: a game's page belongs to the tab it was opened from)
-  const g = lookup(route.game), back = backButton('#/');
+  const g = lookup(route.game);
   if (!g) { dock(null); const id = route.game, why = lost.get(id);
     // A game that is on no list may be in the search catalog. It is asked for once, with the outline of a game page in the meantime.
     if (stray(id) && !why) {
-      $('#page').replaceChildren(el('div', { class: 'game', 'aria-busy': 'true' }, back, el('p', { class: 'sr', role: 'status' }, 'Loading the game'),
+      $('#page').replaceChildren(el('div', { class: 'game', 'aria-busy': 'true' }, el('p', { class: 'sr', role: 'status' }, 'Loading the game'),
         el('div', { class: 'intro' }, el('div', { class: 'cover wait' }), el('div', {}, el('p', { class: 'wait line', style: 'width:11em' }), el('p', { class: 'wait line', style: 'width:min(15em,80%);height:2.1em;margin:.5em 0 .7em' }), el('p', { class: 'wait line', style: 'height:4.6em;max-width:46em' })))));
       gotCatalog().then((c) => c.need(id)).then((full) => { if (full) meet(full); else lost.set(id, 'gone'); }, () => lost.set(id, 'failed')).then(() => { if (route.game === id) draw(); });
       return;
     }
-    $('#page').replaceChildren(el('div', { class: 'game' }, back, ...(why === 'failed' ? [el('h2', { tabindex: '-1' }, 'This game did not load'), el('p', {}, 'Check your connection, then try again.'), el('button', { class: 'btn', style: 'margin-top:18px', onclick: () => { lost.delete(id); draw(); } }, 'Try again')]
+    $('#page').replaceChildren(el('div', { class: 'game' }, ...(why === 'failed' ? [el('h2', { tabindex: '-1' }, 'This game did not load'), el('p', {}, 'Check your connection, then try again.'), el('button', { class: 'btn', style: 'margin-top:18px', onclick: () => { lost.delete(id); draw(); } }, 'Try again')]
       : [el('h2', { tabindex: '-1' }, 'This game is not in the catalog'), el('p', {}, 'Try searching for it by name.')]))); return; }
   document.title = g.title + ' · Hype’d';
   const mineToo = data.owned.games.find((x) => x.id === g.id), dated = g.date && left(g) >= 0;
@@ -971,6 +978,11 @@ function drawGame() { // (the tabs stay as the page underneath left them: a game
     fact('Genre', (d.genres || []).slice(0, 3).join(', ')), fact('Players', (d.players || []).join(', ')), fact('Developer', d.developer), d.publisher !== d.developer ? fact('Publisher', d.publisher) : null,
     g.esrb || d.esrb ? fact('ESRB rating', { E: 'Everyone', 'E10+': 'Everyone 10+', T: 'Teen', M: 'Mature 17+', AO: 'Adults Only 18+', EC: 'Early Childhood', RP: 'Rating pending' }[g.esrb || d.esrb]) : null, fact('Metacritic', d.score ? String(d.score) : ''), mineToo ? fact('You have played', mineToo.hours + ' hours') : null].filter(Boolean));
   const sell = (more) => { const l = shops(g, more); sellers.hidden = !l.length && store !== 'IGDB'; sellers.replaceChildren(el('p', {}, l.length ? 'Open in' : 'No store page found yet'), ...(l.length ? l : [{ name: 'See it on IGDB', url: g.url }]).map((x) => el('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.icon ? svgUse(x.icon) : null, x.name))); };
+  // A trailer's player is the heaviest thing on a game's page by far, and most visits never play it. It is fetched once the page has been scrolled to within a screen of it,
+  // and never while a case is in the air. Fetched with the page, it took the room that the page's own pictures needed over a slow connection, and its script ran in the middle of the opening.
+  // (Its place is kept from the start, so nothing moves when it comes.)
+  const whenNear = (node, go) => { const eye = new IntersectionObserver((l) => { if (!l.some((x) => x.isIntersecting)) return; eye.disconnect();
+    const start = () => { if (!node.isConnected) return; if (document.documentElement.classList.contains('paging')) setTimeout(start, 200); else go(); }; start(); }, { root: $('#page'), rootMargin: '0px 0px 100% 0px' }); eye.observe(node); };
   // The description, the stores and the pictures come from the game's own file. With the file here, the page is drawn whole at once. Without it, the outline of the description waits in its place,
   // and a page that is on its way in holds its words back until the file is here (see `ready` in shelf.js), so that nothing is seen to move when it comes.
   const rest = (d) => {
@@ -980,7 +992,7 @@ function drawGame() { // (the tabs stay as the page underneath left them: a game
       const v = el('video', { class: 'trailer', controls: '', playsinline: '', preload: 'none', poster: d.trailer.still, 'aria-label': d.trailer.name });
       if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.trailer.src; parts.push(el('h3', { class: 'sec' }, 'Trailer'), v); v.onerror = () => v.replaceWith(el('p', { class: 'about' }, 'The trailer did not load here. You can watch it on the ' + store + ' page.')); }
     }
-    if (d.youtube) parts.push(el('h3', { class: 'sec' }, 'Trailer'), el('iframe', { class: 'trailer', style: 'border:0', src: 'https://www.youtube-nocookie.com/embed/' + d.youtube, title: 'Trailer', allow: 'fullscreen; encrypted-media; picture-in-picture', loading: 'lazy', referrerpolicy: 'strict-origin-when-cross-origin' }));
+    if (d.youtube) { const f = el('iframe', { class: 'trailer', style: 'border:0', title: 'Trailer', allow: 'fullscreen; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' }); parts.push(el('h3', { class: 'sec' }, 'Trailer'), f); whenNear(f, () => { f.src = 'https://www.youtube-nocookie.com/embed/' + d.youtube; }); }
     if (d.shots?.length) parts.push(el('h3', { class: 'sec' }, 'Screenshots'), el('div', { class: 'shots' }, ...d.shots.map((x, i) => el('button', { 'aria-label': 'Screenshot ' + (i + 1), onclick: () => zoom(d.shots, i) }, el('img', { src: x.small, alt: '', loading: 'lazy' })))));
     more.replaceChildren(...parts);
   };
@@ -988,7 +1000,7 @@ function drawGame() { // (the tabs stay as the page underneath left them: a game
   refill = () => { if (facts.isConnected) fill(); };
   const near = dated ? data.upcoming.filter((x) => x.id !== g.id && x.date && left(x) >= 0).sort((a, b) => Math.abs(day(a) - day(g)) - Math.abs(day(b) - day(g))).slice(0, 8).sort((a, b) => a.date.localeCompare(b.date)) : [];
   const title = el('h2', { tabindex: '-1', 'data-loud': g.id }, g.title), amp = wire(stepper('amp bar', g.id));
-  $('#page').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)), back,
+  $('#page').replaceChildren(el('div', { class: 'game' }, el('div', { class: 'wash' }, picture(g, 'w', g.hero, g.wide)),
     el('div', { class: 'intro' }, coverOf(g),
       el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off'] : dated ? clock(g, true) : [g.date ? 'Released on ' + nice(g) : mineToo ? 'In your Steam library' : /\d{4}/.test(g.dateText || '') ? 'Releasing in ' + g.dateText : 'No release date yet'])), title, about,
         el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
