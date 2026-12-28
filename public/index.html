@@ -155,10 +155,11 @@ body{transition:background-color .6s}
 #main{overflow-x:clip}.intro>div:last-child{position:relative;z-index:1}
 /* a box opening into its page, and the disc and cards you can throw around there */
 /* A game's page lies on top of the page it was opened from, in a layer of its own that scrolls by itself. The page underneath is left exactly as it is: nothing in it is moved, hidden, laid out or styled again,
-   so it cannot jump, and going back to it costs nothing. #veil is the page's ground, which covers the list (a little more than the window, so no edge of the list ever shows). */
+   so it cannot jump, and going back to it costs nothing. #veil is the page's ground, which covers the list. It lies on the list itself, over what is on screen and a screen's height around that
+   (see ground()): Safari on a phone draws nothing that is fixed to the window under its own bar at the bottom, so a ground fixed to the window left the list showing there. */
 #home{isolation:isolate} /* whatever stands in front within the list (the hero's logo and buttons) stays under a page that covers it */
 #veil,#page{position:fixed;z-index:1;display:none}.paged :is(#veil,#page){display:block}
-#veil{inset:-120px 0;background:var(--bg);transition:background-color .6s;pointer-events:none}
+#veil{position:absolute;left:0;right:0;top:0;height:300vh;background:var(--bg);transition:background-color .6s;pointer-events:none}
 #page{inset:0;overflow:hidden auto;overscroll-behavior:contain;color:var(--ink)}
 #page::before{content:"";float:left;width:0;height:calc(100% + 1px)} /* it can always be scrolled, if only by a hair: a layer that cannot hands the scroll on to the list under it */
 #page::after{content:"";display:block;clear:both;height:72px} /* room for the bar under the last thing on it */
@@ -916,7 +917,9 @@ let deckEye = null;
 function dock(g, acts) {
   const deck = $('#deck'), upper = $('#upper'); deckEye?.disconnect(); deckEye = null; if (!g || !acts) return upper.classList.remove('on');
   deck.replaceChildren(wire(stepper('amp bar', g.id))); upper.replaceChildren(keepButton(g, 'dk-keep'), deck);
-  deckEye = new IntersectionObserver((seen) => upper.classList.toggle('on', !seen[seen.length - 1].isIntersecting), { rootMargin: '0px 0px -76px 0px' }); deckEye.observe(acts);
+  // Whether the page's own buttons are in sight is asked of where they are laid out, not of where they are drawn: a page comes up from a little below, and on the way they are drawn lower than they stand.
+  const page = $('#page'), away = () => { let y = -page.scrollTop; for (let n = acts; n && n !== page; n = n.offsetParent) y += n.offsetTop; return y + acts.offsetHeight <= 0 || y >= innerHeight - 76; };
+  deckEye = new IntersectionObserver(() => upper.classList.toggle('on', away()), { rootMargin: '0px 0px -76px 0px' }); deckEye.observe(acts);
 }
 // The case, or the card, that stands on a game's page: as the card the page was opened from showed it (openAs), else as your lists say.
 const coverOf = (g) => { const from = openAs.id === g.id ? openAs : {}, as = from.as, peg = pegOf(g, as, from.ps); return el('div', { class: 'cover', 'data-id': g.id, 'data-as': peg ? peg.as : as || caseFor(g), 'data-ps': peg ? peg.ps : from.ps, 'data-card': peg?.shop }, picture(g, 'c', g.poster, g.wide)); };
@@ -1029,24 +1032,38 @@ const aside = (w, back) => { const bar = $('body>header'); if (getComputedStyle(
 function bars(page) { const root = document.documentElement;
   if (page) { const w = barred || innerWidth - root.clientWidth; if (w <= 0 || barred) return; barred = w; root.style.overflow = 'hidden'; document.body.style.paddingRight = w + 'px'; aside(w); return; }
   if (!barred) return; const w = barred; barred = 0; root.style.overflow = ''; document.body.style.paddingRight = ''; aside(w, true); if (paged()) $('#page').style.overflowY = 'hidden'; }
-function openPage() { const root = document.documentElement; if (root.classList.contains('paged')) return; bars(true); root.classList.add('paged'); $('#home').setAttribute('aria-hidden', 'true'); $('#page').scrollTop = 0; plate(); }
+// The page's ground lies on the list: from a screen's height above the window to one below it, which is past the list's end where the list ends on screen.
+// short: the list is being shown again, and can be scrolled, so the ground ends where the list does. must: lay it anew, even if it still covers the window well.
+let low = false, floor = 0, laid = [0, 0];
+function ground(short = low, must = true) {
+  const v = $('#veil'), h = innerHeight, y = Math.max(0, scrollY), top = Math.max(0, Math.round(y - h)); let end = Math.round(y + 2 * h);
+  if (short && (must || !low)) { v.style.height = '0px'; floor = document.documentElement.scrollHeight; } if (short) end = Math.min(end, floor);
+  if (!must && short === low && Math.abs(top - laid[0]) < h / 2 && Math.abs(end - laid[1]) < h / 2) return;
+  low = short; laid = [top, end]; v.style.top = top + 'px'; v.style.height = Math.max(0, end - top) + 'px';
+}
+window.ground = ground;
+addEventListener('resize', () => { if (paged()) ground(); });
+function openPage() { const root = document.documentElement; if (root.classList.contains('paged')) return ground(false); bars(true); ground(false); root.classList.add('paged'); $('#home').setAttribute('aria-hidden', 'true'); $('#page').scrollTop = 0; plate(); }
 function closePage() { const p = $('#page'); bars(false); document.documentElement.classList.remove('paged', 'paging'); $('#home').removeAttribute('aria-hidden'); p.replaceChildren(); for (const n of [p, $('#veil')]) { n.className = ''; n.removeAttribute('style'); } plate(); }
 $('#home').addEventListener('focusin', (e) => { // the keyboard has walked under the page: on to the page from the nav, back to the nav from the page
   if (!paged() || $('#page').style.pointerEvents === 'none') return; const from = e.relatedTarget, to = from && $('#page').contains(from) ? [...document.querySelectorAll('body>header :is(a,button,input)')].filter((n) => n.offsetParent).pop() : $('#page').querySelector('a[href],button:not([disabled]),[tabindex="0"]');
   if (to) to.focus({ preventScroll: true }); else e.target.blur();
 });
 // Plain ways in and out, for when no case can do it: the page fades in over the lists, or off them.
-function arrive(fresh) { // fresh: a game's page takes the place of another one, so only what is on it fades in
+// It comes up from a little below as it does, the way its words do behind a case that flies (see shelf.js), and goes down again as it leaves: a page that came up can be pulled down.
+function arrive(fresh) { // fresh: a game's page takes the place of another one, so only what is on it comes in
   const root = document.documentElement, p = $('#page'), all = fresh ? [...p.children] : [p, $('#veil')]; if (!fresh) root.classList.add('paging');
-  const runs = all.map((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })), end = going = () => { if (going !== end) return; going = null; runs.forEach((a) => a.cancel()); root.classList.remove('paging'); };
-  runs[0]?.finished.then(end, () => {});
+  const runs = [...all.map((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })), ...(calm.matches ? [] : fresh ? all : [p]).map((n) => n.animate([{ translate: '0 64px' }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' }))]; // (it only fades for those who asked for less motion)
+  const end = going = () => { if (going !== end) return; going = null; runs.forEach((a) => a.cancel()); root.classList.remove('paging'); };
+  Promise.all(runs.map((a) => a.finished)).then(end, () => {});
 }
 function depart(done) {
-  const p = $('#page'); document.documentElement.classList.add('paging'); p.style.pointerEvents = 'none';
-  const runs = [p, $('#veil')].map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' })), end = going = () => { if (going !== end) return; going = null; done(); runs.forEach((a) => a.cancel()); };
+  const p = $('#page'); document.documentElement.classList.add('paging'); p.style.pointerEvents = 'none'; ground(true);
+  const runs = [...[p, $('#veil')].map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' })), ...(calm.matches ? [] : [p.animate([{ translate: '0 0' }, { translate: '0 40px' }], { duration: 180, easing: 'ease-in', fill: 'forwards' })])];
+  const end = going = () => { if (going !== end) return; going = null; done(); runs.forEach((a) => a.cancel()); };
   runs[0].finished.then(end, () => {});
 }
-addEventListener('scroll', () => { if (!swapping && !route.game && !paged()) spots[route.key] = scrollY; plate(!route.game); }, { passive: true });
+addEventListener('scroll', () => { if (!swapping && !route.game && !paged()) spots[route.key] = scrollY; if (paged()) ground(low, false); plate(!route.game); }, { passive: true });
 $('#page').addEventListener('scroll', () => plate(!route.game), { passive: true });
 // seen: the browser has shown this change itself (a swipe back on an iPhone), so it is not shown a second time.
 let seen = false; addEventListener('popstate', (e) => { seen = !!e.hasUAVisualTransition; });
