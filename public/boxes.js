@@ -274,7 +274,7 @@ const AMPD = { ink: '#08070B', volt: '#9327FF', lit: '#B45CFF', ember: '#FF6A2B'
 // The purple a case is dyed with as your hype for it grows. Plastic is lit, which makes a colour lighter and pinker, so it is dyed deeper and shines a little by itself: at ten it comes out as volt.
 const NEON = new T.Color('#5B10E0'), GLOWS = .55, INKED = '#6418EC';
 // With hype the case lights up as well, a tenth more with each one: neon purple light comes from behind it, and falls over the edges of its cover. WASH is how much of it the spine gets.
-const HALO = .24, FOOT = .19, WASH = .5, BOLT = 'M3 11H5V9H7V7H9V5H11V3H13V1H21V3H19V5H17V7H15V9H21V11H19V13H17V15H15V17H13V19H11V21H7V23H5V19H7V15H9V13H3z';
+const HALO = .24, FOOT = .19, WASH = .5;
 // That light: a thin bright edge, then a long soft fall. It reaches `out` past the sides, FOOT past the foot and `up` past the top, where a tall case has less room in its picture.
 // It is one small sheet of three by three pieces: the corners keep their size and the pieces between them stretch, so it fits a case of any size, turned any way. It is drawn as gradients: nothing is blurred.
 const AURA = [[0, 'rgba(222,184,255,.52)'], [.05, 'rgba(198,136,255,.36)'], [.14, 'rgba(172,98,255,.27)'], [.32, 'rgba(151,71,252,.175)'], [.56, 'rgba(137,55,246,.09)'], [.8, 'rgba(127,47,241,.03)'], [1, 'rgba(120,40,238,0)']];
@@ -298,9 +298,6 @@ const inLight = (src) => canvasOf(src.width, src.height, (x, w, h) => { x.drawIm
 // A back cover takes the same light as one small sheet with nothing under it. The graphics chip blends it over whatever is printed there, the way the copy above is made (screen),
 // so a back is not printed a second time, and one sheet does for every case: the light is as wide and as high as the cover it lies on.
 let lightMap = null; const lightSheet = () => lightMap ||= sheet(384, 480, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); lightIn(x, 0, 0, w, h); });
-// The bolt of hype mode, as a neon tube: one stands on the case of a game page for each hype you gave.
-let boltMap = null; const boltArt = () => boltMap ||= sheet(240, 240, (x) => { x.translate(120, 120); const p = new Path2D(), k = 66 / 10.6; p.addPath(new Path2D(BOLT), new DOMMatrix([k, 0, 0, k, -12 * k, -12 * k])); x.lineJoin = 'miter'; x.fillStyle = 'rgba(33,6,71,.88)'; x.fill(p); x.shadowColor = '#8A1CFF'; x.shadowBlur = 44; x.strokeStyle = '#9327FF'; x.lineWidth = 17; x.stroke(p); x.shadowBlur = 18; x.strokeStyle = '#C27BFF'; x.lineWidth = 10; x.stroke(p); x.shadowBlur = 0; x.strokeStyle = '#F8F0FF'; x.lineWidth = 4.6; x.stroke(p); });
-const BOLTH = .17, BOLTS = [[0, -.16], [.02, .12], [-.025, .2], [-.01, -.22], [.02, -.08], [-.02, .18], [-.015, .14], [.025, -.12], [.01, -.2], [0, .1]]; // how tall a bolt is on the case, and how far each is off its line and how it leans
 const WIDTHS = [[50, 'ultra-condensed'], [62.5, 'extra-condensed'], [75, 'condensed'], [87.5, 'semi-condensed'], [100, 'normal'], [112.5, 'semi-expanded'], [125, 'expanded'], [150, 'extra-expanded']];
 let stretches = false; // can this browser's canvas set how wide the letters are? Where it cannot, they are squeezed and pulled instead.
 const voice = (z, wd, wg) => {
@@ -686,8 +683,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       // Clear cases show the pale tray inside through the plastic.
       const tray = () => { if (solo !== 'Switch') return []; const geo = slab(bw - .05, bh - .05, bd - .03, ROUND - .025, .01); geos.push(geo); return [mesh(geo, mat(new T.MeshStandardMaterial({ color: '#b9c0ca', roughness: .7 })), 0, 0, 0, false)]; };
       const whole = () => peg ? inner.add(mesh(pg.body, shell), ...faces()) : inner.add(...tray(), mesh(half2, shell, 0, 0, bd / 4), mesh(half2, shell, 0, 0, -bd / 4), ...faces(), sp);
-      let pose = () => {}, back = null, top = bh / 2, holder = inner, extra = {}, tagShow = null, boltShow = null; // tagShow: how the release sticker takes a change of hype, where the case has one. boltShow: the same for the bolts on a game page's case
-      const clear = { tag: null, left: bh / 2 - k.edge.t - (k.band ? k.band * bh : solo ? .135 : 0), foot: -bh / 2 + k.edge.t + (k.foot || 0) * bh }; // where the stickers leave room down the sides of the front: under the release sticker, under what is top left, and over what is bottom left
+      let pose = () => {}, back = null, top = bh / 2, holder = inner, extra = {}, tagShow = null; // tagShow: how the release sticker takes a change of hype, where the case has one
       if (kind === 'spread') { // The case opens flat like a book. One picture is printed across the inside, seen through tinted plastic, which is dyed with hype too.
         const tint = '#' + new T.Color(TINT[solo] || '#8f9bf0').lerp(new T.Color('#b88aff'), part01((first.amp?.mine || 0) / 10)).getHexString(), gap = .036, full = 2 * bw + gap - .055, ph = bh - .055, U = 760, mineFirst = list.filter((p) => mine.includes(p)), some = mineFirst.length ? mineFirst : list, hasDisc = some.some((p) => !CARDS.includes(p)), cards = oneCard(some.filter((p) => CARDS.includes(p)));
         const f = Math.min(1, bh / 1.75), seats = []; if (hasDisc) seats.push(cards.length ? { x: -.06, y: top - .105 - .59 * .8 * f, k: .8 * f } : { x: 0, y: 0, k: Math.min(.98, (bh - .1) / 1.18) }); cards.forEach((p) => seats.push(hasDisc ? { x: .3, y: -bh / 2 + .105 + .43 * .68 * f, k: .68 * f, card: p } : { x: 0, y: 0, k: 1.15 * f, card: p }));
@@ -732,7 +728,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         const glow = flat(sheet(cw, ch, (x, w, h) => { x.beginPath(); x.roundRect(0, 0, w, h, 32); x.clip(); x.fillStyle = '#0f1116'; x.fillRect(0, 0, w, h); GLOW.night(x, w, h, spots(some, w, cap)); }), pw, ph, { transparent: true, depthWrite: false }), marks2 = flat(sheet(cw, ch, (x, w, h) => { const q = spots(some, w, cap), z = h * L.logo; q.at.forEach((o) => row(x, m, [o.p], o.x - q.cell / 2 + 14, (h - z) / 2, q.cell - 28, z)); }), pw, ph, { transparent: true, depthWrite: false });
         glow.position.set(0, L.th * .5, zf + .001); marks2.position.set(0, L.th * .5, zf + .003); marks2.renderOrder = 3; p.add(glow, marks2); inner.scale.setScalar(.955); inner.position.y = (bh * .955 - H) / 2;
       }
-      if (g.esrb && kind !== 'open') { const w = .165, h = .2475, p = flat(ratingArt(g.esrb), w, h); p.position.set(-bw / 2 + k.edge.l + .043 + w / 2, -bh / 2 + k.edge.t + (k.foot || 0) * bh + .043 + h / 2, bd / 2 + .0032); p.renderOrder = 3; holder.add(p); clear.foot = p.position.y + h / 2; }
+      if (g.esrb && kind !== 'open') { const w = .165, h = .2475, p = flat(ratingArt(g.esrb), w, h); p.position.set(-bw / 2 + k.edge.l + .043 + w / 2, -bh / 2 + k.edge.t + (k.foot || 0) * bh + .043 + h / 2, bd / 2 + .0032); p.renderOrder = 3; holder.add(p); }
       if (first.paper || first.marks || first.services?.length) {
         // Only the lettering these stickers use is fetched: the cut-out logos need none, the release sticker needs the site's own.
         const old = (first.paper && first.paper !== 'words') || (first.marks && first.marks !== 'cut');
@@ -751,7 +747,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         // Subscriptions: top left, under the console's strip if the case has one, one below the other.
         let down2 = top - k.edge.t - .035 - (k.band ? k.band * bh : solo ? .135 : 0); (first.services || []).filter((q) => SERVICE[q]).forEach((q, i) => {
           const v = SERVICE[q], w = .385, h = w * v.h / v.w, Q = small ? 800 : 2200, p = vinyl(sheet(Math.round(w * Q), Math.round(h * Q), (x, W2) => { x.scale(W2 / v.w, W2 / v.w); v.draw(x); }), w, h);
-          p.position.set(left + k.edge.l + .035 + w / 2, down2 - h / 2, z - .001); p.renderOrder = 26 - i; p.rotation.z = [-.06, .05][i % 2]; box.add(p); drop(p.material.map, p, w, h, g.id + q); down2 -= h + .03; clear.left = down2;
+          p.position.set(left + k.edge.l + .035 + w / 2, down2 - h / 2, z - .001); p.renderOrder = 26 - i; p.rotation.z = [-.06, .05][i % 2]; box.add(p); drop(p.material.map, p, w, h, g.id + q); down2 -= h + .03;
         });
         if (first.marks && (!solo || first.badges) && !peg) { // Platforms as stickers. A download card is for one console, and says which. The consoles you have stand out, the others stay readable but quiet.
           const own2 = (p) => !mine.length || mine.includes(p), order = [...(first.badges || list)].sort((a, b) => own2(b) - own2(a)), n = order.length, U = 1000, how = first.marks, one = (x, p, cx, cy, z, ink, a = 1) => { const k = m[LOOK[p][2]], zz = Math.min(z, z * 1.45 * 24 / k.w); x.globalAlpha = a; stamp(x, k, cx - k.w * zz / 48, cy - zz / 2, zz, ink); x.globalAlpha = 1; };
@@ -765,7 +761,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
             const Q = small ? 800 : 2200, room = bw - .055 - (g.esrb ? .21 : .05) - .3, tilt = [-.07, .05, -.05, .07], gapless = .012, run = (l) => l.reduce((t, o) => t + o.w - gapless, 0), lay = (L) => order.map((q) => { const edge = L * .37, pads = edge + .012; const mk = m[LOOK[q][2]], z2 = Math.min(L, L * 1.5 * 24 / mk.w); return { q, mk, z2, edge, w: mk.w * z2 / 24 + pads, h: z2 + pads }; });
             const sizes = [.15, .14, .13, .12], fits = sizes.find((L) => run(lay(L)) <= room), one2 = lay(fits || .125), rows = !fits ? [one2.slice(0, Math.ceil(n / 2)), one2.slice(Math.ceil(n / 2))] : [one2]; let nth = 0;
             rows.forEach((l, r0) => { let at = left + (g.esrb ? .21 : .05); l.forEach((o) => { const i = nth++, p = vinyl(sheet(Math.round(o.w * Q), Math.round(o.h * Q), (x, W2, H2) => { const s2 = o.z2 * Q / 24, mk = o.mk; x.save(); x.translate((W2 - mk.w * s2) / 2, (H2 - 24 * s2) / 2); x.scale(s2, s2); x.translate(mk.x, mk.y); x.scale(mk.k, mk.k); x.fillStyle = x.strokeStyle = BRAND[o.q]; x.lineJoin = 'round'; for (const e of [1, .5]) { x.lineWidth = o.edge * Q * e / (s2 * mk.k); x.stroke(mk.path); } x.fill(mk.path); x.fillStyle = '#fff'; x.fill(mk.path); x.restore(); }), o.w, o.h);
-              p.position.set(at + o.w / 2, low + k.edge.t + .162 + (rows.length - 1 - r0) * .175, z + (n - i) * .0018); p.renderOrder = 30 - i; p.rotation.z = tilt[i % 4]; box.add(p); drop(p.material.map, p, o.w, o.h, g.id + o.q); at += o.w - gapless; clear.foot = Math.max(clear.foot, p.position.y + o.h / 2); }); }); }
+              p.position.set(at + o.w / 2, low + k.edge.t + .162 + (rows.length - 1 - r0) * .175, z + (n - i) * .0018); p.renderOrder = 30 - i; p.rotation.z = tilt[i % 4]; box.add(p); drop(p.material.map, p, o.w, o.h, g.id + o.q); at += o.w - gapless; }); }); }
           if (how === 'spine') { const w = .2, h = n * .155 + .05, y = top - .1 - h / 2 - (k.band || 0) * bh, p = sheetOf(sheet(400, Math.round(h * 2 * U), (x, W2, H2) => { grain(x, W2, H2, '#fbfaf7'); order.forEach((q, i) => one(x, q, 196, 50 + (i + .5) * 310, 190, INK, own2(q) ? 1 : .34)); cut(x, () => x.roundRect(0, 0, W2, H2, [0, 50, 50, 0])); }), w, h), e = sheetOf(sheet(100, 400, (x, w, h) => { grain(x, w, h, '#eceae4'); }), bd + .016, h); p.position.set(left + w / 2 - .006, y, z); e.position.set(left - .006, y, 0); e.rotation.y = -Math.PI / 2; box.add(p, e); }
           if (how === 'check') { const w = Math.max(.5, across * .18 + .08), h = down * .175 + .15, p = sheetOf(sheet(Math.round(w * U), Math.round(h * U), (x, W2, H2) => { grain(x, W2, H2, '#fbfaf7'); x.fillStyle = INK; x.fillRect(0, 0, W2, 100); tall(x, 'PLAYS ON', 34, 80, 82, { ink: '#fff', max: W2 - 60 }); order.forEach((q, i) => { const cx = W2 / 2 + (i % across - (Math.min(across, n - Math.floor(i / across) * across) - 1) / 2) * 180, cy = 192 + Math.floor(i / across) * 172; one(x, q, cx, cy, 92, INK, own2(q) ? 1 : .36); if (own2(q) && mine.length) { x.strokeStyle = LOUD.sale; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); for (let t = 0; t <= 44; t++) { const a = -2 + t / 44 * 6.9; x[t ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * (80 + t * .22), cy + Math.sin(a) * (68 + t * .18)); } x.stroke(); } }); cut(x, () => x.roundRect(0, 0, W2, H2, 24)); }), w, h); p.position.set(left + .07 + w / 2, top - .08 - h / 2 - (k.band || 0) * bh, z); p.rotation.z = -.03; box.add(p); }
         }
@@ -780,7 +776,7 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
             const unit = .0028 * 1.548;
             const tag = tagOf(g, s, small ? 2 : 3, (W2) => Math.min(1, .6 * bw / ((W2 + 6) * unit))), hold = new T.Group(), p = vinyl(tag.map, tag.CW * unit, tag.CH * unit); p.renderOrder = 30; hold.add(p); hold.rotation.z = lean; box.add(hold);
             // The sticker hangs from its top right corner, and turns and pumps about its own middle. Its canvas has room round it, so the plane is placed by where the sticker is on it.
-            const show = (a, b, t) => { const d = tag.show(a, b, t), u = unit * d.size, w = d.W * u, h = d.H * u; hold.position.set(ax - 3 * u - w / 2, ay - 3 * u - h / 2, z); hold.scale.setScalar(d.scale); clear.tag ??= ay - 3 * u - h; p.position.set(w / 2 - (tag.CW / 2 - tag.room) * unit, h / 2 - (tag.CH / 2 - tag.room) * unit, 0); };
+            const show = (a, b, t) => { const d = tag.show(a, b, t), u = unit * d.size, w = d.W * u, h = d.H * u; hold.position.set(ax - 3 * u - w / 2, ay - 3 * u - h / 2, z); hold.scale.setScalar(d.scale); p.position.set(w / 2 - (tag.CW / 2 - tag.room) * unit, h / 2 - (tag.CH / 2 - tag.room) * unit, 0); };
             tagShow = show; }
         }
         if (kindOf === 'burst') { const p = sheetOf(PAPER.burst(g, s), .68, .68, .012); p.position.set(bw / 2 - .33, low + .4, z); box.add(p); pose = (out) => { p.rotation.z = .16 - out * .16; }; }
@@ -796,22 +792,9 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
       if (kind === 'flip') { whole(); inner.add(inside(-bd / 2 - .002, true)); pose = (out) => { inner.rotation.y = -out * Math.PI; }; }
       // The case follows your hype for its game. show(a, b, t): the case at moment t (0 to 1) of a change from hype a to hype b, each { s, mine }.
       // Its plastic is dyed a step further, and its release sticker takes the hit. `dyed` on a: how far the plastic is dyed already, when that is not a's own.
-      const QUIETLY = { s: .15, mine: 0 }; let ampAt = first.amp || QUIETLY, armed = !first.bolts;
-      if (first.bolts) { // On a game page your hype stands on the case too: a neon bolt for each one, up both sides from the foot, clear of the stickers. They are the bolts that strike the case in hype mode.
-        tagShow?.(ampAt, ampAt, 1); const size = BOLTH / .571, geo = new T.PlaneGeometry(size, size), map = boltArt(), at = bw / 2 - k.edge.r - .125; geos.push(geo);
-        const line = (from, to) => { const a = from + BOLTH / 2 + .045, z = Math.max(a, to - BOLTH / 2 - .045), step = Math.min(.235, (z - a) / 4); return (i) => a + step * i; };
-        const right = line(-bh / 2 + k.edge.t + (k.foot || 0) * bh, clear.tag ?? clear.left), left = line(clear.foot, clear.left);
-        const all = BOLTS.map(([off, lean], i) => { const skin = mat(new T.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })), odd = i % 2, p = mesh(geo, skin, (odd ? -1 : 1) * (at + off), (odd ? left : right)(i >> 1), bd / 2 + .0045 + i * .0001, false); skin.userData.shared = true; p.receiveShadow = false; p.renderOrder = 2.5; p.visible = false; p.userData.lean = lean; holder.add(p); return p; });
-        // show(a, b, t): the bolts at moment t of a change from a of them to b. A new one slams down, one after the other where several come; one that goes swells and shrinks away.
-        boltShow = (a, b, t) => { const wait = Math.min(.1, .56 / Math.max(1, b - a - 1)); all.forEach((p, i) => { let s = 0, o = 0, lean = p.userData.lean;
-          if (i < a && i < b) s = o = 1;
-          else if (i < b) { const e = part01((t - (i - a) * wait) / .42); s = 1 + .9 * (1 - e) ** 2; o = part01(e * 4); }
-          else if (i < a) { const e = part01(t / .5); s = (1 + .25 * Math.sin(Math.min(1, e * 2) * Math.PI)) * (1 - e * e); o = 1 - e * e; lean += e * .5; }
-          p.visible = o > .004; p.material.opacity = o; p.scale.setScalar(Math.max(.001, s)); p.rotation.z = lean; }); };
-      }
-      // arm(t): the bolts come onto the case, at moment t of that. Until then it shows none, so a case that flies in from a card does not have them pop up on the way.
-      const amp = { time: HIT, now: () => ampAt, show: (a, b, t) => { a ||= QUIETLY; b ||= QUIETLY; const from = a.dyed ?? a.mine; dye(from + (b.mine - from) * inOut(part01(t))); tagShow?.(a, b, t); if (armed) boltShow?.(a.mine, b.mine, t); ampAt = b; },
-        arm: (t) => { armed = t > 0; boltShow?.(0, ampAt.mine, t); }, armed: () => armed }; // (arm(0) takes them off again, for a case that leaves its page)
+      // (On a game's page it lets off sparks as well, more of them with every hype: see the sparks in shelf.js.)
+      const QUIETLY = { s: .15, mine: 0 }; let ampAt = first.amp || QUIETLY;
+      const amp = { time: HIT, now: () => ampAt, show: (a, b, t) => { a ||= QUIETLY; b ||= QUIETLY; const from = a.dyed ?? a.mine; dye(from + (b.mine - from) * inOut(part01(t))); tagShow?.(a, b, t); ampAt = b; } };
       amp.show(ampAt, ampAt, 1);
       { const was = pose; pose = (out, open = 0) => { was(out, open); const s = 1 - part01(open * 2.5); if (s !== shut) { shut = s; shine(); } }; }
       // more: some of it was printed before its wide picture or its logo had come. For each of the two that is still to come, a promise of a way to print again what shows it,
@@ -946,14 +929,20 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   // angle: how far it is turned. out: how far the disc or card has slid out, 0 to 1. sharp: the most pixels drawn for each one on the page (a small picture can afford more).
   // ground: 0 leaves out the shadow on the floor, for a case that stands on something of its own.
   // glow: 0 leaves out the halo of a hyped case, for one that stands among others. A case that glows throws less of a shadow.
-  function paint(canvas, item, { angle = .4, out = 0, lift = 0, sharp = 2, ground = 1, glow = 1 } = {}) {
+  // under: a canvas for the shadow on the floor, which is then left out of the case's own picture. The page can move the case over its shadow that way, as it does to let it breathe.
+  // It is drawn first, with the case there to throw it but nothing of the case showing (see veil), and the case after it, lit by the same shadows.
+  function paint(canvas, item, { angle = .4, out = 0, lift = 0, sharp = 2, ground = 1, glow = 1, under = null } = {}) {
     const w = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, sharp)), h = Math.round(w / ratio); if (!w) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const { group, disc } = item; group.rotation.set(0, angle, 0); group.position.set(0, lift, 0); group.scale.setScalar(1);
     if (item.scale) { item.pose?.(out); group.scale.setScalar(item.scale); group.position.set(item.shift, lift - H / 2 * (1 - item.scale), 0); }
     if (disc) { const c = disc.userData.card; disc.position.set((c ? .5 : .3) + out * (c ? .46 : .42), c ? .3 : 0, 0); if (!c) disc.rotation.z = -out * 1.6; group.scale.setScalar(.86); group.position.x = -.1 - out * .13; group.position.y = lift - H * .07; }
-    item.glows?.(glow); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0) * glow); scene.add(group); item.aim?.(cam); const put = shoot(w, h, cam, canvas); scene.remove(group); floor.material.opacity = .45; put();
+    item.glows?.(glow); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0) * glow); scene.add(group); item.aim?.(cam);
+    if (under) { if (under.width !== w || under.height !== h) { under.width = w; under.height = h; } veil(group, true); try { shoot(w, h, cam, under)(); } finally { veil(group, false); } floor.material.opacity = 0; r.shadowMap.autoUpdate = false; }
+    let put; try { put = shoot(w, h, cam, canvas); } finally { r.shadowMap.autoUpdate = true; scene.remove(group); floor.material.opacity = .45; } put();
   }
+  // Nothing of a case is drawn, and it hides nothing, yet it still throws its shadow: what is left of the picture is the floor with that shadow on it.
+  const veil = (group, on) => group.traverse((o) => { for (const x of [].concat(o.material || [])) { const u = x.userData; if (on === !!u.veiled) continue; u.veiled = on; if (on) { u.cw = x.colorWrite; u.dw = x.depthWrite; x.colorWrite = x.depthWrite = false; } else { x.colorWrite = u.cw; x.depthWrite = u.dw; } } });
   // The same box, drawn over the whole window. `view` is where a card's own canvas would sit, so it starts exactly in place.
   // loose: where the game is, for a case whose game can leave its tray (see `float`). sharp: the most pixels drawn for each one on the page.
   function stage(canvas, item, { angle = 0, out = 0, open = 0, lift = 0, view, ground = 0, sharp = 1.5, loose }) {
@@ -975,6 +964,10 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   const unspot = (view, x, y, z = 0) => { cam.updateMatrixWorld(); const v = new T.Vector3((x - view.x) / view.w * 2 - 1, 1 - (y - view.y) / (view.w / ratio) * 2, .5).unproject(cam), c = cam.position; return v.sub(c).multiplyScalar((z - c.z) / v.z).add(c); };
   // A case turned by `angle`: the box around it in its picture, in widths of the picture. Cases turned to show their spines are laid out with it.
   const turned = (f, angle) => { const c = Math.cos(angle), s = Math.sin(angle), v = { x: 0, y: 0, w: 1 }, pts = []; for (const x of [-f.w / 2, f.w / 2]) for (const y of [-H / 2, f.h - H / 2]) for (const z of [-f.d / 2, f.d / 2]) pts.push(spot(v, x * c + z * s, y, z * c - x * s)); const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y); return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }; };
+  // The same case as points round its edges, front and back, with its corners rounded: the page draws its outline from them, which is where a hyped case lets off its sparks.
+  const edges = (f, angle) => { const c = Math.cos(angle), s = Math.sin(angle), v = { x: 0, y: 0, w: 1 }, R = Math.min(ROUND, f.w / 2, f.h / 2), pts = [];
+    for (const z of [-f.d / 2, f.d / 2]) for (const [sx, sy] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) for (let a = 0; a <= 3; a++) { const t = a * Math.PI / 6, x = sx * (f.w / 2 - R + R * Math.cos(t)), y = (sy > 0 ? f.h - H / 2 - R : R - H / 2) + sy * R * Math.sin(t); pts.push(spot(v, x * c + z * s, y, z * c - x * s)); }
+    return pts; };
   // One loose disc or card. The square canvas shows 1.5 units, so there is room to tilt.
   const near2 = new T.PerspectiveCamera(22, 1, .1, 20); near2.position.z = .75 / Math.tan(11 * Math.PI / 180);
   function loose(canvas, p, { rot = 0, tx = 0, ty = 0 }) {
@@ -994,5 +987,5 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
   const warm = async (item) => { const sent = new Set(); try { for (const x of item?.own || []) for (const k of ['map', 'bumpMap', 'alphaMap']) { const t = x[k]; if (!t?.image || sent.has(t)) continue; sent.add(t); r.initTexture(t); await pause(); } } catch { /* they are sent when it is first drawn */ } };
   // The surface is made big enough for a case in the air ahead of time (see `stage`), so the first one to fly does not wait for that.
   const fit = () => { try { const q = Math.min(devicePixelRatio, 1.5, Math.max(1, Math.sqrt(2.6e6 / (innerWidth * innerHeight)))), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q); if (room.x < w || room.y < h) { room.set(Math.max(room.x, w), Math.max(room.y, h)); r.setSize(room.x, room.y, false); } } catch { /* it grows when it has to */ } };
-  return { lost, end, build, paint, stage, spot, frame, turned, loose, free, ready, warm, fit };
+  return { lost, end, build, paint, stage, spot, frame, turned, edges, loose, free, ready, warm, fit };
 }

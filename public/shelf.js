@@ -14,7 +14,9 @@ const sizeOf = (box) => Math.round(+box.dataset.w || box.clientWidth), keyOf = (
 const near = new Set(), queue = []; let kit, busy = 0;
 // How far a box is from the screen, so the ones about to be seen are built first.
 const away = (box) => { const b = box.getBoundingClientRect(); return Math.max(0, -b.bottom, b.top - innerHeight) + Math.max(0, -b.right, b.left - innerWidth); };
-const canvasIn = (box) => { let c = box.querySelector('canvas'); if (!c) { c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); box.append(c); } return c; };
+const canvasIn = (box) => { let c = box.querySelector('canvas:not(.fx)'); if (!c) { c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); box.insertBefore(c, box.querySelector('canvas.sp')); } return c; };
+// On a game's page two more pictures lie with the case's, each exactly as big: the shadow on the floor under it ('gr'), and its sparks over it ('sp').
+const layerIn = (box, cls, below) => { let c = box.querySelector('canvas.' + cls); if (!c) { c = document.createElement('canvas'); c.className = 'fx ' + cls; c.setAttribute('aria-hidden', 'true'); if (below) box.insertBefore(c, canvasIn(box)); else box.append(c); } return c; };
 // Make the card exactly as big as the case in it, and keep the service label below a console's own banner.
 const place = (box, seat) => { for (const k in seat) box.style.setProperty(k, seat[k]); };
 const seatIn = (f) => { if (!f || !kit) return null; const out = {}, r = kit.frame(f), set = (k, v) => { out[k] = v; }, pc = (n) => (n * 100).toFixed(2) + '%';
@@ -54,7 +56,7 @@ const hyped = new Promise((ok) => { if (window.hype) return ok(); addEventListen
 // d: what a box says about itself (its game, and the console and model whose case it comes in). The spine gets its title logo only where it will be seen.
 // data-card: the game is a download, and comes as the card of the shop named there instead of a case. A card has nothing loose inside and no spine.
 const makeOf = (d, size, back, kind = 'still', plain) => { const found = lookup(d.id); if (!found) return null; const g = d.as ? { ...found, platforms: [d.as], ...(d.ps ? { ps: [d.ps] } : {}) } : found; // data-ps: the PlayStation model you own
-  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back && !d.card, card: d.card ? { shop: d.card } : null, spine: !d.card && !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'line', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found), bolts: !plain && (!!back || kind === 'spread') }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
+  return kit.build(g, kind, null, Object.assign([], { all: g.platforms, mine: setup.consoles, back, loose: back && !d.card, card: d.card ? { shop: d.card } : null, spine: !d.card && !!(back || d.turn || kind === 'spread'), marks: !plain && (setup.badges || 'sticker') === 'sticker' ? 'cut' : null, services: !plain && (setup.badges || 'sticker') === 'sticker' ? servicesOf(g) : [], badges: d.as && found.platforms.length > 1 ? found.platforms : null, tone: 'solid', skin: 'line', paper: !plain && (setup.news || 'sticker') === 'sticker' && news(g) ? 'words' : null, amp: ampOf(found) }), back || kind === 'spread' ? 1 : Math.min(1, Math.max(.45, size * Math.min(devicePixelRatio, 2) / 900))); };
 const make = (box, back, kind, plain) => makeOf(box.dataset, sizeOf(box), back, kind, plain);
 // For the sheet on My page: the same case as on a card, to turn by hand.
 window.caseToTurn = async (id, as, ps, card) => { if (!await need() || gone()) return null; const item = await makeOf({ id, as, ps, card, turn: '1' }, 420); return item && { draw: (canvas, angle) => { if (kit && !kit.lost()) kit.paint(canvas, item, { angle }); }, end: () => kit?.free(item) }; };
@@ -153,7 +155,9 @@ addEventListener('hype', (e) => { if (e.game != null) fresh.set(String(e.game), 
 let plain = null;
 const unplain = () => { const me = plain; plain = null; if (!me) return; cancelAnimationFrame(me.raf); if (me.item) { kit?.free(me.item); me.item = null; } };
 // The drawing with stickers and the one without melt into each other.
-const melt = (box) => { const c = box.querySelector('canvas'); if (!c?.width || calm.matches) return; const g = c.cloneNode(); g.getContext('2d').drawImage(c, 0, 0); c.after(g); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove()); };
+const melt = (box) => { const c = box.querySelector('canvas:not(.fx)'); if (!c?.width || calm.matches) return; const g = c.cloneNode(); g.getContext('2d').drawImage(c, 0, 0); c.after(g);
+  for (const a of c.getAnimations()) { const e = a.effect; if (!e?.getKeyframes) continue; const b = g.animate(e.getKeyframes(), e.getTiming()); if (a.startTime != null) b.startTime = a.startTime; else { b.pause(); b.currentTime = a.currentTime; } } // (it moves as the picture it was copied from does: a case on a game's page breathes)
+  g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => g.remove()); };
 window.plainCase = (box, on) => {
   if (on === false) { const me = plain; if (me?.box !== box) return; const up = me.up, dyed = me.at; unplain(); // the sticker comes back onto the case as it is dyed now, and what you gave lands on it
     if (up && box.isConnected && box.classList.contains('real')) { box.shown = 'plain'; if (hits(box, true)) { box.hit = { ...box.amp, dyed }; again(box); } else if (!reuse(box)) again(box); } return; }
@@ -214,10 +218,120 @@ function strike(box, r, pic, alone) {
   return glint;
 }
 
+/* ---------- A hyped case lets off sparks ----------
+   On a game's page your hype shows as what the case lets off. For as long as it stands there, sparks leave its edges and short arcs of light run along them.
+   It never stops, whatever your hype. What grows with each hype is how strong it is: with one, the arcs are short, thin and faint and the sparks few;
+   each one more makes the arcs longer, thicker and brighter, brings them closer together and throws more sparks further, and from three on forks of light leap away from the case.
+   They are drawn in a picture of their own that lies over the case's, with room round it for what leaps away, and never on the cover: the middle of the case is cut out of that picture.
+   Nothing is drawn while nothing is in the air, and nothing is let off while the case is out of sight or the page is in the background. */
+const FALLS = 520, GRAIN = 2.5, ROOM = 44, EDGE = 20; // how fast a spark falls, px/s². How far apart the points of a case's outline are, px. How much room the sparks' picture has round the case's on each side, and how far in from its edge they begin to fade, px.
+function sparksOn(canvas, seenBy) { // seenBy(seen): told when the case comes into sight and when it goes out of it
+  const x = canvas.getContext('2d'), rnd = (a, b) => a + Math.random() * (b - a), secs = () => performance.now() / 1000, ctl = new AbortController();
+  let W = 0, H = 0, q = 1, ring = [], hole = null, fade = [], u = 1, level = 0, on = false, seen = true, raf = 0, timer = 0, last = 0, flash = 0, nextArc = 0, nextOne = 0, sparks = [], arcs = [], dead = false;
+  const at = (i) => ring[((Math.round(i) % ring.length) + ring.length) % ring.length], pick = () => Math.floor(Math.random() * ring.length), k = () => (level - 1) / 9;
+  const can = () => on && seen && !dead && ring.length > 8 && !document.hidden && !calm.matches, awake = () => can() && level > 0;
+  // pts: the case's edges in its picture, in widths of the picture (see edges in boxes.js). w: how wide the picture is on the page, px.
+  // What is kept of them is the line round the case as it is seen: a point every GRAIN px, each with the way out from it. u: how big the case is, which the sparks are sized by.
+  const shape = (pts, w) => {
+    if (!(w > 0) || dead) return; const ww = w + 2 * ROOM, h = w / .8 + 2 * ROOM, s = Math.min(devicePixelRatio || 1, 2, Math.sqrt(1.2e6 / (ww * h)));
+    if (ww !== W || s !== q) { W = ww; H = h; q = s; canvas.width = Math.round(ww * s); canvas.height = Math.round(h * s);
+      Object.assign(canvas.style, { width: ww + 'px', height: h + 'px', aspectRatio: 'auto', left: `calc(var(--cx) - ${ROOM}px)`, top: `calc(var(--cy) - ${ROOM}px)` }); // (it lies round the case's picture, ROOM px wider on each side)
+      const strip = (x0, y0, x1, y1, r) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); return [g, r]; };
+      fade = [strip(0, 0, 0, EDGE, [0, 0, W, EDGE]), strip(0, H, 0, H - EDGE, [0, H - EDGE, W, EDGE]), strip(0, 0, EDGE, 0, [0, 0, EDGE, H]), strip(W, 0, W - EDGE, 0, [W - EDGE, 0, EDGE, H])]; }
+    const p = pts.map((o) => ({ x: o.x * w + ROOM, y: o.y * w + ROOM })).sort((a, b) => a.x - b.x || a.y - b.y), cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], up = [];
+    for (const o of p) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], o) <= 0) lo.pop(); lo.push(o); }
+    for (let i = p.length - 1; i >= 0; i--) { const o = p[i]; while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], o) <= 0) up.pop(); up.push(o); }
+    lo.pop(); up.pop(); const hull = lo.concat(up); if (hull.length < 3) return;
+    const mx = hull.reduce((n, o) => n + o.x, 0) / hull.length, my = hull.reduce((n, o) => n + o.y, 0) / hull.length, out = []; let top = Infinity, low = -Infinity;
+    hull.forEach((a, i) => { const b = hull[(i + 1) % hull.length], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); top = Math.min(top, a.y); low = Math.max(low, a.y); if (l < .01) return;
+      let nx = dy / l, ny = -dx / l; if (nx * ((a.x + b.x) / 2 - mx) + ny * ((a.y + b.y) / 2 - my) < 0) { nx = -nx; ny = -ny; }
+      for (let d = 0; d < l; d += GRAIN) out.push({ x: a.x + dx * d / l, y: a.y + dy * d / l, nx, ny }); });
+    ring = out; u = Math.max(.8, Math.min(1.5, (low - top) / 300));
+    hole = new Path2D(); hole.rect(0, 0, W, H); ring.forEach((o, i) => { const px = o.x - o.nx * 3.5 * u, py = o.y - o.ny * 3.5 * u; if (i) hole.lineTo(px, py); else hole.moveTo(px, py); }); hole.closePath(); // (the rim of the case is left in the picture, the cover inside it is not)
+    if (awake() && !raf && !timer) wait();
+  };
+  /* --- what the case lets off --- */
+  const emit = (i, n, v0, v1, spread, l0, l1) => { if (sparks.length > 110 || !ring.length) return; const p = at(i), base = Math.atan2(p.ny, p.nx), s = Math.max(0, k());
+    for (let j = 0; j < n; j++) { const a = base + rnd(-spread, spread), hot = Math.random() < .1 + .2 * s, v = rnd(v0, v1) * u * (hot ? 1.25 : 1);
+      sparks.push({ x: p.x + p.nx * 1.5, y: p.y + p.ny * 1.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (p.ny > .5 ? 0 : 30 * u), age: 0, life: rnd(l0, l1) * (hot ? 1.35 : 1), w: (hot ? rnd(2, 2.7) : rnd(1, 1.6)) * Math.sqrt(u) * mix(.85, 1.15, s), hot }); } };
+  // (wide, lit: how thick and how bright an arc is drawn, which grows with hype)
+  const tongue = (i, len, s = 1) => arcs.push({ kind: 'tongue', i, len, born: secs(), life: rnd(.17, .24), next: 0, pts: null, wide: mix(.72, 1.2, s), lit: mix(.7, 1, s) });
+  // An arc runs a little way along the edge and throws sparks from one of its ends. Now and then a fork of it leaps away from the case.
+  const crackle = () => { const s = k(), i0 = pick(), len = Math.max(4, Math.round(mix(20, 78, s) * rnd(.75, 1.25) * u / GRAIN));
+    arcs.push({ kind: 'rim', i0, len, amp: mix(2.4, 7, s) * u, born: secs(), life: rnd(.22, .32), next: 0, pts: null, wide: mix(.72, 1.2, s), lit: mix(.62, 1, s) });
+    const end = i0 + (Math.random() < .5 ? 0 : len); emit(end, Math.round(mix(1, 5, s)), 70, mix(170, 290, s), .85, .28, mix(.5, .66, s));
+    if (level >= 3 && Math.random() < mix(.02, .5, s)) tongue(end, mix(13, 32, s) * u, s); };
+  // What a change of hype lets off at once: sparks from all round the case as it grows, and a few that fall from its foot as it goes down.
+  const burst = (L) => { const groups = 3 + Math.round(L / 2.5), turn = Math.random(); for (let g = 0; g < groups; g++) emit(Math.floor((((g + turn + rnd(-.22, .22)) / groups + 1) % 1) * ring.length), Math.max(1, Math.round(1.5 + L * .5)), 150, 300 + L * 34, .72, .3, .48 + L * .035);
+    flash = Math.min(1, .4 + L * .06); if (L >= 6) for (let j = 0; j < (L >= 9 ? 2 : 1); j++) tongue(pick(), (12 + L * 1.8) * u, k()); };
+  const fizzle = () => { const foot = []; ring.forEach((p, i) => { if (p.ny > .7) foot.push(i); }); for (let j = 0; j < 5 && foot.length; j++) emit(foot[Math.floor(Math.random() * foot.length)], 1, 25, 85, 1, .3, .55); };
+  /* --- when: there is always something in the air, and the gaps close as hype grows --- */
+  const gapArc = () => mix(520, 190, k()) * rnd(.6, 1.4), gapOne = () => mix(400, 60, k()) * rnd(.4, 1.6); // ms from one arc to the next, and from one loose spark to the next
+  const due = (t) => { if (!awake()) return; let n = 0;
+    while (t >= nextArc && n++ < 3) { crackle(); if (level >= 7 && Math.random() < (level - 6) * .14) crackle(); nextArc = Math.max(nextArc, t - 200) + gapArc(); }
+    while (t >= nextOne && n++ < 8) { emit(pick(), 1, 40, mix(120, 250, k()), .9, .3, mix(.5, .7, k())); nextOne = Math.max(nextOne, t - 200) + gapOne(); } };
+  const busy = () => sparks.length > 0 || arcs.length > 0 || flash > .01, wipe = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, canvas.width, canvas.height); };
+  const kick = () => { clearTimeout(timer); timer = 0; if (!raf && !dead) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  // Nothing is in the air: it waits for the next thing to be let off, and draws nothing until then.
+  const wait = () => { clearTimeout(timer); timer = 0; if (awake()) timer = setTimeout(() => { timer = 0; kick(); }, Math.max(0, Math.min(nextArc, nextOne) - performance.now())); };
+  const frame = (t) => { raf = 0; if (dead) return; if (!canvas.isConnected) return end(); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); last = t; due(t); step(dt); draw();
+    if (busy()) raf = requestAnimationFrame(frame); else { wipe(); wait(); } };
+  const step = (dt) => { const t = secs(), slow = Math.exp(-2.6 * dt); for (const p of sparks) { p.vy += FALLS * u * dt; p.vx *= slow; p.vy *= slow; p.x += p.vx * dt; p.y += p.vy * dt; p.age += dt; }
+    sparks = sparks.filter((p) => p.age < p.life && p.y < H + 4 && p.x > -4 && p.x < W + 4); arcs = arcs.filter((a) => t - a.born < a.life); flash = Math.max(0, flash - dt * 4.2); };
+  /* --- drawing --- */
+  // A jagged line: n steps, pinned at both ends, each point up to amp off the straight way.
+  const jag = (n, amp) => { const o = new Float32Array(n + 1), go = (a, b, by) => { if (b - a < 2) return; const m = (a + b) >> 1; o[m] = (o[a] + o[b]) / 2 + rnd(-1, 1) * by; go(a, m, by * .6); go(m, b, by * .6); }; go(0, n, amp); return o; };
+  const arc = (a, t) => { const age = (t - a.born) / a.life;
+    if (!a.pts || t >= a.next) { a.next = t + rnd(.04, .07); a.dim = rnd(.55, 1); const pts = []; // it jumps to a new shape every few frames, as lightning does
+      if (a.kind === 'rim') { const o = jag(a.len, a.amp); for (let j = 0; j <= a.len; j++) { const p = at(a.i0 + j), d = .6 + Math.abs(o[j]); pts.push([p.x + p.nx * d, p.y + p.ny * d]); } a.branch = null; }
+      else { const p = at(a.i), n = 6, o = jag(n, a.len * .22), sx = -p.ny, sy = p.nx; for (let j = 0; j <= n; j++) { const f = j / n * a.len; pts.push([p.x + p.nx * f + sx * o[j], p.y + p.ny * f + sy * o[j]]); }
+        const m = pts[3], turn = Math.atan2(p.ny, p.nx) + (Math.random() < .5 ? -1 : 1) * rnd(.5, .9), bl = a.len * .45, bx = Math.cos(turn), by = Math.sin(turn); a.branch = [m, [m[0] + bx * bl * .5 + rnd(-2, 2), m[1] + by * bl * .5 + rnd(-2, 2)], [m[0] + bx * bl, m[1] + by * bl]]; }
+      a.pts = pts; }
+    const al = (age < .15 ? age / .15 : 1 - ((age - .15) / .85) ** 2) * a.dim * a.lit, wd = u * a.wide; if (!(al > 0)) return;
+    // a wide faint line, a narrower one, and a thin bright one: the light is soft and spreads out, with a hot middle
+    const run = (pts, s) => { x.beginPath(); pts.forEach((p, j) => { if (j) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); }); x.strokeStyle = `rgba(147,39,255,${(al * .2 * s).toFixed(3)})`; x.lineWidth = 7 * s * wd; x.stroke(); x.strokeStyle = `rgba(194,123,255,${(al * .5 * s).toFixed(3)})`; x.lineWidth = 3 * s * wd; x.stroke(); x.strokeStyle = `rgba(251,245,255,${(al * .95).toFixed(3)})`; x.lineWidth = 1.25 * s * wd; x.stroke(); };
+    x.lineJoin = 'miter'; run(a.pts, 1); if (a.branch) run(a.branch, .7); x.lineJoin = 'round'; };
+  const draw = () => { const t = secs(); x.setTransform(q, 0, 0, q, 0, 0); x.clearRect(0, 0, W, H); if (!hole) return; x.save(); x.clip(hole, 'evenodd'); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round'; x.lineJoin = 'round';
+    if (flash > .01) { x.beginPath(); ring.forEach((p, i) => { if (i) x.lineTo(p.x, p.y); else x.moveTo(p.x, p.y); }); x.closePath(); x.strokeStyle = `rgba(160,70,255,${(flash * .3).toFixed(3)})`; x.lineWidth = 7 * u; x.stroke(); x.strokeStyle = `rgba(251,245,255,${(flash * .75).toFixed(3)})`; x.lineWidth = 1.4 * u; x.stroke(); }
+    for (const a of arcs) arc(a, t);
+    for (const p of sparks) { // a streak, bright at its head and fading along its tail: it flickers, and dims as it dies
+      const age = p.age / p.life, a = (1 - age) ** 1.5 * (Math.random() < .12 ? .35 : 1), v = Math.hypot(p.vx, p.vy) || 1, len = Math.max(3, Math.min(p.hot ? 28 : 18, v * .06)), x0 = p.x - p.vx / v * len, y0 = p.y - p.vy / v * len, g = x.createLinearGradient(x0, y0, p.x, p.y);
+      g.addColorStop(0, 'rgba(160,70,255,0)'); g.addColorStop(.5, `rgba(194,123,255,${(a * .6).toFixed(3)})`); g.addColorStop(1, age < .5 ? `rgba(251,245,255,${a.toFixed(3)})` : `rgba(222,184,255,${a.toFixed(3)})`);
+      x.beginPath(); x.moveTo(x0, y0); x.lineTo(p.x, p.y); x.strokeStyle = `rgba(160,70,255,${(a * .15).toFixed(3)})`; x.lineWidth = p.w * 3.2; x.stroke(); x.strokeStyle = g; x.lineWidth = p.w; x.stroke();
+      if (p.hot && age < .6) { x.fillStyle = `rgba(251,245,255,${(a * .9).toFixed(3)})`; x.beginPath(); x.arc(p.x, p.y, p.w * .8, 0, TAU); x.fill(); } }
+    x.restore(); x.globalCompositeOperation = 'destination-out'; for (const [g, r] of fade) { x.fillStyle = g; x.fillRect(r[0], r[1], r[2], r[3]); } x.globalCompositeOperation = 'source-over'; }; // (what nears the edge of the picture fades out there, so nothing is ever cut off)
+  /* --- what the page tells it --- */
+  // run(true): the case stands on its page. run(false): it has left, and takes what was in the air with it.
+  const run = (go) => { if (dead) return; if (!go) { on = false; cancelAnimationFrame(raf); raf = 0; clearTimeout(timer); timer = 0; sparks = []; arcs = []; flash = 0; wipe(); return; }
+    if (on) return; on = true; const t = performance.now(); nextArc = t + 420; nextOne = t + 260; wait(); };
+  // set(n, how): your hype for the game is n now. how: 'up' or 'down' when you have just changed it, which the case answers at once.
+  const set = (n, how) => { level = Math.max(0, Math.min(10, Math.round(n) || 0)); if (!can()) return; if (how === 'up' && level) burst(level); else if (how === 'down') fizzle();
+    if (level) { const t = performance.now(); nextArc = Math.min(Math.max(nextArc, t), t + gapArc()); nextOne = Math.min(Math.max(nextOne, t), t + gapOne()); } kick(); };
+  const rouse = () => { if (!awake()) return; const t = performance.now(); nextArc = Math.max(nextArc, t + 200); nextOne = Math.max(nextOne, t + 100); if (!raf) wait(); };
+  const eye = new IntersectionObserver((l) => { seen = l[l.length - 1].isIntersecting; if (seen) rouse(); else { clearTimeout(timer); timer = 0; } seenBy?.(seen); }); eye.observe(canvas);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); timer = 0; } else rouse(); }, { signal: ctl.signal });
+  const end = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); clearTimeout(timer); eye.disconnect(); ctl.abort(); };
+  return { shape, set, run, end };
+}
+
+/* ---------- The case on a game's page breathes ----------
+   It rises a little and sinks again, very slowly, for as long as it stands there. Its shadow stays on the floor, and grows a little lighter while the case is up:
+   the shadow is a picture of its own under the case's (see `under` in boxes.js). The browser moves the pictures by itself, so nothing is drawn again for it. */
+const BREATH = 5600, SHADE = .34; // ms for one breath, up and down. How much lighter the shadow is when the case is all the way up.
+const riseOf = (box) => Math.max(4, Math.min(9, box.clientHeight * .021)); // px a case of that size rises
+function breatheIn(box) {
+  const up = riseOf(box), o = { duration: BREATH / 2, direction: 'alternate', iterations: Infinity, easing: 'cubic-bezier(.37,0,.63,1)' }, t = document.timeline.currentTime;
+  const all = [...box.querySelectorAll('canvas:not(.gr)')].map((c) => c.animate([{ translate: '0 0' }, { translate: '0 ' + (-up).toFixed(1) + 'px' }], o)), g = box.querySelector('canvas.gr'); if (g) all.push(g.animate([{ opacity: 1 }, { opacity: 1 - SHADE }], o));
+  for (const a of all) a.startTime = t; return all; // (all of them start in the same moment, so they keep in step)
+}
+// How many px a breathing case is up just now. Where it stands is always asked without that: its place on the page does not move.
+const upOf = (box) => big?.box === box && big.breath ? -(parseFloat(String(getComputedStyle(canvasIn(box)).translate).split(' ')[1]) || 0) : 0;
+
 /* ---------- The box on a game page: drag it all the way round ---------- */
 let big = null;
 async function spin(box) {
-  const was = big?.box.dataset.id === box.dataset.id ? big : null, me = big = { box, angle: was ? was.angle : TURNED, to: null, speed: 0, grab: null, item: null, pieces: null }; me.to = me.angle;
+  const old = big, was = big?.box.dataset.id === box.dataset.id ? big : null, me = big = { box, angle: was ? was.angle : TURNED, to: null, speed: 0, grab: null, item: null, pieces: null }; me.to = me.angle;
+  if (old) { old.live?.(false); old.fx?.end(); } // (what the last page's case had running ends with it)
   const flown = fly?.id === box.dataset.id && !fly.stood && (fly.phase === 'in' || fly.phase === 'rest') ? fly : null; if (flown) me.angle = me.to = TURNED; // its case is in the air, on its way here
   if (!await need() || !box.isConnected) return;
   if (!flown) { await window.arriving; if (!box.isConnected) return; } // the change of page goes first: building a case in the middle of it holds it up
@@ -225,11 +339,19 @@ async function spin(box) {
   if (flown) await flown.rested; // nothing is drawn here until that one has come to rest in this place: then the two change places
   if (!box.isConnected || !kit) return;
   if (!flown) tuneTo(item, box.dataset.id);
-  const draw = () => { me.fade = null; kit.paint(canvasIn(box), item, { angle: me.angle }); me.glint?.(); };
+  // Its shadow on the floor is a picture of its own under the case's, and its sparks are one over it (see the two sections above).
+  // Out of sight it neither breathes nor lets anything off.
+  const under = layerIn(box, 'gr', true), fx = me.fx = sparksOn(layerIn(box, 'sp'), (seen) => { me.seen = seen; for (const a of me.breath || []) { if (seen) a.play(); else a.pause(); } }); if (big !== me) return fx.end();
+  const draw = () => { me.fade = null; const c = canvasIn(box); kit.paint(c, item, { angle: me.angle, under }); fx.shape(kit.edges(item.front, me.angle), c.clientWidth); me.glint?.(); };
   // Where the case itself is on the screen, turned as it is now: its picture has room round it for its light and its shadow.
   const where = () => { const c = canvasIn(box).getBoundingClientRect(), t = kit.turned(item.front, me.angle); return { left: c.left + t.l * c.width, top: c.top + t.t * c.width, width: (t.r - t.l) * c.width, height: (t.b - t.t) * c.width }; };
   me.draw = draw; draw(); if (gone()) { canvasIn(box).remove(); return; } box.classList.add('real'); box.tabIndex = 0; box.setAttribute('role', 'img'); box.setAttribute('aria-label', lookup(box.dataset.id).title + ' box. Drag it, or use the left and right arrow keys, to turn it around.');
+  // The case stands on its page: it breathes, and lets off its sparks. live(false) stills it for a case that takes to the air, and answers how many px it was up just then.
+  me.live = (on) => { if (!on) { const up = upOf(box); for (const a of me.breath || []) a.cancel(); me.breath = null; fx.run(false); return up; }
+    if (big !== me || !box.isConnected) return 0; if (!me.breath && !calm.matches) { me.breath = breatheIn(box); if (me.seen === false) for (const a of me.breath) a.pause(); } fx.run(true); return 0; };
+  fx.set(item.amp?.now().mine || 0);
   me.item = item; me.pieces = scatter(box, item, flown ? 'home' : was?.pieces); if (flown && fly === flown && fly.phase === 'rest') settle();
+  if (!fly) me.live(true);
   for (const m of item.more || []) m.then((print) => print && sharpen(me, print)).catch((e) => console.error(e));
   let run = false, last = 0;
   const go = () => { if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } };
@@ -241,17 +363,13 @@ async function spin(box) {
   let hitting = false; me.restick = () => {
     const tag = item.amp, g = lookup(box.dataset.id), to = g && ampOf(g); if (!tag || !to || hitting || !box.isConnected) return;
     const from = tag.now(); if (from.s === to.s && from.mine === to.mine) return;
-    if (calm.matches || from.mine === to.mine || !gave(g.id)) { melt(box); tag.show(to, to, 1); draw(); return; }
-    hitting = true; let t0 = 0, lag = 0;
+    if (calm.matches || from.mine === to.mine || !gave(g.id)) { melt(box); tag.show(to, to, 1); draw(); fx.set(to.mine); return; }
+    hitting = true; let t0 = 0, lag = 0, told = false;
     // The tenth is struck onto the case, and the case takes the hit when the bolt has come down. If the case turns meanwhile, the flash is drawn again to fit.
     if (to.mine >= 10 && from.mine < 10 && !gone()) { let at = me.angle; const redo = strike(box, where(), canvasIn(box), (c) => kit.paint(c, item, { angle: me.angle, ground: 0, glow: 0 })); if (redo) { lag = FALL; me.glint = () => { if (me.angle !== at) { at = me.angle; redo(); } }; } }
-    const beat = (now) => { if (!box.isConnected) return; t0 ||= now + lag; const p = Math.max(0, Math.min(1, (now - t0) / tag.time)); if (p > 0) { tag.show(from, to, p); if (!run) draw(); } if (p < 1) return requestAnimationFrame(beat); hitting = false; me.restick(); };
+    const beat = (now) => { if (!box.isConnected) return; t0 ||= now + lag; const p = Math.max(0, Math.min(1, (now - t0) / tag.time)); if (p > 0) { if (!told) { told = true; fx.set(to.mine, to.mine > from.mine ? 'up' : 'down'); } tag.show(from, to, p); if (!run) draw(); } if (p < 1) return requestAnimationFrame(beat); hitting = false; me.restick(); }; // (the sparks answer in the moment the hit lands)
     requestAnimationFrame(beat);
   };
-  // Your bolts come onto the case once it stands there, one after the other. A change of hype waits for them.
-  if (item.amp?.arm && !item.amp.armed()) { if (calm.matches || !item.amp.now().mine) { item.amp.arm(1); draw(); } else { hitting = true; let t0 = 0;
-    const come = (now) => { if (!box.isConnected) return; if (fly?.stood && fly.item === item) { hitting = false; return; } /* (a case that is leaving its page takes its bolts with it) */ t0 ||= now + (flown ? 120 : 180); const p = Math.max(0, Math.min(1, (now - t0) / item.amp.time)); item.amp.arm(p); if (!run) draw(); if (p < 1) return requestAnimationFrame(come); hitting = false; me.restick(); };
-    requestAnimationFrame(come); } }
   box.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); turnTo(me.to + d * Math.PI / 4); } });
   box.addEventListener('dragstart', (e) => e.preventDefault());
   box.addEventListener('pointerdown', (e) => { if (e.button) return; me.grab = { x: e.clientX, from: me.to, was: e.clientX, v: 0, t: e.timeStamp }; box.setPointerCapture(e.pointerId); box.classList.add('held'); });
@@ -273,8 +391,8 @@ function lay(box, item) {
     if (!wide()) return { x: (c.right - o.left + W) / 2 + (i % 2 ? 10 : 2), y: c.top - o.top + 26 + r + before };
     // On a wide screen the words stand beside the case. The game lies where it takes none of their room: half out of the case's right side, as if slid out of it, level with the middle of the case.
     // The case stands in front of the rest of it (see .tuck). Two lie one above the other.
-    const v = canvasIn(box).getBoundingClientRect(), t = kit.turned(item.front, TURNED), at = sizes.length > 1 ? [.31, .77, .5][i % 3] : .5;
-    return { x: v.left + t.r * v.width - o.left + c.width * LANE - p.w / 2, y: v.top + (t.t + (t.b - t.t) * at) * v.width - o.top }; };
+    const v = spotOf(box), t = kit.turned(item.front, TURNED), at = sizes.length > 1 ? [.31, .77, .5][i % 3] : .5;
+    return { x: v.x + t.r * v.w - o.left + c.width * LANE - p.w / 2, y: v.y + (t.t + (t.b - t.t) * at) * v.w - o.top }; };
   return { game, px, sizes, home, tilt: (i) => [-.22, .16, -.12][i % 3] };
 }
 // from: 'home' puts them in their places at once (the case that flew in has just left them there), a list puts each where the page had it before it was drawn again.
@@ -403,7 +521,7 @@ const dim = (n, k) => { const v = k < 1 ? k.toFixed(3) : ''; if (n.style.opacity
 const lower = (n, px) => { const v = Math.abs(px) > .2 ? '0px ' + px.toFixed(1) + 'px' : ''; if (n.style.translate !== v) n.style.translate = v; };
 const wipe = () => { for (const n of [veil, ...pageEl.querySelectorAll(WORDS + ', ' + GROUND)]) { n.style.opacity = ''; n.style.translate = ''; } pageEl.style.pointerEvents = ''; };
 // Where a picture of a case is in the window: the page's own, and a card's.
-const spotOf = (box) => { const c = canvasIn(box).getBoundingClientRect(); return { x: c.left, y: c.top, w: c.width }; };
+const spotOf = (box) => { const c = canvasIn(box).getBoundingClientRect(); return { x: c.left, y: c.top + upOf(box), w: c.width }; };
 const seat = () => { const b = cover(); return b ? spotOf(b) : null; };
 // The card a case goes home to: the one it came from, or else one on the screen that shows the same case.
 const onScreen = (n) => { const b = n.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; };
@@ -443,9 +561,8 @@ function paintFly() {
   const W = innerWidth + 'px', H = innerHeight + 'px'; if (cv.style.width !== W) cv.style.width = W; if (cv.style.height !== H) cv.style.height = H; cv.style.opacity = S.fade > .004 ? (1 - part(S.fade)).toFixed(3) : ''; cv.hidden = false;
   { const pos = tied ? 'absolute' : '', move = tied ? '0px ' + at + 'px' : ''; if (cv.style.position !== pos) cv.style.position = pos; if (cv.style.translate !== move) cv.style.translate = move; }
   if (i && kit && !kit.lost()) {
-    if (f.bolts) i.amp?.arm?.(o); // the bolts on the page's case go with the page's words
     let loose = null; if (i.loose?.length) { if (!f.left) f.homes = homesOf(box, i); const g = box.closest('.game').getBoundingClientRect(); loose = f.homes.map((p) => ({ e: S.pc, x: g.left + p.x, y: g.top + p.y - off, k: p.k, rot: p.rot, under: p.under })); }
-    kit.stage(cv, i, { angle: S.ang, out: S.out, lift: S.lift, open: lid, view, ground: 1, sharp: f.sharp, loose });
+    kit.stage(cv, i, { angle: S.ang, out: S.out, lift: S.lift, open: lid, view, ground: 1 - SHADE * Math.max(0, Math.min(1, S.lift * (f.air || 0))), sharp: f.sharp, loose }); // (a case that left its page in the middle of a breath: its shadow is as light as it was there, and darkens as it comes down)
   } else if (f.pic?.width) { // until its case is built, the card's own picture flies
     const q = Math.min(devicePixelRatio, 1.5), cw = Math.round(innerWidth * q), ch = Math.round(innerHeight * q); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     const x = cv.getContext('2d'); x.clearRect(0, 0, cw, ch); x.drawImage(f.pic, view.x * q, view.y * q, view.w * q, view.w / .8 * q);
@@ -483,7 +600,7 @@ function enter(id) {
   const p = pending; pending = null; if (!p || p.id !== id || !kit || gone() || !p.box.isConnected || calm.matches) return false;
   const b = seat(); if (!b) return false; // (the game was not found: its page has no case)
   drop(); const box = p.box, c = spotOf(box), hover = live?.box === box ? live.now : REST; // the card as it is pressed, a little smaller than it rests
-  const f = fly = { id, phase: 'in', card: box, item: null, pic: canvasIn(box), flat: !!box.dataset.card, turn: TURNED, sharp: 1.5, hurry: false, B: false, t: 0, all: 0, edge: 0, homes: [], left: false, bolts: false, bare: false, byKey: p.byKey, ready: false, wait: true, blank: !box.classList.contains('real'), keep: wide() };
+  const f = fly = { id, phase: 'in', card: box, item: null, pic: canvasIn(box), flat: !!box.dataset.card, turn: TURNED, sharp: 1.5, hurry: false, B: false, t: 0, all: 0, edge: 0, homes: [], left: false, bare: false, byKey: p.byKey, ready: false, wait: true, blank: !box.classList.contains('real'), keep: wide() };
   // keep: on a wide screen the game's place is half behind its case (see lay). It stays in the case until the lid is down on it, and slides out from behind the case then.
   // ready: the rest of what the page says has arrived and is in its place (see drawGame), so its words can come in with nothing left to move them. They wait for that, but not for long.
   { const go = () => { f.ready = true; }; detail(id).then(go, go); setTimeout(go, LATE); }
@@ -494,7 +611,7 @@ function enter(id) {
   f.skip = () => { if (fly !== f || !f.wait) return; f.wait = false; if (!f.item) f.late = true; }; setTimeout(f.skip, GIVE);
   { const r = box.getBoundingClientRect(), wide = c.w ? r.width / c.w : .7, right = c.w ? (r.right - c.x) / c.w : .85; f.guess = Math.max(0, Math.min(b.w * wide * 1.03, innerWidth - 8 - b.x - right * b.w)); } // where its tray will be, until the case is built and says so itself
   f.rested = new Promise((ok) => { f.land = ok; }); window.arriving = f.rested; origin = { id, box }; adopt(p.h);
-  p.h.item.then((i) => { if (fly !== f) return; f.wait = false; if (!i) { f.bare = true; return; } tuneTo(i, id); i.amp?.arm?.(0); f.item = i; f.unit = i.span ? unitOf(i) : 0; if (!f.flat && !f.late && f.phase === 'in' && !f.B) V.lid = IN * .15; }, () => { if (fly === f) { f.bare = true; f.wait = false; } });
+  p.h.item.then((i) => { if (fly !== f) return; f.wait = false; if (!i) { f.bare = true; return; } tuneTo(i, id); f.item = i; f.unit = i.span ? unitOf(i) : 0; if (!f.flat && !f.late && f.phase === 'in' && !f.B) V.lid = IN * .15; }, () => { if (fly === f) { f.bare = true; f.wait = false; } });
   letGo(); sinkTo(cardOf(box), 0); leaveCard(box); root.classList.add('paging'); pageEl.classList.add('flown');
   halt(); Object.assign(S, { o: 0, bg: 0, x: c.x - b.x, y: c.y - b.y, w: c.w, lid: 0, pc: 0, ang: 0, lift: hover.lift || 0, out: hover.out || 0, sc: 0, fade: f.blank ? 1 : 0, rise: RISE });
   const stiff = { bg: 1.6, o: 1.25, rise: .85, x: 1.2, lid: 1.15, ang: 1.4 }; // (the words are seen before they are all the way up, or their rising would not be)
@@ -512,16 +629,17 @@ function enter(id) {
 // (That happens before this frame is shown, as soon as this returns. Only a case that is not built yet leaves the one in the air standing, and then it is drawn as sharp as the page's own will be.)
 function landed() { const f = fly; f.phase = 'rest'; f.hurry = false; f.ready = true; halt(); Object.assign(S, restAt(f, seat())); if (f.stood || f.bare) { paintFly(); return settle(); } f.land(); queueMicrotask(() => { if (fly !== f) return; f.sharp = 2; paintFly(); runFly(); }); }
 let landedAt = -1e9; // when the last page came to rest: the cards on it are drawn a moment after, not in the same breath
-function settle() { const f = fly; if (!f) return; fly = null; landedAt = performance.now(); f.land?.(); wipe(); clearLayer(); pageEl.classList.remove('flown'); root.classList.remove('paging'); }
+function settle() { const f = fly; if (!f) return; fly = null; landedAt = performance.now(); f.land?.(); wipe(); clearLayer(); pageEl.classList.remove('flown'); root.classList.remove('paging'); big?.live?.(true); } // (the page's own case stands there from now on, and breathes)
 
 /* ---------- Going back ---------- */
 // The case that stands on the page leaves it: from here on it is drawn in the air, as it stands and with its game wherever it lies.
 function takeOver(id) {
-  const me = big, b = seat(), i = me?.item; if (!b || !i || !me.box.isConnected || me.box.dataset.id !== id || !kit || gone()) return null;
-  const f = fly = { id, phase: 'rest', card: null, item: i, flat: !i.span, turn: me.angle, sharp: 2, hurry: false, stood: true, left: true, bolts: !!i.amp?.armed?.(), unit: i.span ? unitOf(i) : 0, stiff: {},
+  const me = big, i = me?.item; if (!seat() || !i || !me.box.isConnected || me.box.dataset.id !== id || !kit || gone()) return null;
+  const up = me.live?.(false) || 0, b = seat(); // it stops breathing: the case in the air starts as far up as this one was just then, over the same shadow
+  const f = fly = { id, phase: 'rest', card: null, item: i, flat: !i.span, turn: me.angle, sharp: 2, hurry: false, stood: true, left: true, unit: i.span ? unitOf(i) : 0, stiff: {}, air: up > 0 ? unitOf(i) * b.w / riseOf(me.box) : 0, // (air: how much of a breath's rise one unit of lift is)
     homes: (me.pieces || []).map((p) => ({ x: p.x, y: p.y, k: p.w / p.piece.w * p.k, rot: p.rot, under: p.node.classList.contains('tuck') })) };
   f.shut = f.homes.length > 0 && f.homes.every((p) => p.under); // all of its game lies half behind it: that slides back in behind it, and the lid has no need to lift
-  me.grab = null; me.to = me.angle; me.speed = 0; me.box.classList.remove('held'); halt(); Object.assign(S, restAt(f, b), { sc: pageEl.scrollTop }); pageEl.classList.add('flown'); root.classList.add('paging'); paintFly(); return f; // (it stops turning where it is)
+  me.grab = null; me.to = me.angle; me.speed = 0; me.box.classList.remove('held'); halt(); Object.assign(S, restAt(f, b), { sc: pageEl.scrollTop, lift: up / (unitOf(i) * b.w) }); pageEl.classList.add('flown'); root.classList.add('paging'); paintFly(); return f; // (it stops turning where it is)
 }
 // Going home: the lid lifts to take the game back, then shuts, while the case flies to its card. A card can move meanwhile, and one that is gone leaves the case to fade where it is.
 // The list can be scrolled while a case is on its way home. The case is carried along with its card then, and goes on closing only the distance that was left:
@@ -555,7 +673,7 @@ const cut = () => finish(true);
 function finish(cut) {
   const f = fly; if (!f || f.phase !== 'out') return; fly = null; const c = f.card?.isConnected ? f.card : null;
   if (c) { backOn(c); if (!c.classList.contains('real') && !reuse(c)) again(c); } if (origin?.id === f.id) origin = null;
-  if (f.bolts) f.item?.amp?.arm?.(0); clearLayer(); wipe(); pageEl.classList.remove('flown'); f.land?.(); f.gone?.();
+  clearLayer(); wipe(); pageEl.classList.remove('flown'); f.land?.(); f.gone?.();
   f.done2?.(); // the list is the page again
   if (f.byKey) c?.querySelector('a')?.focus({ preventScroll: true });
   if (queued) { const q = queued; queued = null; if (cut !== true) queueMicrotask(() => { if (!fly && !route.game && q.box.isConnected) begin(q.box, q.href, q.byKey); }); }
@@ -563,7 +681,7 @@ function finish(cut) {
 // Whatever is in the air is let go of at once: the page changed some other way.
 function drop() {
   const f = fly; fly = null; drag = null; queued = null; if (origin) { backOn(origin.box); origin = null; } if (!f) return;
-  if (f.card) backOn(f.card); if (f.bolts && f.phase !== 'rest') f.item?.amp?.arm?.(1); f.land?.(); f.gone?.(); wipe(); pageEl.classList.remove('flown');
+  if (f.card) backOn(f.card); f.land?.(); f.gone?.(); wipe(); pageEl.classList.remove('flown'); if (f.phase !== 'out') big?.live?.(true); // (a page that stays has its own case standing on it again)
   const c = document.getElementById('fly'); if (c && !c.hidden && !calm.matches) c.animate([{ opacity: getComputedStyle(c).opacity }, { opacity: 0 }], { duration: 160, easing: 'ease-out' }).finished.catch(() => {}).then(() => { if (!fly) clearLayer(); }); else clearLayer();
   if (f.phase === 'out') f.done2?.();
 }

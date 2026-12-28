@@ -288,9 +288,13 @@ header button .dial{width:28px;height:28px;transition:opacity .2s}header button[
 .ls-pick{display:flex;flex-wrap:wrap;gap:8px}.ls-pick button{display:flex;align-items:center;gap:9px;min-height:46px;padding:0 16px;border-radius:12px;background:#332D3F;color:#FBF5FF;font-weight:600;transition:background-color .2s,color .2s}.ls-pick [aria-pressed=true]{background:#FBF5FF;color:#08070B}.ls-pick svg{height:1em;font-size:18px;flex:none}.ls-pick svg:only-child{font-size:24px}.ls-form{margin-top:14px}.ls-form svg{width:1em;height:1em;font-size:20px}
 .ls-check{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;font-weight:500;font-size:17px;text-align:left}.ls-check span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ls-check i{display:flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:14px;box-shadow:inset 0 0 0 2px #7E7690;color:#08070B;transition:background-color .2s,box-shadow .2s}.ls-check i svg{width:18px;height:18px;opacity:0;transform:scale(.4);transition:opacity .18s,transform .22s cubic-bezier(.2,1.6,.4,1)}.ls-check[aria-checked=true] i{background:#FBF5FF;box-shadow:inset 0 0 0 2px #FBF5FF}.ls-check[aria-checked=true] i svg{opacity:1;transform:none}
 .ls-body .ls-make{padding:2px 0 0}.ls-body>.btn{width:100%;margin-top:16px;justify-content:center}
+.ls-pop{position:fixed;inset:auto;margin:0;width:320px;max-width:calc(100vw - 24px);padding:8px 18px;border:1px solid #3A3346;border-radius:18px;background:#1A1622;color:#FBF5FF;overflow:auto;overscroll-behavior:contain;box-shadow:0 24px 60px rgba(0,0,0,.66)}
+.ls-pop:focus{outline:0}.ls-pop h3{margin:14px 0 8px;color:var(--soft);font-size:13px;font-weight:600}.ls-pop h3:first-child{margin-top:8px}.ls-pop .ls-pick button{min-height:40px;padding:0 13px;border-radius:10px;font-size:15px}.ls-pop .ls-pick.ls-form{margin-top:8px}
+.ls-pop .ls-make{padding:0}.ls-pop :is(.ls-check,.ls-new){width:calc(100% + 20px);min-height:44px;margin:0 -10px;padding:0 10px;border-radius:9px;font-size:15px;font-weight:600}.ls-pop :is(.ls-check,.ls-new):is(:hover,:focus-visible){background:#2A2533;outline:0}.ls-pop :focus-visible{box-shadow:inset 0 0 0 2px #FBF5FF}
+.ls-pop .ls-check i{width:24px;height:24px}.ls-pop .ls-check i svg{width:16px;height:16px}.ls-pop form.ls-form{min-height:44px;margin:0}.ls-pop form.ls-form input{height:40px;padding:0 14px;font-size:15px}.ls-pop form.ls-form .btn{min-height:40px;padding:0 14px;font-size:14px}
 @media(max-width:600px){.ls-sheet{inset:auto 0 0;width:auto;max-width:none;max-height:92dvh;border-radius:26px 26px 0 0;transform:translateY(100%);opacity:1}.ls-x{right:max(12px,var(--side))}.ls-body{padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
 /* menus and Preferences ease in and out */
-.menu,#quick{transition:opacity .18s,transform .22s cubic-bezier(.2,.8,.2,1),overlay .22s allow-discrete,display .22s allow-discrete;opacity:0;transform:translateY(8px)}.menu:popover-open,#quick:popover-open{opacity:1;transform:none}@starting-style{.menu:popover-open,#quick:popover-open{opacity:0;transform:translateY(8px)}}
+.menu,#quick,.ls-pop{transition:opacity .18s,transform .22s cubic-bezier(.2,.8,.2,1),overlay .22s allow-discrete,display .22s allow-discrete;opacity:0;transform:translateY(8px)}.menu:popover-open,#quick:popover-open,.ls-pop:popover-open{opacity:1;transform:none}@starting-style{.menu:popover-open,#quick:popover-open,.ls-pop:popover-open{opacity:0;transform:translateY(8px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}.box{transform:none}}
 /* the page is not zoomed by a pinch or a double tap */
 html{touch-action:pan-x pan-y}
@@ -492,7 +496,7 @@ function options(from, g, own) {
   if (from === shut.from && Date.now() - shut.at < 400) { shut.from = null; return; } // that same click just closed it
   const sell = shops(g), hidden = isHidden(g.id), pick = (icon, text, act) => el('button', { role: 'menuitem', onclick: () => { menu.hidePopover(); act(); } }, icon, text);
   const menu = el('div', { class: 'menu', popover: 'auto', role: 'menu', 'aria-label': 'Options for ' + g.title },
-    own || lib[g.id] ? null : pick(mark(false), 'Add to list', () => save(g)), !own && lib[g.id] && window.lists ? pick(icon('M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8'), 'Lists and version', () => window.lists.sheet(g)) : null, !own && lib[g.id] ? pick(icon(CROSS), 'Remove from my lists', () => save(g)) : null,
+    own || lib[g.id] ? null : pick(mark(false), 'Add to list', () => save(g)), !own && lib[g.id] && window.lists ? pick(icon('M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8'), 'Lists and version', () => window.lists.sheet(g, from)) : null, !own && lib[g.id] ? pick(icon(CROSS), 'Remove from my lists', () => save(g)) : null,
     pick(hidden ? eye() : eyeOff(), hidden ? 'Unhide this game' : 'Hide this game', async () => { const kept = lib[g.id]; if (kept) { await save(g, true); if (lib[g.id]) return; } hide(g, !hidden, kept); }),
     ...(own || !sell.length ? [] : [el('div', { class: 'cap', role: 'presentation' }, 'Open in'), ...sell.map((x) => el('a', { role: 'menuitem', href: x.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open in ' + x.name, onclick: () => menu.hidePopover() }, el('i', {}, svgUse(x.icon)), x.name))]));
   popUp(menu, from);
@@ -555,9 +559,9 @@ const homeFor = (g) => ((g.date && left(g) <= 0) || data.owned.games.some((x) =>
 // Every button that shows whether this game is kept. Until it is, one tap adds it. After that the button says which list it is on, and opens the sheet that changes it.
 const PENCIL = 'M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4';
 const keepKids = (id) => lib[id] ? [mark(true), el('span', {}, whereName(id)), el('i', { class: 'ed', 'aria-hidden': 'true' }, icon(PENCIL))] : [mark(false), el('span', {}, 'Add')];
-const tapKeep = (g) => lib[g.id] && window.lists ? window.lists.sheet(g) : save(g);
+const tapKeep = (g, from) => lib[g.id] && window.lists ? window.lists.sheet(g, from) : save(g, false, from); // from: the button that was pressed. On a wide screen the game's lists open beside it.
 const saveName = (g) => !lib[g.id] ? 'Add ' + g.title + ' to a list' : window.lists ? g.title + ', on ' + whereName(g.id) + '. Change lists' : 'Remove ' + g.title;
-const keepButton = (g, cls, id) => el('button', { class: cls, type: 'button', id, 'data-keep': g.id, 'data-on': String(!!lib[g.id]), 'data-in': lib[g.id] ? whereName(g.id) : '', 'aria-label': saveName(g), onclick: () => tapKeep(g) }, ...keepKids(g.id));
+const keepButton = (g, cls, id) => el('button', { class: cls, type: 'button', id, 'data-keep': g.id, 'data-on': String(!!lib[g.id]), 'data-in': lib[g.id] ? whereName(g.id) : '', 'aria-label': saveName(g), onclick: (e) => tapKeep(g, e.currentTarget) }, ...keepKids(g.id));
 // A button that gets new words changes its width with them, so nothing beside it jumps.
 const stretch = (b, from) => { const to = b.offsetWidth; if (from === to) return; b.style.overflow = 'hidden'; b.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.catch(() => {}).then(() => { b.style.overflow = ''; }); };
 function marks(id) {
@@ -566,13 +570,13 @@ function marks(id) {
   document.querySelectorAll(`[data-keep="${id}"]`).forEach((b) => { if (b.dataset.on === String(on) && (b.dataset.in || '') === say) return; const was = b.offsetWidth; b.dataset.on = on; b.dataset.in = say; b.setAttribute('aria-label', saveName(g)); b.replaceChildren(...keepKids(id)); if (calm.matches || !b.offsetParent) return; b.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }); stretch(b, was); });
 }
 // One tap adds a game to the list that suits it, and says where it went. A game that is already kept is let go, and can be brought back.
-async function save(g, quiet) {
+async function save(g, quiet, from) {
   const had = lib[g.id], saved = !had, named = (g.lists || []).length > 0, to = saved && !named ? homeFor(g) : null;
-  if (saved && !named && !to && window.lists) return window.lists.sheet(g); // with no list to put it on, the sheet asks for one
+  if (saved && !named && !to && window.lists) return window.lists.sheet(g, from); // with no list to put it on, the sheet asks for one
   if (!await put({ ...(whole(g.id) || g), lists: to ? [to.id] : g.lists || [], own: g.own || [] }, saved)) return;
   if (saved && beyond.has(g.id) && !beyond.get(g.id).whole) window.catalog?.need(g.id).then((full) => { if (!full) return; meet(full); const now = lib[g.id]; if (now && !now.url) put({ ...now, ...full, lists: now.lists, own: now.own }, true); }).catch(() => {});
   if (saved && isHidden(g.id)) return hide(g, false); // saving a hidden game brings it back
-  if (!quiet && saved && to && window.lists) toast('Added to ' + to.name + '.', () => window.lists.sheet(g), 'Change');
+  if (!quiet && saved && to && window.lists) toast('Added to ' + to.name + '.', () => window.lists.sheet(g, from), 'Change');
   if (!quiet && !saved) toast('Removed from your lists.', () => save(had, true));
   if (route.game) return marks(g.id);
   const hero = document.activeElement?.closest('#hero'), row = document.activeElement?.closest('section')?.id;
@@ -662,7 +666,7 @@ function card(g, kind, v) {
       chips(g), g.off ? el('span', { class: 'off' }, '-' + g.off + '%') : null,
       kind === 'owned' ? null : el('button', { class: 'opts', 'aria-label': 'Options for ' + g.title, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g) }, dots()),
       hot ? el('button', { class: 'hy', 'data-hy': g.id }) : null,
-      away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': saveName(g), onclick: () => tapKeep(g) }, mark(on))),
+      away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': saveName(g), onclick: (e) => tapKeep(g, e.currentTarget) }, mark(on))),
     el('div', { class: 'under' }, el('h3', {}, g.title),
     line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
     setup.badges === 'text' ? el('p', {}, [...g.platforms.flatMap((p) => p === 'PlayStation' ? psOf(g) : called(p)), ...servicesOf(g)].join(', ')) : null,
@@ -1004,8 +1008,8 @@ function drawGame() { // (the tabs stay as the page underneath left them: a game
     el('div', { class: 'intro' }, coverOf(g),
       el('div', {}, el('p', { class: 'when eye' }, ...(g.off ? [g.off + '% off'] : dated ? clock(g, true) : [g.date ? 'Released on ' + nice(g) : mineToo ? 'In your Steam library' : /\d{4}/.test(g.dateText || '') ? 'Releasing in ' + g.dateText : 'No release date yet'])), title, about,
         el('div', { class: 'acts' }, mineToo ? el('a', { class: 'btn', href: 'steam://run/' + g.appid }, 'Play in Steam') : null,
-          keepButton(g, 'btn' + (mineToo ? ' line' : ''), 'keep'), amp,
-          mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots())), sellers)),
+          keepButton(g, 'btn' + (mineToo ? ' line' : ''), 'keep'),
+          mineToo ? null : el('button', { class: 'btn line more', id: 'more', 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => options(e.currentTarget, g, true) }, dots()), amp), sellers)),
     facts, more),
     ...(near.length ? [el('section', { class: 'row', id: 'near' }, el('div', { class: 'top' }, el('h2', {}, 'Out around then')), el('div', { class: 'rail', 'data-id': 'near' }, ...near.map((x) => card(x, 'near'))))] : []));
   dock(g, $('#page .game .acts')); title.focus({ preventScroll: true }); tune(false, [$('#page'), $('#deck')]);
