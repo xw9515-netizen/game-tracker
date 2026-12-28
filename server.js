@@ -167,36 +167,123 @@ async function igdbCharts() {
 }
 async function igdbPlatforms(appids) {
   if (!igdbReady() || !appids.length) return {};
-  const rows = await igdb('external_games', `fields uid,game.platforms,game.hypes,game.genres.name,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
-  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), hypes: Math.max(out[x.uid]?.hypes || 0, x.game?.hypes || 0), gid: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.id : out[x.uid].gid, genres: out[x.uid]?.genres?.length ? out[x.uid].genres : (x.game?.genres || []).map((y) => y.name), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
+  const rows = await igdb('external_games', `fields uid,game.slug,game.platforms,game.hypes,game.genres.name,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
+  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), hypes: Math.max(out[x.uid]?.hypes || 0, x.game?.hypes || 0), gid: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.id : out[x.uid].gid, slug: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.slug : out[x.uid].slug, genres: out[x.uid]?.genres?.length ? out[x.uid].genres : (x.game?.genres || []).map((y) => y.name), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
   return out;
 }
-// How wanted a game is on IGDB (want: people who marked it "want to play") and on Steam (wish: its place among the most wishlisted, as IGDB copies that chart).
-async function igdbWanted(ids) {
-  const out = {};
-  for (let i = 0; i < ids.length; i += 200) for (let off = 0; ; off += 500) {
-    const rows = await igdb('popularity_primitives', `fields game_id,popularity_type,value; where game_id = (${ids.slice(i, i + 200).join(',')}) & popularity_type = (2,10); limit 500; offset ${off};`);
-    for (const r of rows) { const o = out[r.game_id] ||= {}, k = r.popularity_type === 2 ? 'want' : 'wish'; o[k] = Math.max(o[k] || 0, r.value); }
-    if (rows.length < 500) break;
+/* ---------- Where a game's hype starts ---------- */
+// Before anyone here adds theirs, a game's hype is an estimate of how many people follow it. Three public counts go into it: the followers of its Steam page,
+// how often its English Wikipedia article was read in the last 60 days, and the people following it on IGDB. Steam's count is taken as it is. The other two are
+// first read as "as followed as the Steam game standing at the same place", among the games on the way that have both counts (see curve()). What a game has is
+// then averaged, each count weighing the same. So a game no store counts for, as most console games, still starts from Wikipedia and IGDB, and a quiet Steam
+// page does not sink a game the rest of the internet is reading about.
+
+// Both outside counts are slow to gather, so they are kept in data/crowd.json, read from there, and fetched behind the scenes. A page is never kept waiting for them:
+// it gets what is known, and a snapshot of the site (build-pages.js) waits until nothing is left to fetch.
+// Steam gives a follower count one game at a time, and turns a hurried caller away for many minutes (about forty answers at one every three seconds were
+// enough on 28 Dec 2026). So one is asked for every ten seconds, and again after a week; when Steam refuses anyway, the line rests, then goes on more slowly
+// (see fillCrowd()). Wikipedia turns away a caller it does not know after about ten requests a minute (see wikiViews()).
+const CROWD = path.join(DIR, 'data', 'crowd.json'), DAY = 24 * HOUR, UA = { 'user-agent': 'game-release-tracker/1.0' }, nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+let crowd = { steam: {}, wiki: null }; try { crowd = { ...crowd, ...JSON.parse(fs.readFileSync(CROWD, 'utf8')) }; } catch { /* none kept yet */ }
+const waitingFor = [], askedAt = new Map(); let filling = false, reading = false, resting = false;
+const keepCrowd = () => { try { fs.mkdirSync(path.dirname(CROWD), { recursive: true }); fs.writeFileSync(CROWD + '.tmp', JSON.stringify(crowd)); fs.renameSync(CROWD + '.tmp', CROWD); } catch (e) { console.error('Follower counts were not saved:', e.message); } };
+// One answer from Steam: { n } is a count, { none } its error page with nothing wrong on the line, { busy } a refusal (429) or no answer at all.
+async function steamFollowers(appid) {
+  askedAt.set(String(appid), Date.now());
+  try {
+    const r = await fetch(`https://steamcommunity.com/games/${Number(appid)}/memberslistxml/?xml=1&p=99999`, { headers: UA, signal: AbortSignal.timeout(20000) });
+    if (!r.ok) return { busy: true, refused: r.status === 429 };
+    const m = (await r.text()).match(/<memberCount>(\d+)<\/memberCount>/); return m ? { n: +m[1] } : { none: true };
+  } catch { return { busy: true }; }
+}
+// The line of games to ask Steam about. pace: the gap between two questions. It starts at ten seconds, grows by half each time Steam refuses (up to a minute),
+// comes back down a little after every 50 answers in a row, and is kept with the counts, so a restart does not hurry again.
+async function fillCrowd() {
+  if (filling) return; filling = true; let done = 0, clean = 0, rest = 5 * 60e3, pace = Math.min(Math.max(crowd.pace || 10e3, 10e3), 60e3);
+  try {
+    while (waitingFor.length) {
+      const id = waitingFor[0]; let a = await steamFollowers(id);
+      if (a.none) { // The error page: is it this game, or Steam turning us away? A game whose count is known tells. Steam's servers hold an answer for five minutes, so one not asked for lately is picked.
+        const known = Object.keys(crowd.steam).filter((k) => crowd.steam[k].n != null && !crowd.steam[k].miss && k !== String(id)), old = (k) => askedAt.get(k) || 0;
+        const sure = known.sort((x, y) => old(x) - old(y))[0] || 1091500;
+        await nap(pace); const check = await steamFollowers(sure); if (check.n == null) a = { busy: true, refused: !!(check.none || check.refused) };
+      }
+      if (a.busy) {
+        if (a.refused && !resting) { pace = crowd.pace = Math.min(Math.round(pace * 1.5), 60e3); console.log(`Steam is turning follower lookups away: resting, then one every ${pace / 1000} s (${waitingFor.length} to go)`); }
+        resting = true; clean = 0; await nap(rest); rest = Math.min(rest * 1.5, 20 * 60e3); continue;
+      }
+      if (resting) console.log('Steam answers again');
+      resting = false; rest = 5 * 60e3; if (++clean % 50 === 0 && pace > 10e3) pace = crowd.pace = Math.max(10e3, Math.round(pace * .9));
+      crowd.steam[id] = a.n != null ? { n: a.n, at: Date.now() } : { n: crowd.steam[id]?.n ?? null, at: Date.now(), miss: true }; // none: no such page, or a slip. What was known stays, and it is asked for again in a day.
+      waitingFor.shift(); if (++done % 20 === 0) keepCrowd(); await nap(pace);
+    }
+  } finally { filling = false; resting = false; keepCrowd(); }
+}
+// What is known now. A game with no count yet, or an old one, takes its place in the line: new games first.
+function followers(appids) {
+  const out = {}, now = Date.now(), late = [];
+  for (const id of appids) { const c = crowd.steam[id]; if (c?.n != null) out[id] = c.n; if (waitingFor.includes(id)) continue; if (!c) waitingFor.push(id); else if (now - c.at > (c.miss ? 1 : 7) * DAY) late.push(id); }
+  waitingFor.push(...late); if (waitingFor.length) fillCrowd().catch((e) => console.error('Follower counts:', e.message));
+  return out;
+}
+// How often each game's English Wikipedia article was read in the last 60 days. The article is found through Wikidata, which files a game under its IGDB name and its Steam number.
+// Wikipedia is asked eight times a minute at most, and a refusal is waited out: all the games take about five minutes.
+async function wikiViews(list) {
+  const parts = (l, n) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n)), page = {}, views = {}, forwards = new Set();
+  const ask = async (url, o = {}) => { for (let go = 0; ; go++) { const r = await fetch(url, { ...o, headers: { ...UA, ...o.headers }, signal: AbortSignal.timeout(30000) }); if (r.ok) return r.json(); if (r.status !== 429 || go > 3) throw new Error(`${new URL(url).host} answered ${r.status}`); await nap(90e3 * (go + 1)); } };
+  for (const [prop, k] of [['P5794', 'slug'], ['P1733', 'appid']]) for (const p of parts([...new Set(list.map((g) => g[k]).filter(Boolean).map((v) => String(v).replace(/[^\w-]/g, '')))], 200)) {
+    const query = `SELECT ?k ?page WHERE { VALUES ?k { ${p.map((v) => `"${v}"`).join(' ')} } ?item wdt:${prop} ?k . ?page schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> }`;
+    const j = await ask('https://query.wikidata.org/sparql', { method: 'POST', headers: { accept: 'application/sparql-results+json', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ query }) });
+    for (const x of j.results.bindings) page[k + ':' + x.k.value] ||= decodeURIComponent(x.page.value.split('/wiki/')[1] || '');
+    await nap(1000);
   }
+  const of = (g) => page['slug:' + g.slug] || page['appid:' + g.appid] || null;
+  for (const p of parts([...new Set(list.map(of).filter(Boolean))], 40)) for (let more = {}, go = 0; go < 10; go++) { // an answer can come in several pieces
+    const j = await ask('https://en.wikipedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', prop: 'pageviews', pvipdays: 60, redirects: 1, titles: p.join('|'), ...more })), q = j.query || {};
+    // A title that only forwards to another article (an expansion sent on to its game, say) is left out: those readers came for the other thing.
+    const plain = Object.fromEntries((q.normalized || []).map((x) => [x.to, x.from])); for (const x of q.redirects || []) forwards.add(plain[x.from] || x.from);
+    for (const x of Object.values(q.pages || {})) if (x.pageviews) { const days = views[plain[x.title] || x.title] ||= {}; for (const d in x.pageviews) if (x.pageviews[d] != null) days[d] = x.pageviews[d]; }
+    await nap(7500); if (!j.continue) break; more = j.continue;
+  }
+  const out = {}; for (const g of list) { const d = !forwards.has(of(g)) && views[of(g)]; if (d) out[g.id] = Object.values(d).reduce((a, b) => a + b, 0); }
   return out;
 }
-// The hype a game starts with, before anyone here adds theirs. It blends three public signals, each first read as "as wanted as a game
-// with this many follows": the people following it on IGDB, the people who want to play it there, and its place among Steam's most wishlisted.
-// Steam counts for half on a computer-only game and for less on one that is also on consoles; a game Steam does not chart leaves it out.
-// No console store publishes numbers like these, so a console game leans on IGDB alone.
-function baseline(pool, gid, wanted) {
-  const of = (g) => wanted[gid(g)] || {}, up = (a, b) => a - b;
-  const follows = pool.map((g) => g.hypes || 0).sort(up), want = pool.map((g) => of(g).want).filter(Boolean).sort(up);
-  // Steam's own top hundred come first, in their order; the rest follow by IGDB's copy of the same chart.
-  const wish = (g) => (g.rank != null ? 1 - g.rank / 1000 : of(g).wish || null), wishes = pool.map(wish).filter(Boolean).sort(up);
-  const share = (l, x) => (l.length < 2 ? 1 : (l.filter((v) => v < x).length + (l.filter((v) => v === x).length - 1) / 2) / (l.length - 1)); // where x stands in a list, 0 to 1
-  const at = (p) => { const i = p * (follows.length - 1), lo = Math.floor(i); return follows[lo] + (follows[Math.min(lo + 1, follows.length - 1)] - follows[lo]) * (i - lo); }; // the follows of the game standing there
-  return new Map(pool.map((g) => {
-    const w = of(g).want, s = wish(g), known = w ? (g.hypes || 0) * 0.6 + at(share(want, w)) * 0.4 : g.hypes || 0;
-    const steam = !s ? 0 : g.platforms.some((p) => !['PC', 'Mac', 'Linux'].includes(p)) ? 0.3 : 0.5;
-    return [g.id, { n: Math.round(known * (1 - steam) + (s ? at(share(wishes, s)) : 0) * steam), wished: !!s }];
-  }));
+// What is known now. The numbers are fetched again after three days, or after one when games have joined the lists, and at once when many have.
+function readers(list) {
+  const w = crowd.wiki, now = Date.now(), seen = new Set(w?.asked || []), fresh = list.filter((g) => !seen.has(g.id)).length;
+  if (!reading && now - (w?.tried || 0) > HOUR && (!w?.at || now - w.at > 3 * DAY || fresh > list.length / 10 || (fresh && now - w.at > DAY))) {
+    reading = true;
+    wikiViews(list).then((views) => { crowd.wiki = { at: Date.now(), asked: list.map((g) => g.id), views }; }, (e) => { console.error('Wikipedia views:', e.message); crowd.wiki = { ...(crowd.wiki || { at: 0, asked: [], views: {} }), tried: Date.now() }; }).finally(() => { reading = false; keepCrowd(); });
+  }
+  return w?.views || {};
+}
+// A table that reads one count as another. Where a value stands among the games that have both counts, it is given what stands at the same place on the other side:
+// the game in the middle by Wikipedia views is read as the game in the middle by Steam followers. Between two rows a value falls in proportion (in logs), and
+// past either end it shrinks or grows in proportion to the row at that end.
+const ROWS = [0, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, .95, 1];
+function curve(pairs) {
+  const at = (l, p) => { const i = p * (l.length - 1), lo = Math.floor(i); return l[lo] + (l[Math.min(lo + 1, l.length - 1)] - l[lo]) * (i - lo); }, up = (a, b) => a - b;
+  const xs = pairs.map((p) => Math.log(p[0])).sort(up), ys = pairs.map((p) => Math.log(p[1])).sort(up), out = [];
+  for (const k of ROWS) { const x = +Math.exp(at(xs, k)).toFixed(1), y = Math.round(Math.exp(at(ys, k))); if (out.length && x <= out.at(-1)[0]) out.at(-1)[1] = Math.round(Math.sqrt(out.at(-1)[1] * y)); else out.push([x, y]); }
+  return out;
+}
+function readAs(table, v) {
+  if (!(v > 0) || !table?.length) return 0;
+  if (v <= table[0][0]) return Math.max(1, Math.round(table[0][1] * v / table[0][0]));
+  if (v >= table.at(-1)[0]) return Math.round(table.at(-1)[1] * v / table.at(-1)[0]);
+  const i = table.findIndex((r) => r[0] > v), [a, b] = table[i - 1], [c, d] = table[i];
+  return Math.round(Math.exp(Math.log(b) + (Math.log(d) - Math.log(b)) * (Math.log(v) - Math.log(a)) / (Math.log(c) - Math.log(a))));
+}
+// The tables of 28 December 2026, used while fewer than 40 games on the way have both counts (the follower counts are still being fetched, or a source is down).
+const USUAL = { wiki: [[532, 4013], [2017.5, 5753], [2975.1, 9325], [4817.2, 20268], [7014.2, 24655], [11841.6, 31778], [13465, 36718], [20749.7, 42378], [39429.6, 61342], [80342.3, 72274], [104763.3, 109807], [126577.7, 145768], [181961, 546098]], follows: [[4, 752], [6, 2272], [9, 3862], [10, 8396], [12.2, 18033], [16, 27195], [25, 35163], [31, 42073], [43, 53687], [57.2, 72195], [82, 106269], [127, 137314], [469, 546098]] };
+// pool: the games on the way, which the tables are made from. all: every game that gets a start. signs(g): its counts, { steam, wiki, follows }, 0 for one it has not got.
+function starts(pool, all, signs) {
+  const table = (k) => { const p = pool.map(signs).filter((s) => s.steam && s[k]).map((s) => [s[k], s.steam]); return p.length >= 40 ? curve(p) : USUAL[k]; }, wiki = table('wiki'), follows = table('follows'), out = new Map();
+  for (const g of all) {
+    const s = signs(g), parts = [s.steam && ['Steam', s.steam], s.wiki && ['Wikipedia', readAs(wiki, s.wiki)], s.follows && ['IGDB', readAs(follows, s.follows)]].filter(Boolean);
+    if (parts.length) out.set(g.id, { n: Math.max(1, Math.round(Math.exp(parts.reduce((a, p) => a + Math.log(p[1]), 0) / parts.length))), by: parts.map((p) => p[0]) });
+  }
+  return { out, lift: follows };
 }
 async function igdbDetail(id) {
   if (!igdbReady()) return {};
@@ -322,17 +409,19 @@ async function allData() {
   shopsNow = shops;
   const titles = await safe('Title logos from IGDB', cached('logos:' + ids.join(), 24 * HOUR, () => gameLogos(ids)), {});
   const bare = ids.filter((x) => x[0] === 's' && !titles[x]).map((x) => x.slice(1)), own = await safe('Title logos from Steam', cached('logos-steam:' + bare.join(), 24 * HOUR, () => steamLogos(bare)), {});
-  // Every game on the way gets a starting hype, see baseline().
-  const gid = (g) => (g.id[0] === 'i' ? +g.id.slice(1) : extra[g.appid]?.gid || +(onIgdb.get(key(g.title))?.id.slice(1) || 0) || null), gids = [...new Set(upcoming.map(gid).filter(Boolean))].sort((a, b) => a - b);
-  const wanted = gids.length && !problems.some((p) => p.includes('IGDB')) ? await safe('Popularity from IGDB', cached('wanted:' + gids.join(), 6 * HOUR, () => igdbWanted(gids)), {}) : {};
-  const start = baseline(upcoming, gid, wanted), from = (g) => { const b = start.get(g.id); return b ? { base: b.n, ...(b.wished ? { wished: true } : {}) } : {}; };
+  // Every game gets a starting hype, see starts().
+  const appOf = (g) => g.appid || +(shops[g.id]?.Steam?.match(/\/app\/(\d+)/)?.[1] || 0) || null, slugOf = (g) => (g.id[0] === 'i' && g.url?.match(/igdb\.com\/games\/([\w-]+)/)?.[1]) || extra[g.appid]?.slug || null; // a game listed from Steam is known to IGDB by its Steam number
+  const everyone = [...new Map(Object.values(lists).flat().map((g) => [g.id, g])).values()], onSteam = followers([...new Set(everyone.map(appOf).filter(Boolean))]);
+  const named = everyone.map((g) => ({ id: g.id, slug: slugOf(g), appid: appOf(g) })).filter((x) => x.slug || x.appid);
+  const read = readers(named);
+  const start = starts(upcoming, everyone, (g) => ({ steam: onSteam[appOf(g)] || 0, wiki: read[g.id] || 0, follows: g.hypes || 0 })), from = (g) => { const b = start.out.get(g.id); return b ? { crowd: b.n, by: b.by } : {}; };
   for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || own[g.id] || null, ...from(g) }));
-  return { ...lists, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
+  return { ...lists, lift: start.lift, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
 }
 
 const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
 const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'base', 'wished']; // base: where a game's hype starts, kept for a game that is on no list
+const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'crowd', 'by', 'base', 'wished']; // crowd: where a game's hype starts, and `by` the counts it came from, kept for a game that is on no list. base and wished: the same from before 28 December 2026, on a smaller scale
 // Which lists a game is on, which versions of it you have, and whether yours is a download.
 const OWN = ['PS5', 'PS4', 'Xbox', 'Switch 2', 'Switch', 'PC'], tidy = (g) => ({ ...g, lists: Array.isArray(g.lists) ? g.lists.filter((x) => /^[a-z0-9]{4,12}$/.test(x)).slice(0, 30) : null, own: Array.isArray(g.own) ? OWN.filter((x) => g.own.includes(x)) : null, digital: g.digital === true ? true : null });
 const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];
@@ -344,6 +433,7 @@ const server = http.createServer(async (req, res) => {
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return send(res, 403, { error: 'Local use only' });
     const { pathname } = new URL(req.url, 'http://localhost');
     if (pathname === '/api/games') return send(res, 200, await allData());
+    if (pathname === '/api/crowd') return send(res, 200, { waiting: waitingFor.filter((id) => !crowd.steam[id]).length + (reading ? 1 : 0), refreshing: waitingFor.filter((id) => crowd.steam[id]).length, resting, reading, followers: Object.values(crowd.steam).filter((c) => c.n != null).length, articles: Object.keys(crowd.wiki?.views || {}).length }); // how far the counts have come. waiting: games with no count yet, which a snapshot of the site waits for. refreshing: counts being fetched again, usable meanwhile. resting: Steam is turning lookups away and the line is waiting. reading: Wikipedia's numbers are being fetched
     if (pathname === '/api/setup' && req.method === 'GET') return send(res, 200, readSetup());
     if (pathname === '/api/setup' && req.method === 'POST') {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });

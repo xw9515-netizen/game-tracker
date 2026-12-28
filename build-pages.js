@@ -11,7 +11,7 @@ const SHIM = `<script>
 /* No server here: lists come from files, and your games and setup stay in this browser. */
 window.noServer = true;
 (() => {
-  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'base', 'wished'];
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'crowd', 'by', 'base', 'wished'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
   const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };
@@ -29,10 +29,13 @@ window.noServer = true;
 </script>
 `;
 (async () => {
+  // Steam's follower counts and Wikipedia's reader counts come slowly (see fillCrowd and wikiViews in server.js). The snapshot waits for them, so every game starts from all its numbers.
+  // CROWD_WAIT says how many minutes at most (150 unless given; 0 takes what is known now).
+  await get('/api/games'); for (let i = 0, most = (process.env.CROWD_WAIT === undefined ? 150 : +process.env.CROWD_WAIT) * 6; ; i++) { const c = await get('/api/crowd'); if (!c.waiting) break; if (i >= most) { console.log(`not waited for: ${c.waiting} games still without a follower count`); break; } if (i % 6 === 0) console.log(`waiting for follower and reader counts: ${c.waiting} to go`); await new Promise((ok) => setTimeout(ok, 10000)); }
   const d = await get('/api/games'), ids = new Set();
   const clean = Object.fromEntries(LISTS.map((k) => [k, (d[k] || []).map(({ owned, ...g }) => { ids.add(g.id); return g; })]));
   fs.rmSync(OUT, { recursive: true, force: true });
-  write('api/games.json', JSON.stringify({ ...clean, igdb: d.igdb, updated: d.updated, problems: [], owned: { connected: false, failed: false, total: 0, games: [] } }));
+  write('api/games.json', JSON.stringify({ ...clean, lift: d.lift, igdb: d.igdb, updated: d.updated, problems: [], owned: { connected: false, failed: false, total: 0, games: [] } }));
   let ok = 0; const missed = [];
   for (const id of ids) { try { write(`api/game/${id}.json`, JSON.stringify(await get('/api/game/' + id))); ok++; } catch { missed.push(id); } }
   // The search catalog is copied as it is. It is only rebuilt now and then (node build-catalog.js), so these files rarely change between two copies of the site.
