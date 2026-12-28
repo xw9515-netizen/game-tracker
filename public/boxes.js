@@ -696,20 +696,29 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
         if (stale) later.push({ w: 1, f: () => swap(a.material, part(0, pw)) }, { w: 1, f: () => swap(b.material, part(pw + .0275, gap)) }, { w: 1, f: () => swap(c.material, part(full - pw, pw, dents)) }); // (the picture inside is one picture: all of it is printed again if any of it was printed without)
         // The game lies in the tray and can leave it. Each piece has its seat there, and is drawn wherever `float` puts it between that seat and a place in the window.
         // The pieces are kept apart from the case, at the depth of the tray: the lid covers them as a lid would, and a case that turns does not take them along once they are out.
-        const afloat = new T.Group(), seated = seats.map((q) => { const node = q.card ? makeCard([q.card]) : makeDisc('plain'), seat = new T.Object3D(); seat.position.set(q.x, q.y, .03); inner.add(seat); afloat.add(node); return { node, seat, k: q.k }; });
+        const afloat = new T.Group(), seated = seats.map((q) => { const node = q.card ? makeCard([q.card]) : makeDisc('plain'), seat = new T.Object3D(); seat.position.set(q.x, q.y, .03); inner.add(seat); afloat.add(node); return { node, seat, k: q.k, card: !!q.card }; });
         await breath(); // (the game itself)
         const deepAt = (open) => bd + (gap - bd) * open * open * (3 - 2 * open);
         pose = (out, open = 0) => { const deep = deepAt(open); spine.scale.z = deep / bd; h2.position.z = deep; h1.rotation.y = h2.rotation.y = -open * Math.PI / 2; inner.position.x = open * (bw + gap) / 2; a.visible = b.visible = c.visible = open > .004; };
-        const at = new T.Vector3();
+        const at = new T.Vector3(), SIDE = .56;
+        // How far right the case reaches in the window, and where its top and its bottom are, turned and lifted as it is.
+        const sides = (view, angle) => { const c = Math.cos(angle), sn = Math.sin(angle), up = group.position.y; let r = -1e9, t = 1e9, b = -1e9; for (const x of [-bw / 2, bw / 2]) for (const y of [-H / 2, bh - H / 2]) for (const z of [-bd / 2, bd / 2]) { const p = spot(view, x * c + z * sn, y + up, z * c - x * sn); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y); } return { r, t, b }; };
         extra = { afloat, span: bw + gap, // span: how far the tray is from where the lid lies, once the case is open flat. The tray moves over by half of it as the case opens
-          // out[i] = { e, x, y, k, rot, under }: piece i is e of the way (0 to 1) from its seat to the point (x, y) of the window, where it lies k px to the unit, turned by rot.
-          // under: its place is half behind the case (see lay() in shelf.js). Then it goes there behind the case: straight across the window from where its seat is seen,
+          // out[i] = { e, x, y, k, rot, under, over, z }: piece i is e of the way (0 to 1) from its seat to the point (x, y) of the window, where it lies k px to the unit, turned by rot.
+          // under: its place is behind the case. It goes there behind the case: straight across the window from where its seat is seen,
           // at a depth that all of the case is in front of however the case is turned, so the case covers what is behind it all the way, as it does on the page.
-          float: (view, angle, open, out) => seated.forEach((s, i) => { const f = out?.[i], e = f ? part01(f.e) : 0, n = s.node; n.visible = open > .004 || e > .001; if (!n.visible) return;
-            s.seat.getWorldPosition(at); let k = s.k; n.position.copy(at); const unitAt = (z) => spot(view, 1, at.y, z).x - spot(view, 0, at.y, z).x;
-            if (e && f.under) { const a = spot(view, at.x, at.y, at.z), zb = -(bw / 2) * Math.abs(Math.sin(angle)) - bd - .05, was = k * unitAt(at.z); n.position.copy(unspot(view, a.x + (f.x - a.x) * e, a.y + (f.y - a.y) * e, zb)); k = (was + (f.k - was) * e) / unitAt(zb); }
+          // over: its place is in front of the case: on its cover (see lay() in shelf.js), or wherever a hand has laid it. A shut case lets nothing out through its lid, so it gets there in two legs:
+          // out of the case's right side, behind the case, until all of it is clear of the case (the first SIDE of the way), and from there to its place, in front of everything (see stage, which draws those last).
+          // Where it is clear is measured from the case as this frame has it, so a case that flies or follows a finger keeps its game beside it. z: which of two that lie in front is on top.
+          float: (view, angle, open, out) => seated.forEach((s, i) => { const f = out?.[i], e = f ? part01(f.e) : 0, n = s.node, u = n.userData; n.visible = open > .004 || e > .001; u.under = u.over = false; if (!n.visible) return;
+            s.seat.getWorldPosition(at); let k = s.k; n.position.copy(at); const unitAt = (z) => spot(view, 1, at.y, z).x - spot(view, 0, at.y, z).x, ease = (t) => t * t * (3 - 2 * t);
+            const a = spot(view, at.x, at.y, at.z), was = k * unitAt(at.z), behind = (x, y, t) => { const zb = -(bw / 2) * Math.abs(Math.sin(angle)) - bd - .05; n.position.copy(unspot(view, a.x + (x - a.x) * t, a.y + (y - a.y) * t, zb)); k = (was + (f.k - was) * t) / unitAt(zb); u.under = true; };
+            if (e && f.over) { const c = sides(view, angle), half = (s.card ? .303 * Math.abs(Math.cos(f.rot)) + .433 * Math.abs(Math.sin(f.rot)) : .59) * f.k, vx = c.r + 6 + half, vy = a.y - .07 * (c.b - c.t); // (vx, vy): beside the case, all of it out
+              if (e <= SIDE) behind(vx, vy, ease(e / SIDE));
+              else { const t = (e - SIDE) / (1 - SIDE), m = ease(t), x = vx + (f.x - vx) * m, y = vy + (f.y - vy) * m; n.position.copy(unspot(view, x, y, at.z)); k = f.k / unitAt(at.z); u.over = true; u.at = { x, y, r: .64 * f.k + 2, shade: part01(t / .3), z: f.z || 0 }; } }
+            else if (e && f.under) behind(f.x, f.y, e);
             else if (e) { const to = unspot(view, f.x, f.y, at.z); n.position.lerp(to, e); k += (f.k / unitAt(at.z) - k) * e; }
-            n.userData.under = !!(e && f.under); n.rotation.set(0, n.userData.under ? 0 : angle * (1 - e), 0); const turn = e ? f.rot * e : 0; if (n.userData.turn) n.userData.turn(turn); else n.rotation.z = turn; n.scale.setScalar(k); }),
+            n.rotation.set(0, u.under || u.over ? 0 : angle * (1 - e), 0); const turn = e ? f.rot * e : 0; if (u.turn) u.turn(turn); else n.rotation.z = turn; n.scale.setScalar(k); }),
           // Where the outer edge of the lid is, halfway up, for a case that faces straight ahead.
           rim: (open) => { const t = open * Math.PI / 2, deep = deepAt(open), z = -bd / 4; return { x: open * (bw + gap) / 2 - bw / 2 + bw * Math.cos(2 * t) - z * Math.sin(2 * t) - deep * Math.sin(t), y: (bh - H) / 2, z: bw * Math.sin(2 * t) + z * Math.cos(2 * t) + deep * Math.cos(t) - bd / 2 }; } };
         await breath();
@@ -951,11 +960,17 @@ export async function createBoxes(ratio = .8, view = { z: 5.75, y: .3, look: -.0
     cam.setViewOffset(view.w, view.w / ratio, -view.x, -view.y, innerWidth, innerHeight); floor.material.opacity = .45 * ground * (1 - .6 * (item.lit?.() || 0)); item.aim?.(cam);
     // What lies behind the case is drawn first and by itself, and the case over it. On the page it is a picture of its own under the case's, with no shadow of the case on it:
     // drawn together with the case here, it stood in the case's shadow, and grew lighter the moment the page's own took its place.
-    const behind = afloat ? afloat.children.filter((n) => n.visible && n.userData.under) : [];
-    if (behind.length) { const others = afloat.children.filter((n) => n.visible && !n.userData.under); for (const n of others) n.visible = false; floor.visible = false; scene.add(afloat); shoot(w, h, cam, canvas);
+    // What lies in front of the case is drawn last, each piece by itself and with the shadow it throws on whatever is under it on the page (the page's styles give `.loose canvas` the same one),
+    // so the case in the air and the page's own show the same thing, and one takes the other's place unseen.
+    const lying = afloat ? afloat.children.filter((n) => n.visible) : [], behind = lying.filter((n) => n.userData.under), over = lying.filter((n) => n.userData.over).sort((a, b) => a.userData.at.z - b.userData.at.z); for (const n of over) n.visible = false;
+    if (behind.length) { const others = lying.filter((n) => !n.userData.under && !n.userData.over); for (const n of others) n.visible = false; floor.visible = false; scene.add(afloat); shoot(w, h, cam, canvas);
       for (const n of behind) n.visible = false; for (const n of others) n.visible = true; floor.visible = true; r.autoClear = false; r.clearDepth(); }
-    scene.add(group); if (afloat) scene.add(afloat); const put = shoot(w, h, cam, canvas); r.autoClear = true; for (const n of behind) n.visible = true;
-    scene.remove(group); if (afloat) scene.remove(afloat); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix(); put();
+    scene.add(group); if (afloat) scene.add(afloat); shoot(w, h, cam, canvas)(); r.autoClear = true; scene.remove(group);
+    if (over.length) { const x = canvas.getContext('2d'); for (const n of lying) n.visible = false; floor.visible = false;
+      for (const n of over) { const p = n.userData.at, x0 = Math.max(0, Math.floor((p.x - p.r) * q)), y0 = Math.max(0, Math.floor((p.y - p.r) * q)), x1 = Math.min(w, Math.ceil((p.x + p.r) * q)), y1 = Math.min(h, Math.ceil((p.y + p.r) * q)); if (x1 <= x0 || y1 <= y0) continue;
+        n.visible = true; r.render(scene, cam); pin(); n.visible = false; x.save(); x.shadowColor = 'rgba(0,0,0,' + (.5 * p.shade).toFixed(3) + ')'; x.shadowBlur = 14 * q; x.shadowOffsetY = 10 * q; x.drawImage(r.domElement, x0, room.y - h + y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); x.restore(); }
+      floor.visible = true; }
+    for (const n of lying) n.visible = true; if (afloat) scene.remove(afloat); floor.material.opacity = .45; cam.clearViewOffset(); cam.aspect = ratio; cam.updateProjectionMatrix();
   }
   // Where the case sits inside its picture when it faces straight ahead, so a card can be exactly as big as the case.
   const frame = (f) => { const v = { x: 0, y: 0, w: 1 }, a = spot(v, -f.w / 2, f.h - H / 2, f.d / 2), b = spot(v, f.w / 2, -H / 2, f.d / 2); return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; };

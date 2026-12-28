@@ -290,9 +290,9 @@ function turner(canvas, lost) {
 }
 // Whatever changes inside, the sheet grows or shrinks to fit instead of jumping.
 function resize(box, act) { const a = box.offsetHeight; act(); const b = box.offsetHeight; if (a !== b && !calm.matches) box.animate([{ height: a + 'px' }, { height: b + 'px' }], { duration: 260, easing: EASE }); }
-// On a computer a game's lists open in a small box beside the button they were asked from, with no picture of the case in it: the case is right there on the page.
-// On a phone there is no room for that beside a button, and on any screen that is touched the box is small under a finger: there they open in a sheet, with the case on it.
-const ROOMY = matchMedia('(min-width:601px) and (hover:hover) and (pointer:fine)'), inSight = (n) => { const b = n.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; };
+// On a wide screen (a computer, a tablet, a phone that is unfolded) a game's lists open in a small box beside the button they were asked from, with no picture of the case in it: the case is right there on the page.
+// On a phone there is no room for that beside a button: there they open in a sheet, with the case on it.
+const ROOMY = matchMedia('(min-width:601px)'), inSight = (n) => { const b = n.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; };
 // The button the box opens beside: the one that was pressed, or else the game's own button on the page in front.
 const buttonFor = (id, from) => from?.isConnected && inSight(from) ? from : [...(route.game ? document.getElementById('page') : document).querySelectorAll(`[data-keep="${id}"], [data-save="${id}"]`)].find(inSight) || null;
 let popShut = {};
@@ -311,8 +311,10 @@ function popBy(box, from, done) {
   const moved = (e) => { if (e.target instanceof Node && box.contains(e.target) || typing()) return; shut(); }, sized = () => { if (innerWidth !== wide) shut(); }; // (a keyboard that comes up for a list's name moves the page, and must not close it)
   addEventListener('scroll', moved, { capture: true, passive: true }); addEventListener('resize', sized); addEventListener('hashchange', shut);
   box.addEventListener('focusout', (e) => { if (e.relatedTarget instanceof Node && !box.contains(e.relatedTarget)) shut(); });
-  box.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') popShut = { from: from.matches(':active, :hover') ? from : null, at: Date.now() }; });
-  box.addEventListener('toggle', (e) => { if (e.newState !== 'closed') return; removeEventListener('scroll', moved, { capture: true }); removeEventListener('resize', sized); removeEventListener('hashchange', shut); from.setAttribute('aria-expanded', 'false'); setTimeout(() => box.remove(), 240); done(); });
+  // A press on its own button closes it, like a press anywhere else, and must not open it again. (pressed: when that button was last pressed. A finger leaves no :hover or :active to tell by.)
+  let pressed = 0; const down = (e) => { pressed = e.target instanceof Node && from.contains(e.target) ? Date.now() : 0; }; addEventListener('pointerdown', down, true);
+  box.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') popShut = { from: Date.now() - pressed < 1500 || from.matches(':active, :hover') ? from : null, at: Date.now() }; });
+  box.addEventListener('toggle', (e) => { if (e.newState !== 'closed') return; removeEventListener('pointerdown', down, true); removeEventListener('scroll', moved, { capture: true }); removeEventListener('resize', sized); removeEventListener('hashchange', shut); from.setAttribute('aria-expanded', 'false'); setTimeout(() => box.remove(), 240); done(); });
 }
 function sheet(g, from) {
   if (document.querySelector('.ls-sheet, .ls-pop:popover-open')) return;
