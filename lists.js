@@ -290,8 +290,33 @@ function turner(canvas, lost) {
 }
 // Whatever changes inside, the sheet grows or shrinks to fit instead of jumping.
 function resize(box, act) { const a = box.offsetHeight; act(); const b = box.offsetHeight; if (a !== b && !calm.matches) box.animate([{ height: a + 'px' }, { height: b + 'px' }], { duration: 260, easing: EASE }); }
-function sheet(g) {
-  if (document.querySelector('.ls-sheet')) return;
+// On a computer a game's lists open in a small box beside the button they were asked from, with no picture of the case in it: the case is right there on the page.
+// On a phone there is no room for that beside a button, and on any screen that is touched the box is small under a finger: there they open in a sheet, with the case on it.
+const ROOMY = matchMedia('(min-width:601px) and (hover:hover) and (pointer:fine)'), inSight = (n) => { const b = n.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; };
+// The button the box opens beside: the one that was pressed, or else the game's own button on the page in front.
+const buttonFor = (id, from) => from?.isConnected && inSight(from) ? from : [...(route.game ? document.getElementById('page') : document).querySelectorAll(`[data-keep="${id}"], [data-save="${id}"]`)].find(inSight) || null;
+let popShut = {};
+// It opens under its button, or over it where there is more room, and never reaches past the window: what does not fit is scrolled inside it.
+// Whatever else is pressed closes it, and so does the page moving under it. done: called once it has closed.
+function popBy(box, from, done) {
+  box.tabIndex = -1; document.body.append(box); box.showPopover(); from.setAttribute('aria-expanded', 'true');
+  const b = from.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, below = innerHeight - 12 - (b.bottom + 8), above = b.top - 8 - 12, wide = innerWidth;
+  // Under its button, or over it where there is more room (there it stands on the button, and grows upward). One that is too tall for both goes beside the button, where the whole window's height is its own.
+  const side = h <= Math.max(below, above) ? null : b.right + 8 + w <= innerWidth - 12 ? b.right + 8 : b.left - 8 - w >= 12 ? b.left - 8 - w : null;
+  if (side !== null) { const top = Math.max(12, Math.min(b.top, innerHeight - 12 - h)); box.style.left = side + 'px'; box.style.top = top + 'px'; box.style.maxHeight = innerHeight - 12 - top + 'px'; }
+  else { box.style.left = Math.max(12, Math.min(innerWidth - w - 12, b.left)) + 'px';
+    if (h <= below || below >= above) { box.style.top = b.bottom + 8 + 'px'; box.style.maxHeight = Math.max(160, below) + 'px'; } else { box.style.bottom = innerHeight - (b.top - 8) + 'px'; box.style.maxHeight = Math.max(160, above) + 'px'; } }
+  box.querySelector('[aria-checked=true], button')?.focus({ preventScroll: true });
+  const typing = () => box.contains(document.activeElement) && document.activeElement.matches('input'), shut = () => { if (box.matches(':popover-open')) box.hidePopover(); };
+  const moved = (e) => { if (e.target instanceof Node && box.contains(e.target) || typing()) return; shut(); }, sized = () => { if (innerWidth !== wide) shut(); }; // (a keyboard that comes up for a list's name moves the page, and must not close it)
+  addEventListener('scroll', moved, { capture: true, passive: true }); addEventListener('resize', sized); addEventListener('hashchange', shut);
+  box.addEventListener('focusout', (e) => { if (e.relatedTarget instanceof Node && !box.contains(e.relatedTarget)) shut(); });
+  box.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') popShut = { from: from.matches(':active, :hover') ? from : null, at: Date.now() }; });
+  box.addEventListener('toggle', (e) => { if (e.newState !== 'closed') return; removeEventListener('scroll', moved, { capture: true }); removeEventListener('resize', sized); removeEventListener('hashchange', shut); from.setAttribute('aria-expanded', 'false'); setTimeout(() => box.remove(), 240); done(); });
+}
+function sheet(g, from) {
+  if (document.querySelector('.ls-sheet, .ls-pop:popover-open')) return;
+  const by = ROOMY.matches ? buttonFor(g.id, from) : null; if (by && by === popShut.from && Date.now() - popShut.at < 400) { popShut.from = null; return; } // (that same press has just closed it)
   const id = g.id, on = () => listsOf(id).map((l) => l.id); let kept = { lists: on(), own: lib[id] ? about(id).own : [], digital: !!lib[id]?.digital }, peek = null, recased = false, relisted = false;
   const now = () => lib[id] ? { ...about(id), lists: on() } : { ...whole(id), ...g, lists: [], own: kept.own, digital: kept.digital }, all = versions(now()), out = !g.date || left(g) > 0;
   // A game is kept while it is on a list: taken off its last one, it is let go. Saying which version you have of a game on no list puts it on the list that suits it.
@@ -306,21 +331,23 @@ function sheet(g) {
   // A console game comes on a disc or a game card unless you say yours is a download: then it is shown as the shop's download card. A game that is only on computers is always one.
   const hard = all.filter((v) => v !== 'PC'), solid = !hard.some((v) => /^Switch/.test(v)) ? ['Disc', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5'] : hard.every((v) => /^Switch/.test(v)) ? ['Game card', 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M9.500 7h5'] : ['Physical', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'];
   const format = hard.length && !onlyDownload(now()) ? el('div', { class: 'ls-pick ls-form', role: 'group', 'aria-label': 'Format' }, ...[[solid[0], solid[1], false], ['Download', 'M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14', true]].map(([name, path, d]) => el('button', { 'data-d': d ? '1' : '', onclick: () => keep({ digital: d }) }, icon(path), name))) : null;
-  const lists = el('div', { class: 'ls-lists' }), canvas = el('canvas', { 'aria-hidden': 'true' });
+  const lists = el('div', { class: 'ls-lists' });
   const listRow = (l) => row(l.id, l.name, now().lists.includes(l.id), () => { const has = on(); keep({ lists: has.includes(l.id) ? has.filter((x) => x !== l.id) : [...has, l.id] }); });
   function refresh() {
     const cur = now(); chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(cur.own.includes(b.dataset.v))));
     format?.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(!!b.dataset.d === !!cur.digital)));
     for (const l of rowsOf()) { const b = lists.querySelector(`[data-key="${l.id}"]`); if (!b) lists.append(listRow(l)); else b.setAttribute('aria-checked', String(cur.lists.includes(l.id))); }
   }
+  const which = all.length > 1 ? [el('h3', {}, out ? 'Which one do you want?' : 'Which one do you have?'), chips] : [], make = maker((made) => { resize(box, refresh); keep({ lists: [...on(), made] }); if (by && !box.contains(document.activeElement)) box.focus({ preventScroll: true }); }); // (the field for its name is gone: the keyboard stays in the box)
+  // A game that changed between case and card, or to another version, is drawn again wherever it shows. My page's lists have done so already, and so has a game's page.
+  const shown = () => { if (route.game ? recased && route.game !== id : route.list ? relisted : recased && route.view !== 'mine') draw(); };
+  let box; if (by) { box = el('div', { class: 'ls-pop', popover: 'auto', role: 'dialog', 'aria-label': 'Lists for ' + g.title }, ...which, format, which.length || format ? el('h3', {}, 'Lists') : null, lists, make); refresh(); return popBy(box, by, shown); } // (with nothing over them, the lists need no name)
+  const canvas = el('canvas', { 'aria-hidden': 'true' });
   const body = el('div', { class: 'ls-body' }, canvas, el('h2', {}, g.title), el('p', {}, nice(g, true) + (all.length === 1 ? ', ' + vName(all[0]) + ' only' : '')),
-    ...(all.length > 1 ? [el('h3', {}, out ? 'Which one do you want?' : 'Which one do you have?'), chips] : []), format, el('h3', {}, 'Lists'), lists, maker((made) => { resize(box, refresh); keep({ lists: [...on(), made] }); }),
-    el('a', { class: 'btn', href: '#/game/' + id, onclick: () => close() }, 'See the game'));
-  const box = el('dialog', { class: 'ls-sheet', 'aria-label': g.title }, el('button', { class: 'ls-x', 'aria-label': 'Close', onclick: () => close() }, icon(CROSS)), body);
+    ...which, format, el('h3', {}, 'Lists'), lists, make, el('a', { class: 'btn', href: '#/game/' + id, onclick: () => close() }, 'See the game'));
+  box = el('dialog', { class: 'ls-sheet', 'aria-label': g.title }, el('button', { class: 'ls-x', 'aria-label': 'Close', onclick: () => close() }, icon(CROSS)), body);
   let closing = false;
-  const close = () => { if (closing) return; closing = true; box.classList.remove('on'); setTimeout(() => { box.close(); box.remove(); peek?.end(); peek = null; }, calm.matches ? 0 : 280);
-    // A game that changed between case and card, or to another version, is drawn again wherever it shows. My page's lists have done so already, and so has a game's page.
-    if (route.game ? recased && route.game !== id : route.list ? relisted : recased && route.view !== 'mine') draw(); };
+  const close = () => { if (closing) return; closing = true; box.classList.remove('on'); setTimeout(() => { box.close(); box.remove(); peek?.end(); peek = null; }, calm.matches ? 0 : 280); shown(); };
   box.oncancel = (e) => { e.preventDefault(); close(); }; box.onclick = (e) => { if (e.target === box) close(); }; addEventListener('hashchange', close, { once: true });
   refresh(); document.body.append(box); box.showModal(); box.offsetHeight; box.classList.add('on');
   peek = turner(canvas, () => { if (canvas.isConnected) resize(box, () => canvas.remove()); }); peek.show(now());
