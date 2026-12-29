@@ -217,7 +217,7 @@ let made = null;
 function update() {
   if (!raw) return;
   // The same game as on the other pages where it is listed today, and otherwise as it was when you saved it.
-  const here = root.isConnected, live = new Map([...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
+  const here = root.isConnected, live = new Map([...data.added, ...data.leaving, ...data.movers, ...data.recent, ...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
   const every = data.saved.map((g) => ({ ...(live.get(g.id) || g), lists: listsOf(g.id).map((l) => l.id), own: (lib[g.id]?.own || []).filter((x) => K[x]) })).sort(byDate), want = rowsOf();
   drawTabs(every); const all = only ? every.filter((g) => under(g).includes(only)) : every;
   for (const [id, r] of rows) if (!want.some((l) => l.id === id)) { rows.delete(id); r.shelf.end(); if (open.delete(id)) keepOpen(); if (here) exit(r.node); else r.node.remove(); }

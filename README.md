@@ -12,7 +12,7 @@ The Steam store and Game Pass feeds are not officially documented for outside us
 
 - **Game pages:** descriptions, trailers and screenshots come from Steam, or from Microsoft for games only found on Game Pass.
 - **Logos** (`public/logos.svg`): Simple Icons, plus the Switch 2 logo from Wikimedia Commons. All white, sized to look equal. Services are text chips on the cover.
-- **Released in the last …:** the most awaited games of the past 2 weeks, 1, 3 or 6 months, or year. The choice is remembered in the browser.
+- **Home page rows**, one question each: Your next releases (what you saved or gave hype to), Out this week, Most hyped, Trending now (new releases people are watching and looking up, from IGDB, and the games that climbed Steam's weekly most played and best seller charts), New and well reviewed (Steam's review shares, else IGDB's critics; its page has a time range, remembered in the browser), Recommended for you (the games IGDB calls similar to the ones you saved; needs the search catalog, `node build-catalog.js`), On sale, and New on Game Pass.
 - **My page:** your saved and hidden games, and a shelf with your consoles and subscriptions, saved in `data/setup.json`.
 - **Hype:** hold the cover of a game that is not out yet, then tap or hold for more, up to 10 per person. Counts start from IGDB's followers. Games are ranked only against others out the same week, and by genre on their own page. Without an account, what you give stays in your browser; signed in, it joins the shared total (needs the current `firestore.rules`).
 - **Options menu (the three dots on a game):** save it, hide it, or open its page in the stores that sell it. Hidden games are left out of every list and kept under Hidden in My page.

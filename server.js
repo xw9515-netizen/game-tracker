@@ -35,34 +35,53 @@ async function steamSearch(params, count) {
 async function steamDetails(ids) {
   const out = {};
   for (let i = 0; i < ids.length; i += 50) {
-    const q = { ids: ids.slice(i, i + 50).map((appid) => ({ appid })), context: { language: 'english', country_code: 'US' }, data_request: { include_assets: true, include_release: true, include_platforms: true } };
+    const q = { ids: ids.slice(i, i + 50).map((appid) => ({ appid })), context: { language: 'english', country_code: 'US' }, data_request: { include_assets: true, include_release: true, include_platforms: true, include_reviews: true } };
     const j = await getJSON('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify(q)));
     for (const it of j.response.store_items || []) out[it.appid] = it;
   }
   return out;
 }
 const FULL_DATE = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/;
+// What players on Steam say of a game: the share of its reviews that recommend it, once there are enough of them to mean something.
+const steamReview = (d) => { const r = d?.reviews?.summary_filtered; return r?.review_count >= 20 ? { review: { by: 'Steam', pct: r.percent_positive, n: r.review_count } } : {}; };
 function steamGame(row, d) {
   const a = d?.assets, art = (f) => (a && f ? 'https://shared.akamai.steamstatic.com/store_item_assets/' + a.asset_url_format.replace('${FILENAME}', f) : null);
   return { id: 's' + row.appid, appid: row.appid, title: row.title,
     date: FULL_DATE.test(row.dateText) ? new Date(row.dateText + ' UTC').toISOString().slice(0, 10) : null, dateText: row.dateText || 'To be announced',
     poster: art(a?.library_capsule_2x || a?.library_capsule), hero: art(a?.library_hero || a?.main_capsule_2x || a?.main_capsule), wide: art(a?.header),
-    platforms: [d?.platforms?.windows !== false && 'PC', d?.platforms?.mac && 'Mac', d?.platforms?.steamos_linux && 'Linux'].filter(Boolean), price: row.off ? null : row.now, off: row.off, was: row.was, now: row.now, url: `https://store.steampowered.com/app/${row.appid}/` };
+    platforms: [d?.platforms?.windows !== false && 'PC', d?.platforms?.mac && 'Mac', d?.platforms?.steamos_linux && 'Linux'].filter(Boolean), price: row.off ? null : row.now, off: row.off, was: row.was, now: row.now, url: `https://store.steampowered.com/app/${row.appid}/`, ...steamReview(d) };
 }
-
+/* ---------- Steam's weekly charts: what moved ---------- */
+// Trending now wants movement, not size: the same few games are played the most every week, and that says nothing new. Steam keeps two weekly charts that each give
+// a game's place the week before: the most played games and the best sellers. A game is moving when it stands clearly higher than a week ago (a fifth or more, and
+// at least three places), or was not on the chart then. The climb is the ratio of the two places, so 21 to 16 near the top weighs about what 120 to 92 does lower down.
+// Only games that are out count: a pre-order belongs with the games on the way. And a climb up the best sellers only counts at full price: a discount sells a game
+// by itself, in a big sale nearly every old favourite climbs, and On sale has those. More people playing counts either way.
+async function steamMovers() {
+  const q = { country_code: 'US', context: { language: 'english', country_code: 'US' }, page_start: 0, page_count: 100 }, was = (r, off) => (r.last_week_rank > 0 ? r.last_week_rank : off), by = new Map();
+  const [played, sold] = await Promise.all([getJSON('https://api.steampowered.com/ISteamChartsService/GetMostPlayedGames/v1/'), getJSON('https://api.steampowered.com/IStoreTopSellersService/GetWeeklyTopSellers/v1/?country_code=US&input_json=' + encodeURIComponent(JSON.stringify(q)))]);
+  for (const r of played.response?.ranks || []) { const last = was(r, 150), gain = Math.log(last / r.rank); if (gain >= .2 && last - r.rank >= 3) by.set(r.appid, { appid: r.appid, players: Math.min(1, gain) }); }
+  for (const r of sold.response?.ranks || []) { const last = was(r, 200), gain = Math.log(last / r.rank) / 2; if (r.item?.type === 0 && gain >= .25 && last - r.rank >= 5) by.set(r.appid, { ...by.get(r.appid), appid: r.appid, sales: Math.min(1, gain), first: !!r.first_top100 }); }
+  const d = await steamDetails([...by.keys()]), now = Date.now() / 1000, day = (secs) => new Date(secs * 1000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+  return [...by.values()].map((m) => (d[m.appid]?.best_purchase_option?.discount_pct > 0 ? { ...m, sales: 0 } : m))
+    .filter((m) => (m.players || m.sales) && d[m.appid]?.type === 0 && d[m.appid].release?.steam_release_date <= now && !d[m.appid].release.is_coming_soon)
+    .map((m) => ({ ...m, score: (m.players || 0) + .6 * (m.sales || 0), game: steamGame({ appid: m.appid, title: text(d[m.appid].name || ''), dateText: day(d[m.appid].release.steam_release_date), off: 0, was: null, now: null }, d[m.appid]) }))
+    .sort((a, b) => b.score - a.score);
+}
 /* ---------- Game Pass ---------- */
-const SIGL = { all: 'fdd9e2a7-0fee-49f6-ad69-4354098401ff', soon: '095bda36-f5cd-43f2-9ee1-0a72f371fb96' };
+const SIGL = { all: 'fdd9e2a7-0fee-49f6-ad69-4354098401ff', soon: '095bda36-f5cd-43f2-9ee1-0a72f371fb96', added: 'f13cf6b4-57e6-4459-89df-6aec18cf0538', leaving: '393f05bf-e596-4ef6-9487-6d4fa0eab987' };
 async function gamePass(list) {
   const ids = (await getJSON(`https://catalog.gamepass.com/sigls/v2?id=${SIGL[list]}&language=en-us&market=US`)).map((x) => x.id).filter(Boolean);
   const out = [];
   for (let i = 0; i < ids.length; i += 100) {
     const j = await getJSON(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids.slice(i, i + 100).join(',')}&market=US&languages=en-us`);
     for (const p of j.Products || []) {
+      if (p.ProductType !== 'Game') continue; // an add-on or a season pass is not a game
       const l = p.LocalizedProperties[0], when = p.MarketProperties[0]?.OriginalReleaseDate || '';
       const img = (...kinds) => { for (const k of kinds) { const f = l.Images.find((x) => x.ImagePurpose === k); if (f) return 'https:' + f.Uri.replace(/^https?:/, ''); } return null; };
       const day = when.slice(0, 10), today = new Date().toISOString().slice(0, 10);
       const real = list === 'soon' ? day >= today && day < '2100' : day < '2100'; // Microsoft uses year 9998 or a past day for "no date yet"
-      out.push({ id: 'x' + p.ProductId, title: text(l.ProductTitle).replace(/[™®]/g, ''), date: real ? day : null, dateText: real ? '' : 'Date to be announced',
+      out.push({ id: 'x' + p.ProductId, title: text(l.ProductTitle).replace(/[™®]/g, '').replace(/\s*\(Game Preview\)$/i, ''), date: real ? day : null, dateText: real ? '' : 'Date to be announced',
         poster: img('Poster') && img('Poster') + '?w=600', hero: img('SuperHeroArt', 'TitledHeroArt') && img('SuperHeroArt', 'TitledHeroArt') + '?w=1920', wide: null,
         platforms: ['Xbox'], esrb: esrbOf((p.MarketProperties[0]?.ContentRatings || []).filter((c) => c.RatingSystem === 'ESRB').map((c) => c.RatingId)), gamePass: true, url: `https://www.xbox.com/en-US/games/store/game/${p.ProductId}` });
     }
@@ -106,6 +125,8 @@ const igdbArt = (x, size) => (x?.image_id ? `https://images.igdb.com/igdb/image/
 // The wide picture that lies behind a game's page and runs down the spine of its case. IGDB files logos, covers and icons under artworks too, so the kind is looked at:
 // key art without lettering first (2), then other artwork (1, and any without a kind), concept art (4) and old artwork (15), then a screenshot, and key art with the title on it (3) last.
 const keyArt = (g) => { const a = g.artworks || [], of = (t) => a.find((x) => (x.artwork_type || 1) === t); return [2, 1, 4, 15].map(of).find(Boolean) || g.screenshots?.[0] || of(3) || null; };
+// A game no shop counts reviews for can still have them on IGDB: the critics' average first, then its own members'.
+const igdbReview = (g) => (g.aggregated_rating_count >= 3 ? { review: { by: 'critics', pct: Math.round(g.aggregated_rating), n: g.aggregated_rating_count } } : g.rating_count >= 20 ? { review: { by: 'IGDB', pct: Math.round(g.rating), n: g.rating_count } } : {});
 function igdbGame(g) {
   const today = new Date().toISOString().slice(0, 10), console_ = (d) => ['PlayStation', 'Switch', 'Switch 2'].includes(PLAT[d.platform]);
   const near = (g.release_dates || []).filter(console_), us = near.filter((d) => ['north_america', 'worldwide'].includes(d.release_region?.region)), pool = us.length ? us : near;
@@ -113,7 +134,7 @@ function igdbGame(g) {
   const date = exact.find((d) => d >= today) || null, loose = pool.find((d) => d.human && !/^[A-Z][a-z]{2} \d{1,2},/.test(d.human));
   return { id: 'i' + g.id, title: g.name, date, dateText: date ? '' : !loose || loose.human === 'TBD' ? 'To be announced' : loose.human,
     poster: igdbArt(g.cover, 'cover_big_2x'), hero: igdbArt(keyArt(g), '1080p'), wide: igdbArt(g.screenshots?.[0], 'screenshot_big'),
-    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), hypes: g.hypes || 0, rated: g.total_rating_count || 0, genres: (g.genres || []).map((x) => x.name), esrb: igdbRating(g), url: g.url };
+    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), hypes: g.hypes || 0, rated: g.total_rating_count || 0, genres: (g.genres || []).map((x) => x.name), esrb: igdbRating(g), url: g.url, ...igdbReview(g) };
 }
 async function igdbSoon() {
   if (!igdbReady()) return [];
@@ -145,25 +166,42 @@ async function igdbTrending(now, fields, only) {
     const parts = types.filter((t) => rank[t].has(g.id) && (near(g) || LIVE.includes(+t))), sum = parts.reduce((s, t) => s + SIGNAL[t] / (12 + rank[t].get(g.id)), 0);
     const norm = types.filter((t) => rank[t].size && (fits(g, t) || parts.includes(t))).reduce((s, t) => s + SIGNAL[t], 0) || 1, d = g.first_release_date ? (g.first_release_date - now) / day : null;
     const heat = d == null ? .75 : d <= 0 ? (d > -30 ? 1 : 1 - .4 * (-d - 30) / 90) : d <= 14 ? 1 : d <= 60 ? 1 - .3 * (d - 14) / 46 : .6, strong = parts.filter((t) => rank[t].get(g.id) <= 40).length;
-    return { g, score: sum / norm * heat, ok: strong >= 2 || (strong === 1 && ((g.hypes || 0) >= 15 || (g.total_rating_count || 0) >= 20)) };
-  }).filter((r) => r.ok).sort((a, b) => b.score - a.score).slice(0, 30).map((r) => r.g);
+    const lead = +[...parts].sort((a, b) => SIGNAL[b] / (12 + rank[b].get(g.id)) - SIGNAL[a] / (12 + rank[a].get(g.id)))[0] || 0; // the list that speaks loudest for it
+    return { g: { ...g, lead }, score: sum / norm * heat, ok: strong >= 2 || (strong === 1 && ((g.hypes || 0) >= 15 || (g.total_rating_count || 0) >= 20)) };
+  }).filter((r) => r.ok).sort((a, b) => b.score - a.score).slice(0, 80).map((r) => r.g);
 }
-// Popular: most marked as being played. Released: the last 60 days.
+// Popular: most marked as being played. Released: the last 60 days. Rising: the games of the trending blend that are already out.
 // Recent: the past year, the most followed games first. Asked for in steps, so a short range has enough games too.
 async function igdbCharts() {
-  if (!igdbReady()) return { trending: [], popular: [], released: [], recent: [] };
-  const now = Math.floor(Date.now() / 1000), day = 86400, fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,artworks.artwork_type,screenshots.image_id,first_release_date,hypes,total_rating_count,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
+  if (!igdbReady()) return { trending: [], rising: [], popular: [], released: [], recent: [] };
+  const now = Math.floor(Date.now() / 1000), day = 86400, fields = 'fields ' + RATED + ',name,url,platforms,cover.image_id,artworks.image_id,artworks.artwork_type,screenshots.image_id,first_release_date,hypes,total_rating_count,aggregated_rating,aggregated_rating_count,rating,rating_count,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
   const only = 'cover != null & version_parent = null & (themes = null | themes != (42)) & platforms = (6,14,3,48,167,49,169,130,508)';
   const ranked = async (type, extra) => { const top = await igdb('popularity_primitives', `fields game_id,value; where popularity_type = ${type}; sort value desc; limit 400;`), ids = [...new Set(top.map((x) => x.game_id))]; if (!ids.length) return []; const l = await igdb('games', `${fields} where id = (${ids.join(',')}) & ${only}${extra}; limit 400;`); return l.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).slice(0, 40); };
-  const tidy = (g) => { const x = igdbGame(g), first = g.first_release_date; return first && first <= now ? { ...x, date: new Date(first * 1000).toISOString().slice(0, 10), dateText: '' } : x; };
-  let trending = await igdbTrending(now, fields, only).catch((e) => { console.error('Trending blend failed: ' + e.message); return []; });
-  if (trending.length < 8) trending = await ranked(1, ` & (first_release_date > ${now - 180 * day} | (first_release_date = null & hypes > 40)) & hypes > 8`); // not enough to go on: the most looked up on IGDB, as before
+  const tidy = (g) => { const x = { ...igdbGame(g), ...(g.lead ? { lead: g.lead } : {}) }, first = g.first_release_date; return first && first <= now ? { ...x, date: new Date(first * 1000).toISOString().slice(0, 10), dateText: '' } : x; };
+  let blend = await igdbTrending(now, fields, only).catch((e) => { console.error('Trending blend failed: ' + e.message); return []; });
+  if (blend.length < 8) blend = await ranked(1, ` & (first_release_date > ${now - 180 * day} | (first_release_date = null & hypes > 40)) & hypes > 8`); // not enough to go on: the most looked up on IGDB, as before
+  const trending = blend.slice(0, 30), rising = blend.filter((g) => g.first_release_date && g.first_release_date <= now).slice(0, 24);
   const popular = await ranked(3, ` & first_release_date <= ${now}`);
   const released = await igdb('games', `${fields} where ${only} & first_release_date > ${now - 60 * day} & first_release_date <= ${now} & hypes > 5; sort hypes desc; limit 60;`);
   const recent = [], steps = [0, 14, 31, 92, 183, 365];
   for (let i = 1; i < steps.length; i++) recent.push(...await igdb('games', `${fields} where ${only} & first_release_date > ${now - steps[i] * day} & first_release_date <= ${now - steps[i - 1] * day} & hypes > 3; sort hypes desc; limit 40;`));
   recent.sort((a, b) => (b.hypes || 0) - (a.hypes || 0));
-  return { trending: trending.map(tidy), popular: popular.map(tidy), recent: recent.map(tidy), released: released.map(tidy).sort((a, b) => b.date.localeCompare(a.date)) };
+  return { trending: trending.map(tidy), rising: rising.map(tidy), popular: popular.map(tidy), recent: recent.map(tidy), released: released.map(tidy).sort((a, b) => b.date.localeCompare(a.date)) };
+}
+// Microsoft's shop knows a Game Pass game's name, date and box art, and nothing else. IGDB knows the rest (every console it is on, its genres, how many follow it),
+// so each is looked up there: by its Microsoft product number where IGDB has it, else by its exact name among the games IGDB lists for Xbox or PC.
+// Of several games with one name, the one that came out closest to Microsoft's date is taken.
+async function igdbForPass(list) {
+  if (!igdbReady() || !list.length) return {};
+  const now = Math.floor(Date.now() / 1000), fields = 'fields ' + RATED + ',name,url,platforms,genres.name,cover.image_id,artworks.image_id,artworks.artwork_type,screenshots.image_id,first_release_date,hypes,total_rating_count,aggregated_rating,aggregated_rating_count,rating,rating_count,release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region;';
+  const tidy = (g) => { const x = igdbGame(g), first = g.first_release_date; return first && first <= now ? { ...x, date: new Date(first * 1000).toISOString().slice(0, 10), dateText: '' } : x; };
+  const ext = await igdb('external_games', `fields game,uid; where external_game_source = (11,54) & uid = (${list.map((g) => `"${g.id.slice(1).replace(/[^\w]/g, '')}"`).join(',')}); limit 500;`), gameOf = new Map(ext.map((r) => [r.uid, r.game])), out = {};
+  const known = gameOf.size ? await igdb('games', `${fields} where id = (${[...new Set(gameOf.values())].join(',')}); limit 500;`) : [];
+  for (const g of list) { const x = known.find((k) => k.id === gameOf.get(g.id.slice(1))); if (x?.cover) out[g.id] = tidy(x); }
+  const rest = list.filter((g) => !out[g.id] && g.title), named = rest.length ? await igdb('games', `${fields} where (${rest.map((g) => `name ~ "${g.title.replace(/["\\]/g, '')}"`).join(' | ')}) & platforms = (6,49,169) & cover != null & version_parent = null; limit 500;`) : [];
+  for (const g of rest) { const want = g.date ? Date.parse(g.date) / 1000 : null, far = (x) => (want && x.first_release_date ? Math.abs(x.first_release_date - want) : 4e9 - (x.total_rating_count || 0));
+    const x = named.filter((k) => key(k.name) === key(g.title)).sort((a, b) => far(a) - far(b))[0]; if (x) out[g.id] = tidy(x); }
+  return out;
 }
 async function igdbPlatforms(appids) {
   if (!igdbReady() || !appids.length) return {};
@@ -385,7 +423,7 @@ async function detailOf(id) {
 async function allData() {
   const problems = [];
   const safe = (name, p, empty) => p.catch((e) => { console.error(name, e.message); problems.push(name); return empty; });
-  const [soon, sale, gpSoon, gpAll, owned, igdbList, plusList, charts] = await Promise.all([
+  const [soon, sale, gpSoon, gpAll, owned, igdbList, plusList, charts, gpNew, gpOut, moved] = await Promise.all([
     safe('Steam upcoming games', cached('soon', 6 * HOUR, async () => { const r = await steamSearch('filter=popularwishlist', 100), d = await steamDetails(r.map((x) => x.appid)); return r.map((x, i) => ({ ...steamGame(x, d[x.appid]), rank: i })); }), []),
     safe('Steam sales', cached('sale', HOUR, async () => { const r = (await steamSearch('specials=1&filter=topsellers', 50)).filter((x) => x.off), d = await steamDetails(r.map((x) => x.appid)); return r.map((x) => steamGame(x, d[x.appid])); }), []),
     safe('Upcoming Game Pass games', cached('gpSoon', 6 * HOUR, () => gamePass('soon')), []),
@@ -393,20 +431,38 @@ async function allData() {
     safe('Your Steam library', cached('owned', HOUR, ownedGames), { connected: false, games: [], failed: true }),
     safe('PlayStation and Switch games from IGDB', cached('igdb', 6 * HOUR, igdbSoon), []),
     safe('PS Plus games', cached('psplus', 24 * HOUR, psPlus), []),
-    safe('Trending and popular games from IGDB', cached('charts3', 6 * HOUR, igdbCharts), { trending: [], popular: [], released: [], recent: [] }),
+    safe('Trending and popular games from IGDB', cached('charts4', 6 * HOUR, igdbCharts), { trending: [], rising: [], popular: [], released: [], recent: [] }),
+    safe('New Game Pass games', cached('gpNew', 6 * HOUR, () => gamePass('added')), []),
+    safe('Games leaving Game Pass', cached('gpOut', 6 * HOUR, () => gamePass('leaving')), []),
+    safe('Steam charts', cached('moved', 3 * HOUR, steamMovers), []),
   ]);
-  const appids = [...new Set([...soon, ...sale].map((g) => g.appid))].sort((a, b) => a - b);
+  const appids = [...new Set([...soon, ...sale, ...moved].map((g) => g.appid))].sort((a, b) => a - b), passes = [...new Map([...gpNew, ...gpOut].map((g) => [g.id, g])).values()];
+  const passInfo = problems.some((p) => p.includes('IGDB')) ? {} : await safe('Game Pass games on IGDB', cached('gpInfo:' + passes.map((g) => g.id).sort().join(), 24 * HOUR, () => igdbForPass(passes)), {});
   const extra = problems.some((p) => p.includes('IGDB')) ? {} : await safe('Extra platforms from IGDB', cached('plat:' + appids.join(), 24 * HOUR, () => igdbPlatforms(appids)), {});
   const pass = new Set(gpAll.map((g) => key(g.title))), coming = new Map(gpSoon.map((g) => [key(g.title), g])), mine = new Set(owned.ids || []);
   const onIgdb = new Map(igdbList.map((g) => [key(g.title), g]));
   const plus = new Set(plusList.map(key));
-  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, hypes: Math.max(g.hypes || 0, extra[g.appid]?.hypes || 0, onIgdb.get(k)?.hypes || 0), rated: Math.max(g.rated || 0, extra[g.appid]?.rated || 0), genres: [g.genres, extra[g.appid]?.genres, onIgdb.get(k)?.genres].find((l) => l?.length) || [], ps: psAll(g.ps, extra[g.appid]?.ps, onIgdb.get(k)?.ps), services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
+  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, hypes: Math.max(g.hypes || 0, extra[g.appid]?.hypes || 0, onIgdb.get(k)?.hypes || 0), rated: Math.max(g.rated || 0, extra[g.appid]?.rated || 0), genres: [g.genres, extra[g.appid]?.genres, onIgdb.get(k)?.genres].find((l) => l?.length) || [], ps: psAll(g.ps, extra[g.appid]?.ps, onIgdb.get(k)?.ps), services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid), gid: extra[g.appid]?.gid || (g.id[0] === 'i' ? +g.id.slice(1) : onIgdb.get(k)?.id ? +onIgdb.get(k).id.slice(1) : undefined) }; };
   const steamSoon = soon.map(mark), have = new Map(steamSoon.map((g) => [key(g.title), g]));
   const gpOnly = gpSoon.filter((g) => !have.has(key(g.title))).map(mark), known = new Set([...have.keys(), ...gpOnly.map((g) => key(g.title))]);
   const upcoming = [...steamSoon, ...gpOnly, ...igdbList.filter((g) => !known.has(key(g.title)) && known.add(key(g.title))).map(mark)].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   // Use the version we already have when there is one, so a game keeps its price and one bookmark.
   const listed = new Map([...sale.map(mark), ...upcoming].map((g) => [key(g.title), g])), chart = (l) => l.map((g) => { const x = listed.get(key(g.title)); return x ? { ...x, date: x.date || g.date, rated: Math.max(x.rated || 0, g.rated || 0) } : mark(g); });
-  const lists = { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), recent: chart(charts.recent), sale: sale.map(mark), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')) };
+  // A game that comes from a chart or from Game Pass and is already on a list keeps that version, so it stays one game with one bookmark: the one with a price
+  // first, then IGDB's from the charts, then Steam's from this week's movers.
+  const twin = new Map([...charts.recent, ...charts.released, ...charts.popular, ...charts.trending].map((g) => [key(g.title), g])), steamBy = new Map(moved.map((m) => [key(m.game.title), m.game]));
+  const same = (title) => { const k = key(title); return listed.get(k) || (twin.has(k) ? chart([twin.get(k)])[0] : steamBy.has(k) ? mark(steamBy.get(k)) : null); };
+  // Trending now: the new releases people are watching and looking up (IGDB's blend, the ones that are out) and the games that moved on Steam's weekly charts, turn about.
+  // Each says in a word or two why it is there.
+  const LEAD = { 34: 'Big on Twitch', 9: 'Top seller', 5: 'Many players', 3: 'Many players', 1: 'Looked up a lot', 2: 'Looked up a lot', 10: 'Looked up a lot' }, lately = Date.now() - 45 * 864e5;
+  const steamUp = moved.slice(0, 24).map((m) => ({ ...(same(m.game.title) || mark(m.game)), why: (m.players || 0) >= .6 * (m.sales || 0) ? 'More players' : m.first ? 'New best seller' : 'Selling fast' }));
+  const newUp = (charts.rising || []).map((g) => ({ ...chart([g])[0], why: Date.parse(g.date) > lately ? 'New release' : LEAD[g.lead] || 'Looked up a lot' })), movers = [];
+  for (let i = 0; i < Math.max(newUp.length, steamUp.length); i++) for (const g of [newUp[i], steamUp[i]]) if (g && !movers.some((x) => x.id === g.id || key(x.title) === key(g.title))) movers.push(g);
+  // Game Pass, just added and leaving soon: the version a list already has, else IGDB's (see igdbForPass), else Microsoft's own.
+  const onPass = (g) => ({ ...g, gamePass: true, services: [...new Set(['Game Pass', ...(g.services || [])])] });
+  const passOne = (g) => { const x = passInfo[g.id]; return onPass(same(g.title) || (x && (same(x.title) || mark({ ...x, platforms: plats(x.platforms, ['Xbox']) }))) || mark(g)); };
+  const lists = { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), recent: chart(charts.recent), sale: sale.map(mark), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')),
+    movers: movers.slice(0, 30), added: gpNew.map(passOne), leaving: gpOut.map((g) => ({ ...passOne(g), leaving: true })) };
   const ids = [...new Set(Object.values(lists).flat().map((g) => g.id))].sort();
   const shops = await safe('Store links from IGDB', cached('shops:' + ids.join(), 24 * HOUR, () => shopLinks(ids)), {});
   shopsNow = shops;
@@ -418,13 +474,15 @@ async function allData() {
   const named = everyone.map((g) => ({ id: g.id, slug: slugOf(g), appid: appOf(g) })).filter((x) => x.slug || x.appid);
   const read = readers(named);
   const start = starts(upcoming, everyone, (g) => ({ steam: onSteam[appOf(g)] || 0, wiki: read[g.id] || 0, follows: Math.max(g.hypes || 0, asFollows(g.rated)) })), from = (g) => { const b = start.out.get(g.id); return b ? { crowd: b.n, by: b.by } : {}; };
-  for (const k in lists) lists[k] = lists[k].map(({ rated, ...g }) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || own[g.id] || null, ...from(g) }));
+  // What players say. Steam's own games carry it already; one listed from IGDB or Game Pass is looked up by its Steam number, and keeps the critics' figure when Steam has none.
+  const unread = [...new Set(everyone.filter((g) => !g.appid && appOf(g)).map(appOf))].sort((a, b) => a - b), said = unread.length ? await safe('Steam reviews', cached('reviews:' + unread.join(), 12 * HOUR, () => steamDetails(unread)), {}) : {};
+  for (const k in lists) lists[k] = lists[k].map(({ rated, lead, ...g }) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || own[g.id] || null, ...(g.appid ? {} : steamReview(said[appOf(g)])), ...from(g) }));
   return { ...lists, lift: start.lift, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
 }
 
 const readLib = () => { try { return JSON.parse(fs.readFileSync(LIB, 'utf8')); } catch { return {}; } };
 const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'crowd', 'by', 'base', 'wished']; // crowd: where a game's hype starts, and `by` the counts it came from, kept for a game that is on no list. base and wished: the same from before 28 December 2026, on a smaller scale
+const FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'crowd', 'by', 'base', 'wished', 'gid']; // crowd: where a game's hype starts, and `by` the counts it came from, kept for a game that is on no list. base and wished: the same from before 28 December 2026, on a smaller scale
 // Which lists a game is on, which versions of it you have, and whether yours is a download.
 const OWN = ['PS5', 'PS4', 'Xbox', 'Switch 2', 'Switch', 'PC'], tidy = (g) => ({ ...g, lists: Array.isArray(g.lists) ? g.lists.filter((x) => /^[a-z0-9]{4,12}$/.test(x)).slice(0, 30) : null, own: Array.isArray(g.own) ? OWN.filter((x) => g.own.includes(x)) : null, digital: g.digital === true ? true : null });
 const SETUP = path.join(DIR, 'data', 'setup.json'), SERVICES = ['Game Pass', 'PS Plus'];

@@ -3,7 +3,7 @@
 //   index.json     when it was built, how many games and how many find files there are
 //   find/<k>.json  the search index, 10,000 games a file, the best known first: [id, title, date, platform bits, cover, hero, other names, hype, ESRB rating, subscription bits, logo]
 //                  (what a card and its case show, so a result needs no second file; a row stops at its last value that is not empty)
-//   more/<n>.json  all that a game's page needs, for the games whose id is n * 128 up to n * 128 + 127
+//   more/<n>.json  all that a game's page needs, for the games whose id is n * 128 up to n * 128 + 127, and the games it is like (sm), which Recommended for you reads
 const fs = require('fs'), path = require('path'), S = require('./server.js');
 const OUT = path.join(__dirname, 'data', 'catalog'), TMP = OUT + '.tmp', OLD = OUT + '.old', PER = 10000, SHARD = 128, gone = (dir) => fs.rmSync(dir, { recursive: true, force: true });
 
@@ -15,7 +15,7 @@ const RULE = 'platforms = (6,14,3,48,167,49,169,130,508) & cover != null & versi
 // Everything is asked for in one go, so the site's own readers (keyArt, shopsOf, wideLogo, igdbRating) can be handed each row as it comes.
 const FIELDS = 'name,url,hypes,total_rating_count,first_release_date,game_type,genres.name,platforms,cover.image_id,artworks.image_id,artworks.artwork_type,artworks.width,artworks.height,screenshots.image_id,'
   + 'release_dates.date,release_dates.human,release_dates.platform,release_dates.release_region.region,' + S.RATED + ',summary,game_modes.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,'
-  + 'videos.video_id,websites.url,websites.type,external_games.url,external_games.external_game_source,alternative_names.name';
+  + 'videos.video_id,websites.url,websites.type,external_games.url,external_games.external_game_source,alternative_names.name,similar_games';
 // One bit a platform, so a search row carries them all in one number. PS4 and PS5 are kept apart, because the setup asks which of the two you play on.
 const BIT = { 6: 1, 14: 2, 3: 4, 49: 8, 169: 8, 48: 16, 167: 32, 130: 64, 508: 128 }, SV = { 'Game Pass': 1, 'PS Plus': 2 };
 // IGDB's summaries carry a few stray characters: quotes and dashes left in an old Windows encoding, tabs, and marks that cannot be seen.
@@ -67,7 +67,7 @@ async function page(after) {
 
 (async () => {
   if (!S.igdbReady()) throw new Error('the IGDB keys are missing from .env (see "Connect PlayStation and Switch games" in README.md)');
-  const began = Date.now(), today = new Date().toISOString().slice(0, 10), games = [], shards = {}, missing = [];
+  const began = Date.now(), today = new Date().toISOString().slice(0, 10), games = [], shards = {}, missing = [], alike = new Map();
   // Subscriptions are matched on the title, as the lists on the site are. Without one of them the catalog is still worth having, so it is only reported.
   const titles = async (name, load) => { try { return new Set((await load()).map(S.key).filter(Boolean)); } catch { missing.push(name); return new Set(); } };
   const pass = await titles('Game Pass', async () => (await S.gamePass('all')).map((g) => g.title)), plus = await titles('PS Plus', S.psPlus);
@@ -78,11 +78,15 @@ async function page(after) {
       const more = record(g, today, pass, plus);
       games.push({ id: g.id, score: 3 * (g.total_rating_count || 0) + 2 * (g.hypes || 0), more, names: otherNames(g) });
       (shards[Math.floor(g.id / SHARD)] ||= {})[g.id] = more; // whole-number keys come out in rising order by themselves
+      if (g.similar_games?.length) alike.set(g.id, g.similar_games);
     }
     after = rows.at(-1).id;
     if (n % 10 === 0) console.log(`page ${n}: ${games.length} games so far`);
   }
   if (!games.length) throw new Error('IGDB sent no games');
+  // What a game is like: IGDB's own list of similar games, kept to the ones in this catalog that are out, so a recommendation never names a game the site cannot show.
+  const isOut = new Map(games.map((x) => [x.id, /^\d{4}-\d\d-\d\d$/.test(x.more.d || '') && x.more.d <= today]));
+  for (const x of games) { const sm = (alike.get(x.id) || []).filter((id) => isOut.get(id)).slice(0, 10); if (sm.length) x.more.sm = sm; }
   // The best known first, so the first file alone answers most searches: every rating counts for three, every person waiting for it for two.
   games.sort((a, b) => b.score - a.score || a.id - b.id);
 
@@ -103,6 +107,6 @@ async function page(after) {
     `  games       ${games.length}`,
     `  find files  ${parts}, ${size.find} bytes`,
     `  more files  ${Object.keys(shards).length}, ${size.more} bytes, the largest ${big[0]} with ${big[1]} bytes`,
-    `  games with  a hero ${have('h')}, a logo ${have('l')}, an about ${have('a')}, shops ${have('s')}, an ESRB rating ${have('e')}, a date ${have('d')}`,
+    `  games with  a hero ${have('h')}, a logo ${have('l')}, an about ${have('a')}, shops ${have('s')}, an ESRB rating ${have('e')}, a date ${have('d')}, similar games ${have('sm')}`,
     `  services    ${['Game Pass', 'PS Plus'].map((s) => (missing.includes(s) ? `${s}: the list could not be fetched, so no game is marked` : `${s} ${on(s)}`)).join(', ')}`].join('\n'));
 })().catch((e) => { gone(TMP); console.error('No catalog built: ' + e.message); process.exitCode = 1; });

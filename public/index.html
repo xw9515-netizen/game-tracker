@@ -48,7 +48,7 @@ section.row{margin-top:60px}
 .top h2{font:800 clamp(19px,1.7vw,24px)/44px var(--loud);font-stretch:84%;letter-spacing:.02em;text-transform:uppercase}
 
 /* Two lines shared by a whole row: covers stand on the first, titles start on the second. */
-.rail .card,.all .card{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:0;align-items:start}.card>:first-child{align-self:end}
+.rail .card,.all .card{display:grid;grid-row:span 2;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:0;align-items:start}.card>:first-child{align-self:end}
 .rail{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:auto auto;gap:0 clamp(22px,2.8vw,40px);overflow-x:auto;padding:8px var(--pad) 16px;scrollbar-width:none}.rail .card{width:calc(var(--card)*var(--wide,1))}
 .rail.open{grid-auto-flow:row;grid-auto-columns:auto;grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(max(140px,13.4vw),1fr));gap:44px clamp(22px,2.8vw,40px)}.rail.open .card,.all .card{width:calc(100%*var(--wide,1))}
 .box{position:relative;aspect-ratio:2/3;border-radius:3.8%/2.6%;overflow:hidden;background:#17141F}
@@ -75,7 +75,8 @@ section.row{margin-top:60px}
 .toast{position:fixed;left:16px;right:16px;bottom:24px;width:fit-content;margin:0 auto;z-index:50;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 18px;border-radius:14px;background:var(--volt);color:#fff;font:var(--lab-s);letter-spacing:.05em;text-transform:uppercase;line-height:1.2;box-shadow:0 8px 30px rgba(0,0,0,.5)}.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toast button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:#08070B;color:#fff;letter-spacing:inherit;text-transform:inherit}.toast :focus-visible{outline-color:#fff}
 .save[aria-pressed=true]{background:#FBF5FF;color:#08070B;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .card h3{margin-top:11px;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
-.card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}
+.card p{margin-top:3px;font-size:15px;color:var(--soft)}.card strong{color:var(--ink)}.card p.why{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail.waiting{padding-top:38px}.rail.waiting h3{display:flex;flex-direction:column;justify-content:space-around;min-height:2.5em}.rail.waiting h3 i{display:block}.rail.waiting p{margin-bottom:1.34em}.top a[aria-disabled]{pointer-events:none}
 .note{padding:0 var(--pad);color:var(--soft);max-width:46em}.note.pad{margin-top:20px}
 @media(max-width:760px){.lead{height:580px;padding-bottom:72px}.ctl{left:var(--pad);right:var(--pad);bottom:8px}.ctl .dots{margin-right:auto;order:-1}.ctl .dots button{width:32px}.dots i{width:26px}.ctl .step{display:none}}
 @media(max-width:600px){header{gap:16px}#who .pl.in{width:24px;height:24px}}
@@ -596,7 +597,7 @@ const psFits = (g) => !setup.consoles.length || myPs().includes('PS5') || !g.ps?
 const called = (p) => p === 'Linux' ? 'Steam Deck' : p === 'Xbox' ? 'Series X|S' : p === 'PlayStation' ? (setup.consoles.includes(p) ? myPs() : PS).join(' and ') : p;
 // Everything on the site reads `data`, which holds only what matches the setup: games on other consoles are gone, and so are
 // other platforms, other subscriptions and, without a computer, Steam's prices. `raw` keeps the full lists.
-const COMPUTER = ['PC', 'Mac', 'Linux'], everywhere = (d) => [...d.upcoming, ...d.sale, ...d.trending, ...d.released, ...d.popular, ...(d.recent || []), ...d.pass, ...d.owned.games];
+const COMPUTER = ['PC', 'Mac', 'Linux'], everywhere = (d) => [...d.upcoming, ...d.sale, ...d.trending, ...d.released, ...d.popular, ...(d.recent || []), ...d.pass, ...(d.movers || []), ...(d.added || []), ...(d.leaving || []), ...d.owned.games];
 // Games met outside the lists: the ones a search found in the catalog (find.js), and a game opened by its address. `beyond` holds each whole, as the lists
 // would (every platform it is on); `fitted` holds it as your setup shows it. beyondAt counts the changes, for hype.js, which keeps its own books.
 const beyond = new Map(), fitted = new Map(); let beyondAt = 0, fittedFor = null;
@@ -623,10 +624,10 @@ function fit(g, keep) {
   return out;
 }
 function tailor() {
-  const picked = setup.consoles.length > 0, strict = picked || setup.services.length > 0, steam = steamToo();
+  const picked = setup.consoles.length > 0, strict = picked || setup.services.length > 0, steam = steamToo(), gp = !strict || setup.services.includes('Game Pass');
   if (fittedFor !== setup) { fitted.clear(); fittedFor = setup; }
   const gone = new Set((setup.hidden || []).map((g) => g.id)), list = (l) => l.filter((g) => !gone.has(g.id)).map((g) => fit(g)).filter(Boolean);
-  data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), recent: list(raw.recent || []), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: !strict || setup.services.includes('Game Pass') ? list(raw.pass) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: Object.values(lib).map((g) => fit(g, true)), hidden: (setup.hidden || []).map((h) => fit(whole(h.id) || h) || h) };
+  data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), recent: list(raw.recent || []), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: gp ? list(raw.pass) : [], movers: list(raw.movers || []), added: gp ? list(raw.added || []) : [], leaving: gp ? list(raw.leaving || []) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: Object.values(lib).map((g) => fit(g, true)), hidden: (setup.hidden || []).map((h) => fit(whole(h.id) || h) || h) };
   clearTimeout(startlessAt); startlessAt = setTimeout(startless, 1500);
 }
 // Two separate areas: services sit on the cover, platforms sit under it.
@@ -663,9 +664,13 @@ const STORES = { PlayStation: 'PlayStation Store', Xbox: 'Microsoft Store', Swit
 const onlyDownload = (g) => (g.platforms || []).length > 0 && g.platforms.every((p) => COMPUTER.includes(p)), download = (g) => !!lib[g.id]?.digital || onlyDownload(g);
 const pegOf = (g, as0, ps0) => { if (!download(g)) return null; const mine = as0 ? null : myCase(g), as = as0 || mine?.[0] || caseFor(g) || g.platforms.find((p) => iHave(p)) || g.platforms[0];
   return { as, ps: ps0 || mine?.[1], shop: STORES[as] || (PCSTORES.find(([k]) => g.shops?.[k]) || (g.id[0] === 's' ? PCSTORES[0] : null))?.[1] || 'Digital download' }; };
+// In the rows that pick games for a reason, a card says the reason under its title, where the others say the date: why it is trending, what its reviews say,
+// which of your games it is like, that it is about to leave Game Pass.
+const praise = (g) => { const r = g.review; return !r ? '' : r.by === 'Steam' ? r.pct + '% positive' : r.pct + (r.by === 'critics' ? ' from critics' : ' on IGDB'); };
+const reason = (g, kind) => (kind === 'movers' ? g.why || '' : kind === 'best' ? praise(g) : kind === 'foryou' ? (g.like ? 'Like ' + g.like : '') : kind === 'gp' && g.leaving ? 'Leaving soon' : '');
 function card(g, kind, v) {
   const [as0, ps0] = caseAs(g, kind, v), peg = pegOf(g, as0, ps0), as = peg ? peg.as : as0, ps = peg ? peg.ps : ps0;
-  const on = !!lib[g.id], line = kind === 'owned' ? (g.hours ? g.hours + ' hours played' : 'Not played yet') : null;
+  const on = !!lib[g.id], line = kind === 'owned' ? (g.hours ? g.hours + ' hours played' : 'Not played yet') : null, say = reason(g, kind);
   const only = as || (g.platforms.length === 1 ? g.platforms[0] : ''), slim = !peg && /^Switch/.test(only); // Switch cases are narrower; a download card is the same size for every console
   const away = kind === 'hidden', hot = !away; // every game can be hyped, out or not. Only the ones you hid are left alone
   return el('article', { class: away ? 'card away' : 'card', style: slim ? '--wide:.874;--shape:.612' : null },
@@ -676,7 +681,7 @@ function card(g, kind, v) {
       hot ? el('button', { class: 'hy', 'data-hy': g.id }) : null,
       away || kind === 'owned' ? null : el('button', { class: 'save', 'data-save': g.id, 'aria-pressed': on, 'aria-label': saveName(g), onclick: (e) => tapKeep(g, e.currentTarget) }, mark(on))),
     el('div', { class: 'under' }, el('h3', {}, g.title),
-    line ? el('p', {}, line) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
+    line ? el('p', {}, line) : say ? el('p', { class: 'why' }, kind === 'gp' ? el('strong', {}, say) : say) : (() => { const t = setup.news === 'text' ? newsText(g) : '', more = g.off ? [el('strong', {}, g.now), ' ', el('s', {}, g.was)] : setup.dates === false ? [] : [kind === 'week' ? day(g).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }) : nice(g)]; return t || more.length ? el('p', {}, t ? el('strong', {}, t) : null, t && more.length ? '\u2002' : null, ...more) : null; })(),
     setup.badges === 'text' ? el('p', {}, [...g.platforms.flatMap((p) => p === 'PlayStation' ? psOf(g) : called(p)), ...servicesOf(g)].join(', ')) : null,
     logos(g, g.other),
     kind !== 'owned' && g.owned ? el('p', {}, 'You own this') : null,
@@ -790,7 +795,7 @@ $('#hero').addEventListener('touchend', (e) => { if (!drag || slides.length < 2)
 calm.addEventListener('change', () => { if (calm.matches) { playing = false; if (slides.length) showSlide(); } });
 
 /* ---------- Game page ---------- */
-const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); const n = location.hash.match(/^#\/list\/(soon|trending|released|recent|popular|sale|pass|ps|switch|mine|owned|hidden|l-[a-z0-9]{4,12})$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: /^(mine|owned|hidden|l-)/.test(n[1]) ? 'mine' : 'discover' } : { key: /^#\/(mine|setup)$/.test(location.hash) ? '#/mine' : '#/', view: /^#\/(mine|setup)$/.test(location.hash) ? 'mine' : 'discover' }; };
+const parse = () => { const m = location.hash.match(/^#\/game\/([sxi][A-Za-z0-9]{1,20})$/); const n = location.hash.match(/^#\/list\/(soon|next|hyped|movers|best|foryou|sale|gp|mine|owned|hidden|l-[a-z0-9]{4,12})$/); return m ? { key: location.hash, game: m[1] } : n ? { key: location.hash, list: n[1], view: /^(mine|owned|hidden|l-)/.test(n[1]) ? 'mine' : 'discover' } : { key: /^#\/(mine|setup)$/.test(location.hash) ? '#/mine' : '#/', view: /^#\/(mine|setup)$/.test(location.hash) ? 'mine' : 'discover' }; };
 let route = parse();
 // A game as your setup shows it: one on the lists, one of yours, or one met outside them. A game on none of your consoles is found all the same, with its own.
 const known = (id) => { const b = beyond.get(id); if (!b) { const g = whole(id); return g ? fit(g, true) : undefined; } let f = fitted.get(id); if (!f) fitted.set(id, f = fit(b, true)); return f; };
@@ -849,23 +854,34 @@ quick.addEventListener('toggle', (e) => {
   quick.scrollTop = 0; quick.querySelector('.shut').focus({ preventScroll: true });
 });
 let order = 'popular';
-/* ---------- Released in the last ... ---------- */
+/* ---------- New and well reviewed ---------- */
 const SPANS = { '2w': ['2 weeks', 14], '1m': ['month', 31, '1 month'], '3m': ['3 months', 92], '6m': ['6 months', 183], '1y': ['year', 365, '1 year'] };
 let ago = '3m'; try { if (SPANS[localStorage.getItem('game-tracker-span')]) ago = localStorage.getItem('game-tracker-span'); } catch { /* storage is off */ }
-const span = () => SPANS[ago], within = () => data.recent.filter((g) => g.date && left(g) <= 0 && -left(g) <= span()[1]);
-// Only this section is drawn again, so the rest of the page stays still.
+const span = () => SPANS[ago];
+// How well a game is reviewed, 0 to 1: the lowest share of praise the number of its reviews still vouches for (Wilson's lower bound), so 98% of 400 reviews stands
+// above 100% of 20. Steam's reviews are a yes or a no. Critics and IGDB's members give marks out of 100, which run lower for the same game, so those are read a
+// little up, and a handful of them counts for a little less. Strong is .85 and up: about what Steam calls very positive.
+const esteem = (g) => { const r = g.review; if (!r || !r.n) return 0; if (r.by !== 'Steam') return (r.pct + (100 - r.pct) * .3) / 100 - .03 / Math.sqrt(r.n);
+  const p = r.pct / 100, z = 1.96, n = r.n; return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n); };
+const well = (days) => { const seen = new Set(); return [...data.recent, ...data.released, ...data.movers, ...data.sale, ...data.added].filter((g) => g.date && left(g) <= 0 && -left(g) <= days && esteem(g) >= .85 && !seen.has(g.id) && seen.add(g.id)).sort((a, b) => esteem(b) - esteem(a)); };
+// The time range on its own page: the home row always shows the last 3 months.
 const spans = () => { const bar = el('div', { class: 'sorts spans', role: 'group', 'aria-label': 'Released in the last' }, ...Object.entries(SPANS).map(([k, [name, , short]]) => el('button', { 'data-span': k, 'aria-pressed': k === ago, onclick: () => {
   ago = k; try { localStorage.setItem('game-tracker-span', k); } catch { /* storage is off */ }
-  if (route.list) draw(); else $('#recent').replaceWith(rowOf('recent', 'Released in the last ' + span()[0], within()));
+  draw();
   document.querySelector(`[data-span="${k}"]`).focus({ preventScroll: true });
 } }, short || name)));
   requestAnimationFrame(() => { const b = bar.querySelector('[aria-pressed=true]').getBoundingClientRect(), a = bar.getBoundingClientRect(); bar.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2; }); // on phones, keep the chosen one in view
   return bar; };
-function rowOf(id, name, list) {
-  const few = touch ? 16 : id === 'recent' ? 30 : Infinity; // the full list is one tap away
-  return el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, el('a', { href: '#/list/' + id }, name, arrow()))), id === 'recent' ? spans() : null,
-    list.length ? el('div', { class: 'rail', 'data-id': id }, ...list.slice(0, few).map((g) => card(g, id)), list.length > few ? el('a', { class: 'rest', href: '#/list/' + id }, 'See all ' + list.length, arrow()) : null) : el('p', { class: 'note' }, 'Nothing you can play came out in this time. Try a longer one.'));
+// One row of the home page: its first games, and its whole list one tap away. o.to: another list's page opens from it. o.total: the list is longer than what
+// the row was given. o.kind: how its cards are made.
+function rowOf(id, name, list, o = {}) {
+  const few = touch ? 16 : 30, to = '#/list/' + (o.to || id), total = o.total ?? list.length, shown = list.slice(0, few);
+  return el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, el('a', { href: to }, name, arrow()))),
+    el('div', { class: 'rail', 'data-id': id }, ...shown.map((g) => card(g, o.kind || id)), total > shown.length ? el('a', { class: 'rest', href: to }, o.rest || 'See all ' + total, arrow()) : null));
 }
+// The same row before its games are known: its outline, about as tall as the row will be.
+const waitRow = (id, name) => el('section', { class: 'row', id, 'aria-busy': 'true' }, el('div', { class: 'top' }, el('h2', {}, el('a', { 'aria-disabled': 'true' }, name, arrow()))),
+  el('div', { class: 'rail waiting', 'data-id': id }, ...Array.from({ length: touch ? 4 : 10 }, () => el('article', { class: 'card' }, el('div', { class: 'wait' }), el('div', { class: 'under' }, el('h3', {}, el('i', { class: 'wait line', style: 'width:78%' }), el('i', { class: 'wait line', style: 'width:52%' })), el('p', {}, el('i', { class: 'wait line', style: 'width:44%' })))))));
 /* ---------- Search ---------- */
 // One grid, the best answer first. It looks through every game the catalog holds (find.js, about 50,000), the games on the lists and your own.
 // A game the lists or you already have is shown as it is there, with its price and where it stands; the rest come from the catalog.
@@ -905,13 +921,16 @@ function drawList(id, name, all, at, kind = id) { // `kind` is how its cards are
   if (id === 'sale') {
     const list = order === 'popular' ? all : [...all].sort(order === 'cheap' ? (a, b) => dollars(a) - dollars(b) : (a, b) => b.off - a.off);
     body = [el('div', { class: 'sorts', role: 'group', 'aria-label': 'Sort by' }, ...[['popular', 'Most popular'], ['off', 'Biggest discount'], ['cheap', 'Lowest price']].map(([k, label]) => el('button', { 'data-sort': k, 'aria-pressed': order === k, onclick: () => { order = k; draw(); document.querySelector(`[data-sort=${k}]`).focus({ preventScroll: true }); } }, label))), el('div', { class: 'all' }, ...list.map((g) => card(g, id)))];
-  } else if (['owned', 'trending', 'popular', 'hidden', 'recent'].includes(id)) body = [id === 'recent' ? spans() : null, el('div', { class: 'all', style: 'margin-top:28px' }, ...all.map((g) => card(g, id)))];
+  } else if (id === 'gp') { // Game Pass: what came, what is going, what is on its way
+    const going = new Set(data.leaving.map((g) => g.id));
+    body = [['Just added', data.added.filter((g) => !going.has(g.id))], ['Leaving soon', data.leaving], ['Coming soon', data.pass]].filter((x) => x[1].length).flatMap(([k, l]) => [el('h3', { class: 'month' }, k), el('div', { class: 'all' }, ...l.map((g) => card(g, 'pass')))]);
+  } else if (['owned', 'hidden', 'hyped', 'movers', 'best', 'foryou'].includes(id)) body = [id === 'best' ? spans() : null, all.length ? el('div', { class: 'all', style: 'margin-top:28px' }, ...all.map((g) => card(g, kind))) : id === 'best' ? el('p', { class: 'note', style: 'padding:20px 0' }, 'No game from this time has strong reviews yet. Try a longer one.') : null];
   else {
     const months = new Map();
-    for (const g of all) { const k = !g.date ? 'No date yet' : left(g) < 0 && id !== 'released' ? 'Out now' : day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }); months.set(k, [...(months.get(k) || []), g]); }
+    for (const g of all) { const k = !g.date ? 'No date yet' : left(g) < 0 ? 'Out now' : day(g).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }); months.set(k, [...(months.get(k) || []), g]); }
     body = [...months].flatMap(([k, l]) => [el('h3', { class: 'month' }, k), el('div', { class: 'all' }, ...l.map((g) => card(g, kind)))]);
   }
-  $('#main').replaceChildren(el('section', { class: 'page', id }, el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + ({ trending: '. New and upcoming games that people are watching on Twitch, buying and playing on Steam, and looking up on IGDB right now.', popular: '. The games most people on IGDB say they are playing.', released: ' from the last 60 days.', recent: '. The ones most people were waiting for come first.' }[id] || '')), ...(all.length || id === 'recent' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
+  $('#main').replaceChildren(el('section', { class: 'page', id }, el('h2', { class: 'big', tabindex: '-1' }, name), el('p', { class: 'sum' }, (all.length === 1 ? '1 game' : all.length + ' games') + (!all.length ? '' : { hyped: ' on the way, the most hyped first.', movers: '. Out now and moving this week: new releases people are watching and looking up, and games that climbed Steam’s most played or best seller charts.', best: ' from the last ' + span()[0] + ' with strong reviews, the best first.', foryou: '. Released games like the ones on your lists. The more hype you gave a game, the more it counts.' }[id] || '')), ...(all.length || id === 'best' ? body.filter(Boolean) : [el('p', { class: 'note', style: 'padding:20px 0' }, 'Nothing here yet.')])));
 }
 /* ---------- Colours from the cover ---------- */
 // They go on the game's page and on the few things outside it that follow them (the search box in the nav, the screenshot viewer). Never on the whole document:
@@ -1156,6 +1175,62 @@ for (const m of [$('#main'), $('#page')]) m.addEventListener('pointermove', (e) 
 });
 for (const m of [$('#main'), $('#page')]) m.addEventListener('pointerleave', letGo);
 
+/* ---------- Recommended for you ---------- */
+// Released games like the ones on your lists. For every game, the catalog names the games IGDB calls similar (find.js: similar). Each game you saved speaks for the
+// ones it is like, louder the more hype you gave it. A game several of yours speak for comes first; after those each of yours takes a turn, so the row is not all
+// from one favourite. Every pick remembers which of your games it is like, and says so on its card.
+// The picks are worked out once and kept (localStorage). A visit shows the kept ones at once; when your lists have changed since, new ones are worked out behind
+// the scenes for the next visit, so saving a game never reshuffles the row under you. Only the very first time is there an outline to wait behind.
+const REC = 'game-tracker-foryou', rec = { state: 'idle', picks: [] };
+const numOf = (g) => (/^i\d+$/.test(g?.id) ? +g.id.slice(1) : g?.gid || 0); // a game's number on IGDB
+// The games of yours that have a number on IGDB, the ones you gave the most hype first: [number, title, how loud it speaks].
+const recSrc = () => { const today = new Map(everywhere(raw).map((g) => [g.id, g])); return Object.values(lib).map((g) => [numOf(g) || numOf(today.get(g.id)), g.title, 1 + (window.hype?.mine(g.id) || 0) / 5]).filter((s) => s[0]).sort((a, b) => b[2] - a[2]).slice(0, 24); };
+function foryou() {
+  if (!recSrc().length) return { list: [] }; // nothing to go by
+  const twin = new Map(everywhere(raw).map((g) => [numOf(g), g])), now = (g) => twin.get(numOf(g)) || g; twin.delete(0); // a pick that is on a list today is shown as it is there
+  if (rec.state === 'idle') {
+    let kept = null; try { kept = JSON.parse(localStorage.getItem(REC)); } catch { /* storage is off */ }
+    const had = (kept?.picks || []).filter((g) => /^i\d+$/.test(g?.id) && g.title && !lib[now(g).id] && !isHidden(now(g).id));
+    if (had.length >= 4) { rec.picks = had; rec.state = 'ready'; recWork(false, kept.sig); } else { rec.state = 'wait'; recWork(true); }
+  }
+  if (rec.state === 'wait') return { list: [], wait: true };
+  return { list: rec.picks.map((g) => { const x = now(g), f = !isHidden(x.id) && fit(x === g ? meet(g) : x); return f && { ...f, like: g.like }; }).filter(Boolean) };
+}
+// show: the row is waiting for these. Otherwise they are for the next visit, and only worked out if your lists, your hype or your setup changed since (old).
+async function recWork(show, old) {
+  const picks = [];
+  try {
+    for (let i = 0; !(window.catalog && window.hype) && i < 40; i++) await new Promise((ok) => setTimeout(ok, 250)); // find.js and hype.js are modules of their own: they may not be in yet
+    const cat = window.catalog; if (!cat) throw new Error('no catalog');
+    if (!show) await new Promise((ok) => setTimeout(ok, 2500)); // nothing waits for these, so the page settles first
+    const src = recSrc(), sig = JSON.stringify([src.map((s) => [s[0], s[2]]).sort((a, b) => a[0] - b[0]), setup.consoles, setup.ps, setup.services, (setup.hidden || []).map((h) => h.id).sort()]);
+    if (!show && sig === old) return;
+    const mine = new Set(src.map((s) => s[0])), names = new Set(Object.values(lib).map((g) => cat.same(g.title))), tally = new Map();
+    const whole = await Promise.all(src.map((s) => cat.need('i' + s[0]).catch(() => null)));
+    src.forEach((s, i) => (whole[i]?.similar || []).forEach((n, at) => { if (mine.has(n)) return; const t = tally.get(n) || tally.set(n, { n, score: 0, by: [] }).get(n); t.score += s[2]; t.by.push({ i, at, w: s[2] }); }));
+    const all = [...tally.values()], queue = all.filter((t) => t.by.length > 1).sort((a, b) => b.score - a.score), turns = src.map((s, i) => all.filter((t) => t.by.length === 1 && t.by[0].i === i).sort((a, b) => a.by[0].at - b.by[0].at));
+    for (let r = 0; r < 10; r++) for (const l of turns) if (l[r]) queue.push(l[r]);
+    for (let at = 0; at < queue.length && at < 72 && picks.length < 30; at += 12) { // a setup with one console lets few through, so it may look further
+      const some = await Promise.all(queue.slice(at, at + 12).map((t) => cat.need('i' + t.n).catch(() => null)));
+      some.forEach((g, k) => { const t = queue[at + k]; if (!g || !g.poster || !g.date || left(g) > 0 || names.has(cat.same(g.title)) || isHidden(g.id) || !fit(g)) return; picks.push({ ...g, like: src[t.by.reduce((a, b) => (b.w > a.w ? b : a)).i][1] }); });
+    }
+    picks.length = Math.min(picks.length, 30);
+    if (picks.length) try { localStorage.setItem(REC, JSON.stringify({ sig, picks })); } catch { /* storage is off or full */ }
+  } catch { /* the catalog did not load: no row this time */ }
+  if (!show) return;
+  rec.picks = picks; rec.state = picks.length ? 'ready' : 'none'; recShow();
+}
+// The outline gives way to the row: the same place and, as near as can be, the same height. What differs is eased, not jumped; a row with nothing to show closes.
+function recShow() {
+  if (route.list === 'foryou') return draw();
+  const old = document.querySelector('#main > #foryou'); if (!old) return;
+  const list = foryou().list, next = list.length ? rowOf('foryou', 'Recommended for you', list) : null, h0 = old.offsetHeight, quiet = calm.matches || !h0, ease = 'cubic-bezier(.2,.8,.2,1)';
+  if (!next) { if (quiet) return old.remove(); old.style.overflow = 'hidden'; old.animate([{ height: h0 + 'px', marginTop: getComputedStyle(old).marginTop, opacity: 1 }, { height: 0, marginTop: 0, opacity: 0 }], { duration: 320, easing: ease }).finished.then(() => old.remove(), () => old.remove()); return; }
+  old.replaceWith(next); greeted.add('foryou'); if (quiet) return;
+  const h1 = next.offsetHeight; if (h1 !== h0) { next.style.overflow = 'hidden'; next.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 280, easing: ease }).finished.then(() => { next.style.overflow = ''; }, () => { next.style.overflow = ''; }); }
+  [...next.querySelectorAll('.card')].slice(0, touch ? 4 : 12).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 320, delay: i * 40, easing: ease, fill: 'backwards' }));
+}
+
 function draw() {
   themeFor(route.game ? lookup(route.game) : null, !route.game && paged()); backBar();
   // On a phone the bar has room for the search box or for a game's own buttons, not both. On a game's page the box folds away, and what was typed
@@ -1163,13 +1238,26 @@ function draw() {
   const box = $('#find'); if (document.activeElement !== box) box.value = route.game && phone.matches ? '' : find;
   if (route.game) { openPage(); if (under && !swapping) under.stale = true; return drawGame(); } // (what changes while a game is looked at is drawn into the lists on the way back)
   dock(null); document.title = 'Hype’d'; view = route.view;
-  const fresh = new Map([...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
-  const mine = data.saved.map((g) => fresh.get(g.id) || g).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  const fresh = new Map([...data.added, ...data.leaving, ...data.movers, ...data.recent, ...data.popular, ...data.released, ...data.trending, ...data.upcoming, ...data.sale].map((g) => [g.id, g]));
+  const soonest = (a, b) => (a.date || '9999').localeCompare(b.date || '9999'), mine = data.saved.map((g) => fresh.get(g.id) || g).sort(soonest);
   const up = data.upcoming, dated = up.filter((g) => g.date && left(g) >= 0), undated = up.filter((g) => !g.date);
-  const sales = data.sale, on = (...p) => [...dated, ...undated].filter((g) => p.some((x) => g.platforms.includes(x)));
-  const every = [['soon', 'Coming soon', [...dated, ...undated], 'discover'], ['trending', 'Trending', data.trending, 'discover'], ['released', 'Just released', data.released, 'discover'], ['recent', 'Released in the last ' + span()[0], within(), 'discover'], ['popular', 'Popular right now', data.popular, 'discover'], ['sale', 'On sale', sales, 'discover'], ['ps', 'Coming to ' + (setup.consoles.includes('PlayStation') ? myPs()[0] : 'PS5'), on('PlayStation'), 'discover'], ['switch', setup.consoles.includes('Switch 2') && !setup.consoles.includes('Switch') ? 'Coming to Switch 2' : 'Coming to Switch', on('Switch', 'Switch 2'), 'discover'], ['pass', 'Coming to Game Pass', data.pass, 'discover'], ['mine', 'On my lists', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
+  // The home page asks one question a row: what you are waiting for; what is out this week; what everyone is waiting for; what is moving now; what came out lately
+  // and is good; what is like the games you have; what is cheaper now; what your subscription just got.
+  const hypeOf = (g) => window.hype?.count?.(g.id) ?? g.crowd ?? 0, listed = new Set(up.map((g) => g.id)), onWay = (g) => (g.date ? left(g) >= 0 : listed.has(g.id) || !!g.dateText);
+  const kept = () => { try { const m = JSON.parse(localStorage.getItem('game-tracker-hype'))?.mine || {}; return Object.keys(m).filter((id) => m[id] > 0); } catch { return []; } }; // where hype.js keeps what you gave, for when it is not in yet
+  const given = (window.hype?.given?.() || kept()).filter((id) => !lib[id] && !isHidden(id)).map((id) => fresh.get(id) || lookup(id)).filter(Boolean); // hype you gave a game you did not save
+  const next = [...mine, ...given].filter(onWay).sort(soonest);
+  const days = [7, 14, 31].find((n) => dated.filter((g) => left(g) < n).length >= 4) || 31, week = dated.filter((g) => left(g) < days).sort((a, b) => soonest(a, b) || hypeOf(b) - hypeOf(a)); // a quiet week reaches further
+  const hyped = [...dated, ...undated].sort((a, b) => hypeOf(b) - hypeOf(a)), sales = [...data.sale].sort((a, b) => !!lib[b.id] - !!lib[a.id]); // on sale: the ones you saved first
+  const going = new Set(data.leaving.map((g) => g.id)), added = data.added.filter((g) => !going.has(g.id)), fy = foryou();
+  const every = [['next', 'Your next releases', next, 'discover', { kind: 'mine' }], ['week', days === 7 ? 'Out this week' : days === 14 ? 'Out in the next 2 weeks' : 'Out in the next month', week, 'discover', { to: 'soon', rest: 'Release calendar' }],
+    ['hyped', 'Most hyped', hyped, 'discover'], ['movers', 'Trending now', data.movers, 'discover'], ['best', 'New and well reviewed', well(92), 'discover'], ['foryou', 'Recommended for you', fy.list, 'discover'],
+    ['sale', 'On sale', sales, 'discover'], ['gp', 'New on Game Pass', [...added.slice(0, 10), ...data.leaving], 'discover', { total: added.length + data.leaving.length + data.pass.length }],
+    ['mine', 'On my lists', mine, 'mine'], ['owned', 'Steam library', data.owned.games, 'mine'], ['hidden', 'Hidden', data.hidden, 'mine']];
+  // A list's own page. The calendar opens from Out this week; New and well reviewed has its time range there; Game Pass shows all three of its lists.
+  const pages = { soon: ['soon', 'Release calendar', [...dated, ...undated], 'discover'], next: ['next', 'Your next releases', next, 'discover', 'mine'], best: ['best', 'New and well reviewed', well(span()[1]), 'discover'], gp: ['gp', 'Game Pass', [...added, ...data.leaving, ...data.pass], 'discover'] };
   const q = find.trim().toLowerCase(), scroll = {}, own = /^l-/.test(route.list || '') && (setup.lists || []).find((l) => 'l-' + l.id === route.list);
-  const page = !q && route.list && (own ? [route.list, own.name, mine.filter((g) => listsOf(g.id).includes(own)), 'mine', 'mine'] : every.find((x) => x[0] === route.list));
+  const page = !q && route.list && (own ? [route.list, own.name, mine.filter((g) => listsOf(g.id).includes(own)), 'mine', 'mine'] : pages[route.list] || every.map((x) => x.slice(0, 4)).find((x) => x[0] === route.list && x[0] !== 'week'));
   if (page) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view)); return drawList(...page); }
   if (q) return drawFound();
   foundCards.clear();
@@ -1179,14 +1267,15 @@ function draw() {
   drawHero(view === 'mine' ? [] : featured || (featured = pickFeatured(mine, dated, sales)));
   if (view === 'discover' && !setup.chosen) out.push(el('div', { class: 'ask' }, el('p', {}, el('strong', {}, 'What do you play on?'), ' Pick your consoles and subscriptions to see only the games you can play.'), el('button', { class: 'btn', popovertarget: 'quick' }, 'Set my preferences')));
   if (view === 'mine') { document.title = 'My page · Hype’d'; out.push(meTop()); }
-  for (const [id, name, list] of secs) {
+  for (const [id, name, list, , o] of secs) {
     if (id === 'mine' && !window.noLists) { out.push(window.lists ? window.lists.node() : el('div', { style: 'min-height:420px' })); continue; }
-    if (!list.length && (id !== 'recent' || !data.recent.length)) {
+    if (id === 'foryou' && fy.wait) { out.push(waitRow(id, name)); continue; }
+    if (!list.length) {
       if (!['mine', 'owned'].includes(id) || (id === 'owned' && (data.owned.failed || data.owned.none))) continue;
       out.push(el('section', { class: 'row', id }, el('div', { class: 'top' }, el('h2', {}, name)), el('p', { class: 'note' }, id === 'mine' ? 'No games yet. Tap the plus on any game to add it.' : data.owned.connected ? 'Steam connected, but it shared no games. In Steam, set Game details to Public under Privacy Settings.' : 'Not connected yet. Follow the Steam steps in README.md to see the games you own and your hours played.')));
       continue;
     }
-    out.push(rowOf(id, name, list));
+    out.push(rowOf(id, name, list, o));
   }
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
   $('#main').replaceChildren(...out);

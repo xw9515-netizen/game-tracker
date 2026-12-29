@@ -4,14 +4,14 @@
 const fs = require('fs'), path = require('path'), DIR = __dirname, OUT = path.join(DIR, 'dist'), FROM = 'http://localhost:' + (process.env.PORT || 4321);
 // The pages are read from public/, or from a copy of it named in PUB: a build takes minutes, and work on public/ can go on meanwhile.
 const PUB = process.env.PUB || path.join(DIR, 'public');
-const LISTS = ['upcoming', 'trending', 'released', 'recent', 'popular', 'sale', 'pass'];
+const LISTS = ['upcoming', 'trending', 'released', 'recent', 'popular', 'sale', 'pass', 'movers', 'added', 'leaving'];
 const get = async (u) => { const r = await fetch(FROM + u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
 const write = (f, s) => { fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); fs.writeFileSync(path.join(OUT, f), s); };
 const SHIM = `<script>
 /* No server here: lists come from files, and your games and setup stay in this browser. */
 window.noServer = true;
 (() => {
-  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'crowd', 'by', 'base', 'wished'];
+  const real = window.fetch.bind(window), FIELDS = ['id', 'appid', 'title', 'date', 'dateText', 'poster', 'hero', 'wide', 'platforms', 'ps', 'gamePass', 'services', 'price', 'esrb', 'url', 'logo', 'lists', 'own', 'digital', 'crowd', 'by', 'base', 'wished', 'gid'];
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch { return or; } };
   const answer = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return answer(v); } catch { return new Response('{}', { status: 507 }); } };
