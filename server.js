@@ -113,7 +113,7 @@ function igdbGame(g) {
   const date = exact.find((d) => d >= today) || null, loose = pool.find((d) => d.human && !/^[A-Z][a-z]{2} \d{1,2},/.test(d.human));
   return { id: 'i' + g.id, title: g.name, date, dateText: date ? '' : !loose || loose.human === 'TBD' ? 'To be announced' : loose.human,
     poster: igdbArt(g.cover, 'cover_big_2x'), hero: igdbArt(keyArt(g), '1080p'), wide: igdbArt(g.screenshots?.[0], 'screenshot_big'),
-    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), hypes: g.hypes || 0, genres: (g.genres || []).map((x) => x.name), esrb: igdbRating(g), url: g.url };
+    platforms: plats((g.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psOf(g.platforms || []), hypes: g.hypes || 0, rated: g.total_rating_count || 0, genres: (g.genres || []).map((x) => x.name), esrb: igdbRating(g), url: g.url };
 }
 async function igdbSoon() {
   if (!igdbReady()) return [];
@@ -167,13 +167,13 @@ async function igdbCharts() {
 }
 async function igdbPlatforms(appids) {
   if (!igdbReady() || !appids.length) return {};
-  const rows = await igdb('external_games', `fields uid,game.slug,game.platforms,game.hypes,game.genres.name,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
-  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), hypes: Math.max(out[x.uid]?.hypes || 0, x.game?.hypes || 0), gid: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.id : out[x.uid].gid, slug: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.slug : out[x.uid].slug, genres: out[x.uid]?.genres?.length ? out[x.uid].genres : (x.game?.genres || []).map((y) => y.name), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
+  const rows = await igdb('external_games', `fields uid,game.slug,game.platforms,game.hypes,game.total_rating_count,game.genres.name,${RATED.replaceAll('age_ratings', 'game.age_ratings')}; where external_game_source = 1 & uid = (${appids.map((a) => `"${Number(a)}"`).join(',')}); limit 500;`), out = {};
+  for (const x of rows) out[x.uid] = { platforms: plats(out[x.uid]?.platforms || [], (x.game?.platforms || []).map((p) => PLAT[p]).filter(Boolean)), ps: psAll(out[x.uid]?.ps, psOf(x.game?.platforms || [])), hypes: Math.max(out[x.uid]?.hypes || 0, x.game?.hypes || 0), rated: Math.max(out[x.uid]?.rated || 0, x.game?.total_rating_count || 0), gid: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.id : out[x.uid].gid, slug: !out[x.uid]?.gid || (x.game?.hypes || 0) > (out[x.uid].hypes || 0) ? x.game?.slug : out[x.uid].slug, genres: out[x.uid]?.genres?.length ? out[x.uid].genres : (x.game?.genres || []).map((y) => y.name), esrb: out[x.uid]?.esrb || igdbRating(x.game) };
   return out;
 }
 /* ---------- Where a game's hype starts ---------- */
 // Before anyone here adds theirs, a game's hype is an estimate of how many people follow it. Three public counts go into it: the followers of its Steam page,
-// how often its English Wikipedia article was read in the last 60 days, and the people following it on IGDB. Steam's count is taken as it is. The other two are
+// how often its English Wikipedia article was read in the last 60 days, and the people following it on IGDB (or, for a game that is out, its ratings there: see HEARD). Steam's count is taken as it is. The other two are
 // first read as "as followed as the Steam game standing at the same place", among the games on the way that have both counts (see curve()). What a game has is
 // then averaged, each count weighing the same. So a game no store counts for, as most console games, still starts from Wikipedia and IGDB, and a quiet Steam
 // page does not sink a game the rest of the internet is reading about.
@@ -276,6 +276,9 @@ function readAs(table, v) {
 }
 // The tables of 28 December 2026, used while fewer than 40 games on the way have both counts (the follower counts are still being fetched, or a source is down).
 const USUAL = { wiki: [[532, 4013], [2017.5, 5753], [2975.1, 9325], [4817.2, 20268], [7014.2, 24655], [11841.6, 31778], [13465, 36718], [20749.7, 42378], [39429.6, 61342], [80342.3, 72274], [104763.3, 109807], [126577.7, 145768], [181961, 546098]], follows: [[4, 752], [6, 2272], [9, 3862], [10, 8396], [12.2, 18033], [16, 27195], [25, 35163], [31, 42073], [43, 53687], [57.2, 72195], [82, 106269], [127, 137314], [469, 546098]] };
+// A game that is out has ratings on IGDB where one on the way has follows, and most older games (Minecraft, for one) have no follows at all. So ratings are read
+// as follows, by a table of the same kind, made on 29 December 2026 from the 5,336 games that have both. A game is taken to have the larger of the two.
+const HEARD = [[1, 1], [9, 2], [20, 3], [33, 5], [60, 8], [152, 19], [325, 37], [1240, 149], [5616, 1584]], asFollows = (ratings) => readAs(HEARD, ratings);
 // pool: the games on the way, which the tables are made from. all: every game that gets a start. signs(g): its counts, { steam, wiki, follows }, 0 for one it has not got.
 function starts(pool, all, signs) {
   const table = (k) => { const p = pool.map(signs).filter((s) => s.steam && s[k]).map((s) => [s[k], s.steam]); return p.length >= 40 ? curve(p) : USUAL[k]; }, wiki = table('wiki'), follows = table('follows'), out = new Map();
@@ -397,12 +400,12 @@ async function allData() {
   const pass = new Set(gpAll.map((g) => key(g.title))), coming = new Map(gpSoon.map((g) => [key(g.title), g])), mine = new Set(owned.ids || []);
   const onIgdb = new Map(igdbList.map((g) => [key(g.title), g]));
   const plus = new Set(plusList.map(key));
-  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, hypes: Math.max(g.hypes || 0, extra[g.appid]?.hypes || 0, onIgdb.get(k)?.hypes || 0), genres: [g.genres, extra[g.appid]?.genres, onIgdb.get(k)?.genres].find((l) => l?.length) || [], ps: psAll(g.ps, extra[g.appid]?.ps, onIgdb.get(k)?.ps), services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
+  const mark = (g) => { const k = key(g.title), x = coming.get(k), gp = !!x || pass.has(k); return { ...g, esrb: g.esrb || extra[g.appid]?.esrb || x?.esrb || onIgdb.get(k)?.esrb || null, gamePass: gp, hypes: Math.max(g.hypes || 0, extra[g.appid]?.hypes || 0, onIgdb.get(k)?.hypes || 0), rated: Math.max(g.rated || 0, extra[g.appid]?.rated || 0), genres: [g.genres, extra[g.appid]?.genres, onIgdb.get(k)?.genres].find((l) => l?.length) || [], ps: psAll(g.ps, extra[g.appid]?.ps, onIgdb.get(k)?.ps), services: [gp && 'Game Pass', plus.has(k) && 'PS Plus'].filter(Boolean), platforms: plats(g.platforms, x ? ['Xbox'] : [], extra[g.appid]?.platforms || [], onIgdb.get(key(g.title))?.platforms || []), date: g.date || x?.date || null, owned: mine.has(g.appid) }; };
   const steamSoon = soon.map(mark), have = new Map(steamSoon.map((g) => [key(g.title), g]));
   const gpOnly = gpSoon.filter((g) => !have.has(key(g.title))).map(mark), known = new Set([...have.keys(), ...gpOnly.map((g) => key(g.title))]);
   const upcoming = [...steamSoon, ...gpOnly, ...igdbList.filter((g) => !known.has(key(g.title)) && known.add(key(g.title))).map(mark)].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   // Use the version we already have when there is one, so a game keeps its price and one bookmark.
-  const listed = new Map([...sale.map(mark), ...upcoming].map((g) => [key(g.title), g])), chart = (l) => l.map((g) => { const x = listed.get(key(g.title)); return x ? { ...x, date: x.date || g.date } : mark(g); });
+  const listed = new Map([...sale.map(mark), ...upcoming].map((g) => [key(g.title), g])), chart = (l) => l.map((g) => { const x = listed.get(key(g.title)); return x ? { ...x, date: x.date || g.date, rated: Math.max(x.rated || 0, g.rated || 0) } : mark(g); });
   const lists = { upcoming, trending: chart(charts.trending), popular: chart(charts.popular), released: chart(charts.released), recent: chart(charts.recent), sale: sale.map(mark), pass: gpSoon.map((g) => have.get(key(g.title)) || mark(g)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')) };
   const ids = [...new Set(Object.values(lists).flat().map((g) => g.id))].sort();
   const shops = await safe('Store links from IGDB', cached('shops:' + ids.join(), 24 * HOUR, () => shopLinks(ids)), {});
@@ -414,8 +417,8 @@ async function allData() {
   const everyone = [...new Map(Object.values(lists).flat().map((g) => [g.id, g])).values()], onSteam = followers([...new Set(everyone.map(appOf).filter(Boolean))]);
   const named = everyone.map((g) => ({ id: g.id, slug: slugOf(g), appid: appOf(g) })).filter((x) => x.slug || x.appid);
   const read = readers(named);
-  const start = starts(upcoming, everyone, (g) => ({ steam: onSteam[appOf(g)] || 0, wiki: read[g.id] || 0, follows: g.hypes || 0 })), from = (g) => { const b = start.out.get(g.id); return b ? { crowd: b.n, by: b.by } : {}; };
-  for (const k in lists) lists[k] = lists[k].map((g) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || own[g.id] || null, ...from(g) }));
+  const start = starts(upcoming, everyone, (g) => ({ steam: onSteam[appOf(g)] || 0, wiki: read[g.id] || 0, follows: Math.max(g.hypes || 0, asFollows(g.rated)) })), from = (g) => { const b = start.out.get(g.id); return b ? { crowd: b.n, by: b.by } : {}; };
+  for (const k in lists) lists[k] = lists[k].map(({ rated, ...g }) => ({ ...g, shops: shops[g.id] || {}, logo: titles[g.id] || own[g.id] || null, ...from(g) }));
   return { ...lists, lift: start.lift, igdb: igdbReady(), owned: { connected: owned.connected, failed: !!owned.failed, total: owned.total || 0, games: owned.games }, problems, updated: new Date().toISOString() };
 }
 
@@ -472,4 +475,4 @@ const server = http.createServer(async (req, res) => {
 });
 // Run as a program, it serves the site. Asked for by another script (build-catalog.js), it only lends its ways of reading the game databases.
 if (require.main === module) server.listen(PORT, '127.0.0.1', () => console.log(`Game tracker: http://localhost:${PORT}`));
-module.exports = { igdb, igdbReady, igdbGame, igdbArt, igdbRating, keyArt, shopsOf, wideLogo, gamePass, psPlus, key, PLAT, ORDER, plats, psOf, RATED };
+module.exports = { igdb, igdbReady, asFollows, igdbGame, igdbArt, igdbRating, keyArt, shopsOf, wideLogo, gamePass, psPlus, key, PLAT, ORDER, plats, psOf, RATED };

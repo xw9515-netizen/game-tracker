@@ -602,6 +602,14 @@ const COMPUTER = ['PC', 'Mac', 'Linux'], everywhere = (d) => [...d.upcoming, ...
 const beyond = new Map(), fitted = new Map(); let beyondAt = 0, fittedFor = null;
 const meet = (g) => { const had = beyond.get(g.id); if (had === g || (had?.whole && !g.whole)) return had; beyond.set(g.id, g); fitted.delete(g.id); beyondAt++; return g; }; // what a search row says of a game never replaces the whole of it
 const whole = (id) => [...everywhere(raw), ...Object.values(lib)].find((g) => g.id === id) || beyond.get(id);
+// A copy saved before its game had anywhere to start from (older games had none until 29 December 2026) would show only the hype given here. So a saved game
+// that is on no list and has no start asks the catalog for today's, once, a moment after the page has settled.
+const asked = new Set(); let startlessAt = 0;
+function startless() {
+  if (!window.catalog || !raw) return; const on = new Set(everywhere(raw).map((g) => g.id)), some = [];
+  for (const g of Object.values(lib)) if (/^i\d/.test(g.id) && !on.has(g.id) && g.crowd == null && !(g.base > 0) && !asked.has(g.id)) { asked.add(g.id); some.push(window.catalog.need(g.id).then((full) => !!(full && full.hypes > 0 && meet(full))).catch(() => { asked.delete(g.id); return false; })); }
+  if (some.length) Promise.all(some).then((met) => { if (met.some(Boolean)) window.hype?.fresh(); });
+}
 const steamToo = () => !setup.consoles.length || COMPUTER.some(iHave);
 // One game as your setup shows it: only your consoles and subscriptions and, without a computer, no Steam prices. A game on none of your consoles is
 // left out (null), unless `keep` asks for it all the same: a game you saved or searched for. Then it comes with every console it is on, and says so (other).
@@ -619,6 +627,7 @@ function tailor() {
   if (fittedFor !== setup) { fitted.clear(); fittedFor = setup; }
   const gone = new Set((setup.hidden || []).map((g) => g.id)), list = (l) => l.filter((g) => !gone.has(g.id)).map((g) => fit(g)).filter(Boolean);
   data = { ...raw, upcoming: list(raw.upcoming), trending: list(raw.trending), released: list(raw.released), recent: list(raw.recent || []), popular: list(raw.popular), sale: steam ? list(raw.sale) : [], pass: !strict || setup.services.includes('Game Pass') ? list(raw.pass) : [], owned: steam ? { ...raw.owned, games: list(raw.owned.games) } : { connected: false, games: [], none: true }, saved: Object.values(lib).map((g) => fit(g, true)), hidden: (setup.hidden || []).map((h) => fit(whole(h.id) || h) || h) };
+  clearTimeout(startlessAt); startlessAt = setTimeout(startless, 1500);
 }
 // Two separate areas: services sit on the cover, platforms sit under it.
 const servicesOf = (g) => (g.services || (g.gamePass ? ['Game Pass'] : [])).filter((x) => !setup.services.length || setup.services.includes(x));

@@ -43,12 +43,13 @@ function otherNames(g) {
   return out.slice(0, 4).join('|');
 }
 // All that a game's page shows, read the way the server reads it (see igdbGame and igdbDetail). Short keys, and no key for what a game does not have: there are 50,000 of these.
+// hy is where its hype starts, counted in follows on IGDB: its follows, or its ratings read as follows when that comes to more (most older games have no follows).
 function record(g, today, pass, plus) {
   const k = S.key(g.name), about = tidyText(g.summary), m = (g.platforms || []).reduce((n, p) => n | BIT[p], 0), who = (f) => (g.involved_companies || []).filter((c) => c[f]).map((c) => c.company?.name).filter(Boolean).slice(0, 2).join(', ');
   const all = { t: g.name, d: dateOf(g, today), m, c: g.cover?.image_id, h: S.keyArt(g)?.image_id, w: g.screenshots?.[0]?.image_id, e: S.igdbRating(g),
     g: (g.genres || []).map((x) => x.name), u: last(g.url), s: S.shopsOf(g), l: last(S.wideLogo(g)).replace(/\.png$/, ''), a: about.length > 420 ? about.slice(0, 420).replace(/\s+\S*$/, '') + '…' : about,
     dv: who('developer'), pb: who('publisher'), pl: (g.game_modes || []).map((x) => x.name), sh: (g.screenshots || []).slice(0, 8).map((x) => x.image_id),
-    y: (g.videos || []).find((v) => /^[\w-]{11}$/.test(v.video_id))?.video_id, sv: [pass.has(k) && (m & 9) && 'Game Pass', plus.has(k) && (m & 48) && 'PS Plus'].filter(Boolean), hy: g.hypes }; // matched on the title alone, so a namesake on another machine is not marked
+    y: (g.videos || []).find((v) => /^[\w-]{11}$/.test(v.video_id))?.video_id, sv: [pass.has(k) && (m & 9) && 'Game Pass', plus.has(k) && (m & 48) && 'PS Plus'].filter(Boolean), hy: Math.max(g.hypes || 0, S.asFollows(g.total_rating_count)) }; // matched on the title alone, so a namesake on another machine is not marked
   return Object.fromEntries(Object.entries(all).filter(([, v]) => full(v)));
 }
 // One page of games, by id and not by offset: a game added halfway cannot shift the pages, and IGDB does not slow down as it goes deeper.
