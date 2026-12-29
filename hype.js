@@ -354,5 +354,5 @@ function join(c) {
     } catch (e) { console.warn('Shared hype is not available yet:', e.code || e); }
   });
 }
-window.hype = { says, mine, tone, level: mine, give, join, flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } }, bolt: hot };
+window.hype = { says, mine, tone, level: mine, give, join, fresh: () => changed(), flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } }, bolt: hot };
 dispatchEvent(new Event('hype')); // the dials were drawn before this file arrived
