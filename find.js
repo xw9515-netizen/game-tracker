@@ -71,12 +71,13 @@ const fromRow = (r) => { let g = rowGames.get(r[0]); if (!g) rowGames.set(r[0], 
 const shards = new Map(), SHARD = 128, num = (id) => (/^i\d{1,9}$/.test(id) ? +id.slice(1) : null);
 const more = (n) => { const k = Math.floor(n / SHARD); let p = shards.get(k); if (!p) { p = get('/api/more/' + k).then((all) => all || {}); shards.set(k, p); p.catch(() => shards.delete(k)); } return p.then((all) => all[n] || null); };
 const wholes = new Map();
-// Everything the lists would say about a game: what its row says, and what only its page needs (a wide picture, its IGDB page, its shops, its genres).
+// Everything the lists would say about a game: what its row says, and what only its page needs (a wide picture, its IGDB page, its shops, its genres),
+// and the numbers of the games it is like (similar), which Recommended for you goes by.
 function need(id) {
   const n = num(id); if (n == null) return Promise.resolve(null);
   let p = wholes.get(id); if (p) return p;
   p = more(n).then((x) => x && { ...record(n, x.t, x.d, x.m, x.c, x.h, x.hy, x.e, (x.sv || []).reduce((b, s) => b | (s === 'Game Pass' ? 1 : s === 'PS Plus' ? 2 : 0), 0), x.l),
-    wide: art(x.w, 'screenshot_big'), url: x.u ? 'https://www.igdb.com/games/' + x.u : '', shops: x.s || {}, genres: x.g || [], whole: true });
+    wide: art(x.w, 'screenshot_big'), url: x.u ? 'https://www.igdb.com/games/' + x.u : '', shops: x.s || {}, genres: x.g || [], similar: x.sm || [], whole: true });
   wholes.set(id, p); p.catch(() => wholes.delete(id)); return p;
 }
 // The same answer /api/game/<id> gives for a game on the lists.

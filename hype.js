@@ -354,5 +354,6 @@ function join(c) {
     } catch (e) { console.warn('Shared hype is not available yet:', e.code || e); }
   });
 }
-window.hype = { says, mine, tone, level: mine, give, join, fresh: () => changed(), flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } }, bolt: hot };
+window.hype = { says, mine, tone, level: mine, give, join, fresh: () => changed(), flush: () => push(), forget: () => { try { localStorage.removeItem(KEY); } catch { /* storage is off */ } }, bolt: hot,
+  count: (id) => (mine(id) == null ? null : count(id)), given: () => Object.keys(store.mine).filter((id) => store.mine[id] > 0) }; // count: a game's hype as its card shows it. given: the games you gave hype to
 dispatchEvent(new Event('hype')); // the dials were drawn before this file arrived
